@@ -1,7 +1,7 @@
 /** One-shot terminal rendering. No raw input, alternate screen, cursor controls, or UI lifecycle. */
 import { readSingleDocument, type DocumentSource } from "./source.js";
 import type { CliArgs } from "./cli.js";
-import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "./highlighting/shiki.js";
 import { extractThemeColors, plainColors } from "./theme/colors.js";
 import { resolveTheme } from "./theme/system.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
@@ -42,11 +42,11 @@ export async function renderStdout(
     const colors = instance
       ? extractThemeColors(instance.highlighter, instance.theme)
       : plainColors;
+    const document = parseDocument(content, args.dialect);
     if (instance) {
       instance.colors = colors;
-      await loadLangsForContent(instance, content);
+      await loadFenceLanguages(instance, document.tree);
     }
-    const document = parseDocument(content, args.dialect);
     const diagrams =
       !args.noMermaid && args.dialect === "extended"
         ? await prerenderMermaid(document, { availableWidth: Math.max(1, width - 2) })

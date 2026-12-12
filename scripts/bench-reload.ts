@@ -17,7 +17,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
-import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "../src/highlighting/shiki.js";
 import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 
@@ -80,7 +80,8 @@ async function main(): Promise<void> {
   const highlighter = await createHighlighterInstance(theme);
   const themeColors = extractThemeColors(highlighter.highlighter, theme as BundledTheme);
   highlighter.colors = themeColors;
-  await loadLangsForContent(highlighter, content);
+  const initial = parseDocument(content);
+  await loadFenceLanguages(highlighter, initial.tree);
   const { renderer, renderOnce } = await createTestRenderer({
     width: flags.width,
     height: flags.height,
@@ -110,7 +111,7 @@ async function main(): Promise<void> {
   // Path 2: keep the outer view but replace its document.
   const stable = new MdvMarkdownRenderable(renderer, {
     id: "md-stable",
-    document: parseDocument(content),
+    document: initial,
     conceal: true,
     renderNode,
   });

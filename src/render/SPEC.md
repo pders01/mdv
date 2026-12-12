@@ -133,6 +133,15 @@ theme. Stdout retains its own hex palette and bold/italic serialization.
 should import OpenTUI or the legacy lexer at runtime, even via re-exports.
 Stdout must not start raw input, mouse capture or an alternate screen.
 
+## Fence languages
+
+`loadFenceLanguages` walks code nodes in the existing mdast before layout.
+Shiki's local catalog maps names and aliases to lazy imports; a reader session
+retains loaded grammars across edits and file switches. A reflow needs no new
+imports. Load before painting, not in a second pass over visible text. The
+HTML processor uses the same walk before converting mdast to hast, skipping
+blocks claimed by another adapter. Unknown labels keep their source text.
+
 ## Stdout contract
 
 `--stdout` is explicit, never inferred from redirection. It accepts one regular file or stdin. In every projection an explicit path wins, `-` selects stdin, and a missing path reads redirected stdin. A stdin snapshot is not watchable. Directories, watch mode, and server/browser options fail rather than silently changing meaning. Empty input emits nothing. Errors use stderr and a nonzero exit status; an early pipe close is normal shell behavior. Browser `--print` renders a piped snapshot in memory.

@@ -1,10 +1,8 @@
 /**
  * Shared markdown utility tests.
  *
- * walkCodeFences is the convergence point between TUI mermaid pre-pass
- * and any future server pre-pass. Tests focus on the traversal contract:
- * which blocks are yielded, in what order, and through which container
- * tokens recursion happens.
+ * Shiki and Mermaid share this traversal. Check which blocks are found
+ * and in which order, including nested containers.
  */
 
 import { describe, test, expect } from "bun:test";

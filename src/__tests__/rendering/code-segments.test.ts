@@ -21,7 +21,8 @@ describe("code layout", () => {
     try {
       const text = 'main = putStrLn "hello"';
       expect(
-        chunks(codeBlockToSpec(TEST_COLORS, instance, { lang: "haskell", text }, 0))[0]?.text,
+        chunks(codeBlockToSpec(TEST_COLORS, instance, { lang: "unknown-language", text }, 0))[0]
+          ?.text,
       ).toBe(text);
     } finally {
       instance.highlighter.dispose();

@@ -2,57 +2,11 @@
  * Shiki syntax highlighter setup and token conversion
  */
 
-import type { Highlighter, BundledLanguage, BundledTheme } from "shiki";
+import type { Highlighter, BundledLanguage, BundledTheme, LanguageInput } from "shiki";
+import type { Root } from "mdast";
+import { walkCodeFences } from "../util/markdown.js";
 import type { TextChunk, ThemeColors } from "../types.js";
 import { escapeHtml } from "../util/escape.js";
-
-// =============================================================================
-// Configuration
-// =============================================================================
-
-/**
- * Languages supported for syntax highlighting. Used to filter content
- * scanning so unknown fence labels (`text`, `output`, `console`, …) skip
- * the load round-trip and render as plain.
- *
- * Languages are loaded lazily by `loadLangsForContent` based on what the
- * rendered content actually uses; eager loading the whole set added
- * ~150 ms to cold-open even on files with no code blocks.
- */
-export const shikiLangs: BundledLanguage[] = [
-  "typescript",
-  "javascript",
-  "python",
-  "json",
-  "bash",
-  "html",
-  "css",
-  "yaml",
-  "markdown",
-  "rust",
-  "go",
-  "java",
-  "c",
-  "cpp",
-  "ruby",
-  "php",
-];
-
-const SHIKI_LANGS_SET: ReadonlySet<string> = new Set(shikiLangs);
-
-/**
- * Language aliases for common shorthand names
- */
-export const langAliases: Record<string, string> = {
-  js: "javascript",
-  ts: "typescript",
-  py: "python",
-  rb: "ruby",
-  rs: "rust",
-  sh: "bash",
-  shell: "bash",
-  yml: "yaml",
-};
 
 // =============================================================================
 // Highlighter Instance
@@ -84,9 +38,8 @@ export interface HighlighterInstance {
  * (used by the TUI chunk converter and `shikiToHtml`); the rest are
  * available to `shikiToHtmlDual` for `prefers-color-scheme` rendering.
  *
- * No languages are pre-loaded — call `loadLangsForContent` (or
- * `highlighter.loadLanguage` directly) before rendering. Cold-open creates
- * the highlighter in ~5 ms instead of the ~150 ms an eager load took.
+ * No languages are preloaded. Call loadFenceLanguages with the parsed
+ * document before passing the highlighter to synchronous block renderers.
  */
 export async function createHighlighterInstance(
   theme: string | string[],
@@ -103,43 +56,42 @@ export async function createHighlighterInstance(
 }
 
 /**
- * Scan markdown content for fenced code-block languages. Returns canonical
- * (alias-resolved) names that are in the supported set. This cheap regex pass runs before layout
- * without paying for a second parse.
+ * Shiki supplies the catalog with the highlighter. Looking up an import
+ * does not execute it, and aliases share the same import. Never interpolate
+ * a document's info string into a module path. Unknown labels stay plain.
  */
-const FENCE_LANG_RE = /^[ \t]*(?:```|~~~)[ \t]*([A-Za-z0-9_+-]+)/gm;
-
-export function detectFenceLangs(content: string): string[] {
-  const found = new Set<string>();
-  for (const m of content.matchAll(FENCE_LANG_RE)) {
-    const raw = m[1];
-    if (!raw) continue;
-    const resolved = resolveLanguage(raw);
-    if (SHIKI_LANGS_SET.has(resolved)) found.add(resolved);
-  }
-  return [...found];
-}
-
-/**
- * Load any languages referenced by `content` that the highlighter does not
- * already have. No-op when every fence lang is already loaded — important
- * for the reload path, which must stay cheap when the file shape is stable.
- */
-export async function loadLangsForContent(
-  instance: HighlighterInstance,
-  content: string,
+export async function loadFenceLanguages(
+  { highlighter }: HighlighterInstance,
+  tree: Root,
+  shouldHighlight?: (lang: string) => boolean,
 ): Promise<void> {
-  const langs = detectFenceLangs(content);
-  if (langs.length === 0) return;
-  const loaded = new Set(instance.highlighter.getLoadedLanguages());
-  const missing = langs.filter((l) => !loaded.has(l));
-  if (missing.length === 0) return;
-  await instance.highlighter.loadLanguage(...(missing as BundledLanguage[]));
+  const bundled: Readonly<Record<string, LanguageInput>> = highlighter.getBundledLanguages();
+  const missing = new Set<LanguageInput>();
+  const loaded = new Set<string>(highlighter.getLoadedLanguages());
+  walkCodeFences(tree, ({ lang }) => {
+    if (!lang || (shouldHighlight && !shouldHighlight(lang))) return;
+    const name = lang.toLowerCase();
+    if (loaded.has(name) || !Object.hasOwn(bundled, name)) return;
+    missing.add(bundled[name]!);
+  });
+  if (missing.size) await highlighter.loadLanguage(...missing);
 }
 
 // =============================================================================
 // Token Conversion
 // =============================================================================
+
+/** Only public grammar names and aliases are valid fence labels. Embedded
+ * grammars loaded as side effects must not change how later files render. */
+function loadedLanguage(highlighter: Highlighter, label: string): BundledLanguage | undefined {
+  const name = label.toLowerCase();
+  if (
+    Object.hasOwn(highlighter.getBundledLanguages(), name) &&
+    highlighter.getLoadedLanguages().includes(name)
+  ) {
+    return name as BundledLanguage;
+  }
+}
 
 /** Keep Shiki colors as hex strings until a terminal backend consumes them. */
 export function shikiToChunks(
@@ -148,18 +100,18 @@ export function shikiToChunks(
   lang: string,
 ): TextChunk[] {
   const { highlighter, theme, colors } = instance;
-  const supportedLangs = highlighter.getLoadedLanguages();
+  const resolved = loadedLanguage(highlighter, lang);
   // Caller (TUI) always populates colors via extractThemeColors before
   // chunking — fall back to Shiki's default light fg if it ever doesn't.
   const fallbackFg = colors?.fg ?? "#E1E4E8";
 
-  if (!supportedLangs.includes(lang as BundledLanguage)) {
+  if (!resolved) {
     return [{ text: code, fg: fallbackFg }];
   }
 
   try {
     const result = highlighter.codeToTokens(code, {
-      lang: lang as BundledLanguage,
+      lang: resolved,
       theme: theme as BundledTheme,
     });
 
@@ -198,14 +150,6 @@ export function themedTokensToChunks(
   return chunks;
 }
 
-/**
- * Resolve language alias to canonical name
- */
-export function resolveLanguage(lang: string): string {
-  const normalized = lang.toLowerCase();
-  return langAliases[normalized] || normalized;
-}
-
 // Match Shiki’s focusable scroll region for unsupported or unlabelled fences.
 function plainCodeHtml(code: string): string {
   return `<pre class="shiki" tabindex="0"><code>${escapeHtml(code)}</code></pre>`;
@@ -218,15 +162,11 @@ function plainCodeHtml(code: string): string {
  */
 export function shikiToHtml(instance: HighlighterInstance, code: string, lang: string): string {
   const { highlighter, theme } = instance;
-  const resolved = resolveLanguage(lang);
-  const supportedLangs = highlighter.getLoadedLanguages();
-
-  if (!resolved || !supportedLangs.includes(resolved as BundledLanguage)) {
-    return plainCodeHtml(code);
-  }
+  const resolved = loadedLanguage(highlighter, lang);
+  if (!resolved) return plainCodeHtml(code);
 
   try {
-    return highlighter.codeToHtml(code, { lang: resolved as BundledLanguage, theme });
+    return highlighter.codeToHtml(code, { lang: resolved, theme });
   } catch {
     return plainCodeHtml(code);
   }
@@ -248,16 +188,12 @@ export function shikiToHtmlDual(
   themes: { light: string; dark: string },
 ): string {
   const { highlighter } = instance;
-  const resolved = resolveLanguage(lang);
-  const supportedLangs = highlighter.getLoadedLanguages();
-
-  if (!resolved || !supportedLangs.includes(resolved as BundledLanguage)) {
-    return plainCodeHtml(code);
-  }
+  const resolved = loadedLanguage(highlighter, lang);
+  if (!resolved) return plainCodeHtml(code);
 
   try {
     return highlighter.codeToHtml(code, {
-      lang: resolved as BundledLanguage,
+      lang: resolved,
       themes,
       defaultColor: false,
       // Both GitHub themes use the same gray for comments. On the reader's

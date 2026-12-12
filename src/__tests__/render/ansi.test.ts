@@ -4,7 +4,7 @@ import { specsToAnsi, terminalText } from "../../render/ansi.js";
 import { parseDocument } from "../../markdown.js";
 import { layoutDocument } from "../../render/document.js";
 import { createSpecRenderer } from "../../rendering/index.js";
-import { createHighlighterInstance, loadLangsForContent } from "../../highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "../../highlighting/shiki.js";
 import { TEST_COLORS } from "../helpers/render-harness.js";
 import { cellWidth } from "../../util/width.js";
 import type { Spec, TextSpec } from "../../render/spec.js";
@@ -176,8 +176,10 @@ describe("ANSI backend", () => {
 
   it("uses Shiki colors for code", async () => {
     const source = "```ts\nconst answer = 42;\n```";
-    await loadLangsForContent(highlighter, source);
-    const output = specsToAnsi(markdown(source, 40), { width: 40, color: true });
+    const document = parseDocument(source);
+    await loadFenceLanguages(highlighter, document.tree);
+    const specs = layoutDocument(document, createSpecRenderer(TEST_COLORS, highlighter, 40));
+    const output = specsToAnsi(specs, { width: 40, color: true });
     expect(output).toContain("38;2;");
     expect(terminalText(output)).toContain("const answer = 42;");
   });

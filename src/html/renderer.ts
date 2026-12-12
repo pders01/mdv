@@ -3,7 +3,7 @@
  * No document paths, routing, browser launch or watch lifecycle here.
  */
 import type { Dialect } from "../dialect.js";
-import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "../highlighting/shiki.js";
 import { resolveThemeSpec } from "../theme/index.js";
 import { createMarkdown, type HtmlTarget } from "./markdown.js";
 import { CodeAdapterRegistry } from "./adapters/index.js";
@@ -32,17 +32,18 @@ export async function createHtmlRenderer(
   const mermaid: DiagramAppearance | null =
     dialect !== "extended" || noMermaid ? null : target === "print" ? "paper" : "auto";
   if (mermaid) registry.register(createMermaidAdapter(mermaid));
-  registry.register(createShikiAdapter(instance, { dual }));
-  const markdown = createMarkdown(registry, dialect, target);
+  const shiki = createShikiAdapter(instance, { dual });
+  registry.register(shiki);
+  const markdown = createMarkdown(registry, dialect, target, (tree) =>
+    loadFenceLanguages(instance, tree, (lang) => registry.resolve(lang) === shiki),
+  );
 
   return {
     themeLabel: dual ? `auto (${primary} / ${dual.dark})` : primary,
     mermaid,
     registry,
     async render(source: string) {
-      // The fence adapters run synchronously. Load grammars before conversion.
-      await loadLangsForContent(instance, source);
-      return String(markdown.processSync(source));
+      return String(await markdown.process(source));
     },
     dispose() {
       instance.highlighter.dispose();

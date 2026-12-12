@@ -176,8 +176,7 @@ describe("Skipping mermaid (--no-mermaid)", () => {
     const r = new CodeAdapterRegistry();
     r.register(createShikiAdapter(highlighter));
     const html = renderMarkdown(r, "```mermaid\nflowchart TD\n  A --> B\n```\n");
-    // No mermaid pre; shiki produces a plain pre because mermaid isn't a
-    // Shiki-known language
+    // The synchronous fixture has not loaded the Mermaid grammar.
     expect(html).not.toContain('class="mermaid"');
     expect(html).toContain("flowchart TD");
   });

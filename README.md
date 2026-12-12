@@ -271,7 +271,7 @@ Scroll position, sidebar cursor, and pane focus are preserved across reloads via
 
 ### Mermaid diagrams
 
-Fenced ` ```mermaid ` blocks render client-side from a locally-vendored mermaid bundle. The bundle is lazy-loaded only when a page actually contains a mermaid fence, so docs without diagrams pay zero bytes. Pass `--no-mermaid` to skip it; fences then render as plain code blocks.
+Fenced ` ```mermaid ` blocks render client-side from a locally-vendored mermaid bundle. The bundle is lazy-loaded only when a page actually contains a mermaid fence, so docs without diagrams pay zero bytes. Pass `--no-mermaid` to show the syntax-highlighted diagram source instead.
 
 ### Serve options
 
@@ -317,7 +317,11 @@ mdv -t dracula README.md
 mdv --list-themes
 ```
 
-Shiki languages load on demand based on what fence languages a file actually uses, so cold-open is fast even when many themes/languages are bundled.
+All [Shiki languages and aliases](https://shiki.style/languages) are available offline.
+Use a fence label such as `perl`, `sql`, `tsx`, `dockerfile` or `c#`. Labels are
+case-insensitive. mdv loads grammars on demand for actual code blocks, including
+those nested in lists and quotes. Unknown labels leave the code unhighlighted.
+Plain stdout never loads a grammar.
 
 ## Keybindings
 
@@ -396,7 +400,7 @@ Search works in both the reader pane and the sidebar file list. Matches are high
 
 - Selectable CommonMark, GFM and extended Markdown syntax
 - Built on the `unified` / `remark` / `rehype` ecosystem — same parser the web uses
-- Syntax highlighting for code blocks (50+ languages) via shiki
+- Syntax highlighting for all bundled Shiki languages and aliases
 - Theme support via shiki (auto-detects light/dark from system, 60+ explicit themes available)
 - One binary for interactive reading, text pipelines, HTML export, HTTP serving and print preview
 - Live reload with `--watch` in the terminal reader and served pages; the web mode preserves scroll and cursor across reloads

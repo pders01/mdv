@@ -6,7 +6,7 @@
  */
 
 import type { ThemeColors, TextChunk } from "../types.js";
-import { shikiToChunks, resolveLanguage, type HighlighterInstance } from "../highlighting/shiki.js";
+import { shikiToChunks, type HighlighterInstance } from "../highlighting/shiki.js";
 import type { BoxSpec, TextLine } from "../render/spec.js";
 import { cellWidth } from "../util/width.js";
 
@@ -24,7 +24,7 @@ export function codeBlockToSpec(
   sourceLineStart: number,
   wrapMode?: "none" | "char" | "word",
 ): BoxSpec {
-  const lang = token.lang ? resolveLanguage(token.lang) : "";
+  const lang = token.lang;
 
   const chunks: TextChunk[] =
     lang && highlighterInstance

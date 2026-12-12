@@ -1,4 +1,4 @@
-import type { Root } from "mdast";
+import type { Root, RootContent } from "mdast";
 
 export interface CodeBlock {
   /** Fence language tag (e.g. "ts", "mermaid"). Empty string when none specified. */
@@ -12,16 +12,14 @@ export function walkCodeFences(tree: Root, callback: (block: CodeBlock) => void)
   visit(tree, callback);
 }
 
-function visit(
-  node: { type?: string; children?: unknown[]; lang?: string | null; value?: string },
-  cb: (block: CodeBlock) => void,
-): void {
+function visit(node: Root | RootContent, cb: (block: CodeBlock) => void): void {
   if (node.type === "code") {
-    cb({ lang: node.lang ?? "", text: node.value ?? "" });
+    cb({ lang: node.lang ?? "", text: node.value });
+    return;
   }
-  if (Array.isArray(node.children)) {
-    for (const child of node.children) {
-      visit(child as { type?: string; children?: unknown[] }, cb);
-    }
+  // These subtrees only contain inline content, never fenced blocks.
+  if (node.type === "paragraph" || node.type === "heading" || node.type === "table") return;
+  if ("children" in node) {
+    for (const child of node.children) visit(child, cb);
   }
 }

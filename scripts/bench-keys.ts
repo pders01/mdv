@@ -20,7 +20,7 @@ import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
-import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "../src/highlighting/shiki.js";
 import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 import { createCursorManager } from "../src/input/cursor.js";
@@ -88,7 +88,8 @@ async function main(): Promise<void> {
   const highlighter = await createHighlighterInstance(theme);
   const themeColors = extractThemeColors(highlighter.highlighter, theme as BundledTheme);
   highlighter.colors = themeColors;
-  await loadLangsForContent(highlighter, content);
+  const document = parseDocument(content);
+  await loadFenceLanguages(highlighter, document.tree);
   const { renderer, renderOnce } = await createTestRenderer({ width: 120, height: 40 });
   const cursor = createCursorManager(contentLines.length, () => {});
   const search = new SearchManager();
@@ -97,7 +98,7 @@ async function main(): Promise<void> {
   const renderNode = createReaderRenderer(themeColors, highlighter, 118, new Map());
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "md",
-    document: parseDocument(content),
+    document,
     conceal: true,
     renderNode,
   });

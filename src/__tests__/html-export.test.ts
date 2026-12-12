@@ -135,7 +135,9 @@ describe("standalone HTML", () => {
       });
       expect(html.includes("<table>")).toBe(dialect !== "commonmark");
       expect(html.includes("<math ")).toBe(dialect === "extended");
-      expect(html).toContain("flowchart LR");
+      // No diagram runtime: keep the source with Shiki syntax highlighting.
+      expect(html).toContain(">flowchart</span>");
+      expect(html.replace(/<[^>]+>/g, "")).toContain("flowchart LR");
       expect(html).not.toContain("<script");
     }
   });

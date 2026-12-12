@@ -61,7 +61,7 @@ Markdown block renderers in `src/rendering/`:
 ### Syntax Highlighting
 
 - `src/highlighting/shiki.ts` - Shiki highlighter setup, language aliases, token-to-chunk conversion, dual-theme HTML for the web UI
-- Highlighter is created with zero pre-loaded languages; `loadLangsForContent` scans a markdown buffer with a regex and loads only the fences that appear, awaiting before render
+- Highlighters start without grammars. `loadFenceLanguages` walks parsed mdast code blocks and deduplicates Shiki’s bundled imports (including aliases). Do not maintain a separate language list, regex scanner or dynamic module path.
 - Shiki produces plain text chunks with hex colors and style flags. Only `src/render/mount.ts` converts document chunks to OpenTUI colors and attribute bits.
 - `shikiToHtmlDual` renders code with `themes: { light, dark }` + `defaultColor: false` so each span carries `--shiki-light`/`--shiki-dark` CSS vars; the page picks per `prefers-color-scheme`
 
@@ -214,7 +214,7 @@ Markdown block renderers in `src/rendering/`:
 - The window owns scrolling. Hosted pages add plain-key motions without taking over Tab, native scrolling keys, editing or modified shortcuts. Keep single-document pages free of persistent controls.
 - `src/html/adapters/shiki.ts` - Code-block adapter; `dual` opt routes to `shikiToHtmlDual`
 - `src/html/adapters/mermaid.ts` - Lazy Mermaid loader; paper stays light, otherwise it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
-- The HTML renderer loads new fence languages before each synchronous Markdown conversion. The server reuses the processor and highlighter across requests; export disposes its renderer after one document.
+- The HTML renderer prepares grammars in an async remark transform before synchronous block conversion. Skip languages claimed by another adapter. The server reuses the processor and highlighter across requests; export disposes its renderer after one document.
 - Keep the direct KaTeX version and override aligned. Mermaid, rehype-katex and micromark-extension-math still request the older 0.16 line affected by GHSA-238p-pmpm-9mq7. Recheck their ranges on upgrades, regenerate Mermaid, and verify hosted markup, MathML and compiled assets together.
 - KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); `build:binary` embeds the stylesheet and fonts via `--asset`. Only development reads `node_modules/katex/dist/`. Verify the compiled routes with `bun scripts/check-assets.ts ./mdv`
 - Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough and extends literal email links with mailto:/xmpp: protocols before layout; CommonMark treats tildes as text.

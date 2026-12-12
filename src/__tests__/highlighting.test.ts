@@ -6,7 +6,6 @@ import { describe, test, expect, beforeAll } from "bun:test";
 import {
   createHighlighterInstance,
   shikiToChunks,
-  shikiLangs,
   type HighlighterInstance,
 } from "../highlighting/shiki.js";
 import type { ThemeColors } from "../types.js";
@@ -25,20 +24,6 @@ const defaultColors: ThemeColors = {
   gray: "#6a737d",
   codeBg: "#2f363d",
 };
-
-describe("shikiLangs", () => {
-  test("contains common languages", () => {
-    expect(shikiLangs).toContain("typescript");
-    expect(shikiLangs).toContain("javascript");
-    expect(shikiLangs).toContain("python");
-    expect(shikiLangs).toContain("rust");
-    expect(shikiLangs).toContain("go");
-  });
-
-  test("is an array", () => {
-    expect(Array.isArray(shikiLangs)).toBe(true);
-  });
-});
 
 describe("createHighlighterInstance", () => {
   test("creates highlighter instance", async () => {

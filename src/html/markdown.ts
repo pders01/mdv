@@ -6,7 +6,7 @@ import remarkAlert from "remark-github-blockquote-alert";
 import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeStringify from "rehype-stringify";
-import type { Code } from "mdast";
+import type { Code, Root } from "mdast";
 import type { CodeAdapterRegistry } from "./adapters/index.js";
 import { escapeAttr, escapeHtml } from "../util/escape.js";
 
@@ -24,10 +24,14 @@ export function createMarkdown(
   registry: CodeAdapterRegistry,
   dialect: Dialect = DEFAULT_DIALECT,
   target: HtmlTarget = "hosted",
+  prepareCode?: (tree: Root) => Promise<void>,
 ): MarkdownProcessor {
   const standalone = target === "standalone";
   const parser = createParser(dialect);
   if (dialect === "extended") parser.use(remarkAlert);
+  // Prepare grammars after parsing and before the synchronous code handler.
+  // Plain conformance and fixture processors still support processSync.
+  if (prepareCode) parser.use(() => prepareCode);
   const html = parser.use(remarkRehype, {
     allowDangerousHtml: !standalone,
     handlers: {

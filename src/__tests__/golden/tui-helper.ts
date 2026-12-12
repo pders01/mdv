@@ -22,7 +22,7 @@ import type { BundledTheme } from "shiki";
 import { extractThemeColors } from "../../theme/index.js";
 import {
   createHighlighterInstance,
-  loadLangsForContent,
+  loadFenceLanguages,
   type HighlighterInstance,
 } from "../../highlighting/shiki.js";
 import { createReaderRenderer } from "../../rendering/reader.js";
@@ -48,7 +48,8 @@ export function getSharedHighlighter(): Promise<HighlighterInstance> {
 
 export async function renderTuiSnapshot(content: string, dialect?: Dialect): Promise<string> {
   const highlighter = await getSharedHighlighter();
-  await loadLangsForContent(highlighter, content);
+  const document = parseDocument(content, dialect);
+  await loadFenceLanguages(highlighter, document.tree);
 
   const { renderer, renderOnce, captureCharFrame } = await createTestRenderer({
     width: TUI_VIEWPORT_WIDTH,
@@ -65,7 +66,7 @@ export async function renderTuiSnapshot(content: string, dialect?: Dialect): Pro
   );
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "markdown-content",
-    document: parseDocument(content, dialect),
+    document,
     conceal: true,
     renderNode,
   });

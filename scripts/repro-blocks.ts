@@ -15,7 +15,7 @@ import type { BundledTheme } from "shiki";
 import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
-import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "../src/highlighting/shiki.js";
 import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 import { parseDocument } from "../src/markdown.js";
@@ -37,14 +37,15 @@ const theme = resolveTheme("auto");
 const highlighter = await createHighlighterInstance(theme);
 const themeColors = extractThemeColors(highlighter.highlighter, theme as BundledTheme);
 highlighter.colors = themeColors;
-await loadLangsForContent(highlighter, content);
+const document = parseDocument(content);
+await loadFenceLanguages(highlighter, document.tree);
 
 const { renderer, renderOnce } = await createTestRenderer({ width: WIDTH, height: HEIGHT });
 const { container, scrollBox } = createMainContainer(renderer, contentLines);
 const renderNode = createReaderRenderer(themeColors, highlighter, WIDTH - 2, new Map());
 const markdown = new MdvMarkdownRenderable(renderer, {
   id: "md",
-  document: parseDocument(content),
+  document,
   conceal: true,
   renderNode,
 });

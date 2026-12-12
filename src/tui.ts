@@ -15,7 +15,7 @@ import type { BundledTheme } from "shiki";
 import type { CliArgs } from "./cli.js";
 import { readContent, type DocumentSource } from "./source.js";
 import { extractThemeColors, resolveTheme } from "./theme/index.js";
-import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "./highlighting/shiki.js";
 import { createReaderRenderer } from "./rendering/reader.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createMainContainer } from "./ui/container.js";
@@ -101,10 +101,12 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   );
   highlighterInstance.colors = themeColors;
 
-  // Lazy-load only the fence languages this file actually uses. On a file with
-  // no code blocks this is a free no-op; on a real file it loads ~3 langs in
-  // 30–60 ms versus ~150 ms for the full bundle.
-  await phase("shiki:load-langs", () => loadLangsForContent(highlighterInstance, content));
+  // Discover grammars in the same tree we will mount. Load before entering
+  // the alternate screen so the first frame already has its syntax colors.
+  let currentDocument = phaseSync("markdown:parse", () => parseDocument(content, args.dialect));
+  await phase("shiki:load-langs", () =>
+    loadFenceLanguages(highlighterInstance, currentDocument.tree),
+  );
 
   // =============================================================================
   // OpenTUI Setup
@@ -129,7 +131,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
   // Latest requested revision. During a reload, markdown.document continues
   // to describe the displayed revision until its replacement is ready.
-  let currentDocument = phaseSync("markdown:parse", () => parseDocument(content, args.dialect));
   let currentContentLines = contentLines;
 
   // Overlay changes need a frame even when nothing scrolls or changes size.
@@ -281,7 +282,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     const next = parseDocument(source, args.dialect);
     currentDocument = next;
     await refreshMermaidRenders(next);
-    await loadLangsForContent(highlighterInstance, source);
+    await loadFenceLanguages(highlighterInstance, next.tree);
     if (currentDocument !== next) return false;
     currentContentLines = source.split("\n");
     // The geometry callbacks read the live block states across swaps.

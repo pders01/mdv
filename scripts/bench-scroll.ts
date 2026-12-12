@@ -20,7 +20,7 @@ import { type KeyEvent } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
-import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
+import { createHighlighterInstance, loadFenceLanguages } from "../src/highlighting/shiki.js";
 import { createReaderRenderer } from "../src/rendering/reader.js";
 import { prerenderMermaid } from "../src/rendering/mermaid.js";
 import { createMainContainer } from "../src/ui/container.js";
@@ -89,7 +89,6 @@ async function main(): Promise<void> {
     extractThemeColors(highlighter.highlighter, theme as BundledTheme),
   );
   highlighter.colors = themeColors;
-  await phase("shiki:load-langs", () => loadLangsForContent(highlighter, content));
 
   const { renderer, mockInput, renderOnce } = await phase("renderer:create", () =>
     createTestRenderer({ width: flags.width, height: flags.height }),
@@ -103,6 +102,7 @@ async function main(): Promise<void> {
     () => createMainContainer(renderer, contentLines),
   );
   const document = phaseSync("markdown:parse", () => parseDocument(content));
+  await phase("shiki:load-langs", () => loadFenceLanguages(highlighter, document.tree));
   const mermaid = await phase("mermaid:prerender", () =>
     prerenderMermaid(document, { availableWidth: Math.max(20, flags.width - 4) }),
   );
