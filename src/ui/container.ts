@@ -331,19 +331,17 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       };
 
       // Draw search match highlights (before cursor so cursor overlays)
-      if (state.searchMatches.length > 0) {
-        for (const match of state.searchMatches) {
-          const pos = getLinePosition(match.line);
-          if (!pos) continue;
+      for (const match of state.searchMatches) {
+        const pos = getLinePosition(match.line);
+        if (!pos) continue;
 
-          let y = Math.floor(pos.y);
-          if (y < 0) continue;
+        let y = Math.floor(pos.y);
+        if (y < 0) continue;
 
-          const x = pos.x + match.col;
-          const width = match.length;
-          if (x < buffer.width && width > 0) {
-            buffer.fillRect(x, y, Math.min(width, buffer.width - x), 1, searchRGBA);
-          }
+        const x = pos.x + match.col;
+        const width = match.length;
+        if (x < buffer.width && width > 0) {
+          buffer.fillRect(x, y, Math.min(width, buffer.width - x), 1, searchRGBA);
         }
       }
 
