@@ -44,7 +44,7 @@ jobs:
         run: bun test
 
       - name: Build binary
-        run: bun build src/index.ts --compile --splitting --target=${{ matrix.target }} --outfile ${{ matrix.artifact }}
+        run: bun run build:binary --target=${{ matrix.target }} --outfile ${{ matrix.artifact }}
 
       - name: Ad-hoc sign binary (macOS)
         if: runner.os == 'macOS'
@@ -55,6 +55,7 @@ jobs:
       - name: Smoke-test standalone binary
         run: |
           ./${{ matrix.artifact }} --version
+          bun scripts/check-assets.ts ./${{ matrix.artifact }}
           test "$(printf '# Hello\n' | ./${{ matrix.artifact }} --stdout --dialect commonmark)" = "Hello"
           printf '# Hello\n\n```mermaid\ngraph LR\nA --> B\n```\n' | ./${{ matrix.artifact }} --html > smoke.html
           printf '~~~ts\nconst n = 1\n~~~\n' | ./${{ matrix.artifact }} --html | grep -- '--shiki-dark:' > /dev/null

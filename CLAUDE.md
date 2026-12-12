@@ -215,7 +215,7 @@ Markdown block renderers in `src/rendering/`:
 - `src/html/adapters/shiki.ts` - Code-block adapter; `dual` opt routes to `shikiToHtmlDual`
 - `src/html/adapters/mermaid.ts` - Lazy Mermaid loader; paper stays light, otherwise it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
 - The HTML renderer loads new fence languages before each synchronous Markdown conversion. The server reuses the processor and highlighter across requests; export disposes its renderer after one document.
-- KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); resolved from `node_modules/katex/dist/` at server startup so the binary stays self-contained
+- KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); `build:binary` embeds the stylesheet and fonts via `--asset`. Only development reads `node_modules/katex/dist/`. Verify the compiled routes with `bun scripts/check-assets.ts ./mdv`
 - Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough and extends literal email links with mailto:/xmpp: protocols before layout; CommonMark treats tildes as text.
 
 ## Performance Notes
