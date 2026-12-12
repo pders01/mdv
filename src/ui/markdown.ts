@@ -79,8 +79,9 @@ export class MdvMarkdownRenderable extends BoxRenderable {
    */
   private rebuild(): void {
     for (const block of this._blockStates) {
-      this.remove(block.renderable);
-      block.renderable.destroy();
+      // destroy() alone detaches descendants but leaves them registered
+      // with the renderer until the entire session ends.
+      block.renderable.destroyRecursively();
     }
     this._blockStates = [];
 

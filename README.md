@@ -468,7 +468,7 @@ bun run lint
 # Performance benches (TestRenderer-backed, no TTY needed)
 bun run bench:scroll        # j-key scroll loop, prints per-frame stats
 bun run bench:keys           # per-action timing for j/k, gg/G, search, etc.
-bun run bench:reload         # construct vs mutate cost on file reload
+bun run bench:reload         # construction, replacement and width-only reflow
 bun run bench:gen-fixture    # regenerate src/__tests__/fixtures/big.md
 ```
 

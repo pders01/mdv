@@ -49,8 +49,10 @@ keyboard input reads the displayed revision until the swap.
 Consider a table wider than the reading pane:
 
 - **Edit, open a file or change dialect.** Parse again, derive new Specs
-  and replace the mounted blocks. Source spans connect blocks back to lines
-  for cursor movement, selection and measurement.
+  and replace the mounted blocks. Each remount must destroy the old subtrees
+  recursively: detaching a child does not release its OpenTUI registration.
+  Source spans connect blocks back to lines for cursor movement, selection
+  and measurement.
 - **Open the sidebar.** The available width changed. The table may need a
   different layout, but its cells still mean the same thing. Reuse the parse,
   regenerate Specs and remount all blocks. The container and paint hooks stay

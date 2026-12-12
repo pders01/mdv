@@ -93,6 +93,33 @@ describe("MdvMarkdownRenderable", () => {
     }
   });
 
+  test("reflow and replacement release nested widgets, not just their parents", async () => {
+    const { renderer, renderOnce } = await createTestRenderer({ width: 80, height: 24 });
+    try {
+      const doc = new MdvMarkdownRenderable(renderer, {
+        document: parseDocument("- a\n  - **b**\n\n> quote"),
+        renderNode: createReaderRenderer(TEST_COLORS, undefined, 80),
+      });
+      renderer.root.add(doc);
+      await renderOnce();
+      for (const change of [
+        () => doc.setRenderNode(createReaderRenderer(TEST_COLORS, undefined, 40)),
+        () => {
+          doc.document = parseDocument("replacement");
+        },
+      ]) {
+        const previous = [...doc.getChildren()];
+        for (const widget of previous) previous.push(...widget.getChildren());
+        expect(previous.length).toBeGreaterThan(doc.blockStates.length);
+        change();
+        await renderOnce();
+        expect(previous.every((widget) => widget.isDestroyed)).toBe(true);
+      }
+    } finally {
+      renderer.destroy();
+    }
+  });
+
   test("rebuild replaces and destroys existing renderable children", async () => {
     const { renderer } = await createTestRenderer({ width: 80, height: 24 });
     const markdown = new MdvMarkdownRenderable(renderer, {

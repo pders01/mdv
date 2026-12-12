@@ -17,7 +17,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
-import { createHighlighterInstance } from "../src/highlighting/shiki.js";
+import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
 import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 
@@ -80,6 +80,7 @@ async function main(): Promise<void> {
   const highlighter = await createHighlighterInstance(theme);
   const themeColors = extractThemeColors(highlighter.highlighter, theme as BundledTheme);
   highlighter.colors = themeColors;
+  await loadLangsForContent(highlighter, content);
   const { renderer, renderOnce } = await createTestRenderer({
     width: flags.width,
     height: flags.height,
@@ -103,8 +104,7 @@ async function main(): Promise<void> {
     constructSamples.push(performance.now() - t0);
     scrollBox.add(md);
     await renderOnce();
-    scrollBox.remove(md);
-    md.destroy();
+    md.destroyRecursively();
   }
 
   // Path 2: keep the outer view but replace its document.
@@ -146,6 +146,7 @@ async function main(): Promise<void> {
   summarize("reflow", reflowSamples);
 
   renderer.destroy();
+  highlighter.highlighter.dispose();
 }
 
 main().catch((err) => {
