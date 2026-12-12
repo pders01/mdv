@@ -6,6 +6,17 @@ import { expect } from "bun:test";
 import { at } from "./at.js";
 import type { ThemeColors, RenderBlock, StyledSegment } from "../../types.js";
 import { renderMarkdownToBlocks } from "../../rendering/segments.js";
+import { parseDocument } from "../../markdown.js";
+import { collectReferences } from "../../render/document.js";
+import { inlineContent } from "../../render/inline.js";
+
+/** Exercise the reader's parser, including its character reference rules. */
+export function getParagraphToken(markdown: string) {
+  const { tree } = parseDocument(markdown);
+  const paragraph = tree.children.find((node) => node.type === "paragraph");
+  if (!paragraph) throw new Error("Expected a Markdown paragraph");
+  return inlineContent(paragraph.children, collectReferences(tree));
+}
 
 export function segmentAt(block: RenderBlock, line = 0, column = 0): StyledSegment {
   return at(at(block.lines, line), column);

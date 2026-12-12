@@ -4,15 +4,14 @@
 
 import { describe, test, expect } from "bun:test";
 import { at } from "../helpers/at.js";
-import { lexer } from "marked";
 import type { ParagraphToken } from "../../types.js";
 import { paragraphToSegments } from "../../rendering/paragraph.js";
-import { TEST_COLORS, expectSegment, renderToBlocks } from "../helpers/render-harness.js";
-
-function getParagraphToken(markdown: string): ParagraphToken {
-  const tokens = lexer(markdown);
-  return tokens.find((t) => t.type === "paragraph") as ParagraphToken;
-}
+import {
+  TEST_COLORS,
+  expectSegment,
+  getParagraphToken,
+  renderToBlocks,
+} from "../helpers/render-harness.js";
 
 describe("paragraphToSegments", () => {
   test("returns segments for plain text", () => {

@@ -90,6 +90,16 @@ test("a footnote can contain several paragraphs and a list", async () => {
   }
 });
 
+test("decode prose references once but keep code and escaped ampersands literal", async () => {
+  const { terminals, pages } = await project("&amp;lt; and &lt; and `&lt;` and \\&amp;");
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toContain("&lt; and < and &lt; and &amp;");
+  }
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toContain("&amp;lt; and &lt; and <code>&amp;lt;</code> and &amp;amp;");
+  }
+});
+
 test("reference labels resolve to the first definition; image alternatives and graphemes survive", async () => {
   const { terminals, pages } = await project(
     "[Guide][id] ![Map][ID] 👩‍💻 e\u0301 日本\n\n[ID]: /first\n[id]: /last",

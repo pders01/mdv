@@ -6,7 +6,7 @@
 import { describe, test, expect } from "bun:test";
 import { at } from "../helpers/at.js";
 import { lexer } from "marked";
-import type { ParagraphToken, ListToken, TableToken } from "../../types.js";
+import type { ListToken, TableToken } from "../../types.js";
 import { paragraphToSegments } from "../../rendering/paragraph.js";
 import { listToBlocks } from "../../rendering/list.js";
 import { tableToBlock } from "../../rendering/table.js";
@@ -20,6 +20,7 @@ import {
 } from "../../rendering/html.js";
 import {
   TEST_COLORS,
+  getParagraphToken,
   renderToBlocks,
   flattenToText,
   expectSegment,
@@ -31,11 +32,6 @@ import {
 // =============================================================================
 
 describe("paragraph edge cases", () => {
-  function getParagraphToken(markdown: string): ParagraphToken {
-    const tokens = lexer(markdown);
-    return tokens.find((t) => t.type === "paragraph") as ParagraphToken;
-  }
-
   test("unclosed bold tag causes remaining text to stay bold", () => {
     const token = getParagraphToken("normal <b>bold without close");
     const segments = paragraphToSegments(TEST_COLORS, token);
@@ -185,7 +181,9 @@ describe("list edge cases", () => {
     const token = getListToken(markdown);
     const blocks = listToBlocks(TEST_COLORS, token);
 
-    const firstItemText = at(blocks, 0).lines.flatMap((l) => l.map((s) => s.text)).join("");
+    const firstItemText = at(blocks, 0)
+      .lines.flatMap((l) => l.map((s) => s.text))
+      .join("");
     expect(firstItemText).toContain("First paragraph");
     expect(firstItemText).toContain("Second paragraph");
   });
@@ -197,7 +195,9 @@ describe("list edge cases", () => {
     expect(blocks.length).toBe(2);
     expect(segmentAt(at(blocks, 0)).text).toContain("\u2022");
     // Minimal text content is preserved
-    const text = at(blocks, 0).lines.flatMap((l) => l.map((s) => s.text)).join("");
+    const text = at(blocks, 0)
+      .lines.flatMap((l) => l.map((s) => s.text))
+      .join("");
     expect(text).toContain("x");
   });
 
@@ -264,7 +264,9 @@ describe("list edge cases", () => {
 
     // Should not crash
     expect(blocks.length).toBe(1);
-    const text = at(blocks, 0).lines.flatMap((l) => l.map((s) => s.text)).join("");
+    const text = at(blocks, 0)
+      .lines.flatMap((l) => l.map((s) => s.text))
+      .join("");
     // The text around the HTML tags should still be present
     expect(text).toContain("item with");
   });
@@ -326,7 +328,9 @@ describe("table edge cases", () => {
     const block = tableToBlock(TEST_COLORS, token);
 
     // Should not crash, cell should contain the long text
-    const text = at(block.lines, 2).map((s) => s.text).join("");
+    const text = at(block.lines, 2)
+      .map((s) => s.text)
+      .join("");
     expect(text).toContain(longText);
   });
 
@@ -464,7 +468,9 @@ describe("HTML block edge cases", () => {
   test("HTML with entities is decoded", () => {
     const blocks = htmlBlockToBlocks(TEST_COLORS, "<div>&lt;hello&gt; &amp; world</div>");
     expect(blocks.length).toBe(1);
-    const text = at(at(blocks, 0).lines, 0).map((s) => s.text).join("");
+    const text = at(at(blocks, 0).lines, 0)
+      .map((s) => s.text)
+      .join("");
     expect(text).toContain("<hello>");
     expect(text).toContain("&");
   });

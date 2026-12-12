@@ -14,7 +14,7 @@ import type {
   TextToken,
   EscapeToken,
 } from "../types.js";
-import { decodeHtmlEntities, toSubscript, toSuperscript, convertInlineToken } from "./text.js";
+import { toSubscript, toSuperscript, convertInlineToken } from "./text.js";
 import type { BoxSpec } from "../render/spec.js";
 
 /**
@@ -44,8 +44,8 @@ export function paragraphToSegments(
   const addSegment = (text: string) => {
     if (!text) return;
 
-    // Decode HTML entities
-    let processedText = decodeHtmlEntities(text);
+    // mdast has decoded character references exactly once already.
+    let processedText = text;
 
     // Apply subscript/superscript
     if (state.subscript) {

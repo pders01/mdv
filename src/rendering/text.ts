@@ -196,7 +196,8 @@ export function convertInlineToken(token: Token, colors: DocumentColors): Inline
       const t = token as CodespanToken;
       return {
         segment: {
-          text: decodeHtmlEntities(t.text || ""),
+          // Code spans contain literal text, including entity spellings.
+          text: t.text || "",
           fg: colors.inlineCode ?? colors.cyan,
           bold: false,
           italic: false,
