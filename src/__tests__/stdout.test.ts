@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parseCliArgs, buildHelp } from "../cli.js";
 import { stdoutColorEnabled } from "../stdout.js";
 import { terminalText } from "../render/ansi.js";
-import { cellWidth } from "../util/width.js";
+import { parseDocument } from "../markdown.js";
 
 const entry = join(import.meta.dir, "../index.ts");
 const fixture = join(import.meta.dir, "golden/inputs/18-wide-tables.md");
@@ -98,12 +98,29 @@ describe("stdout CLI", () => {
     expect(narrow.stdout).toBe(`${"a".repeat(30)}\n`.repeat(3));
   });
 
-  it("renders files and adaptive tables within the requested width", async () => {
-    const result = await cli(["--stdout", "--width", "40", "--no-mermaid", fixture]);
+  it("preserves complete table rows when redirected, even with a narrow width", async () => {
+    const original = await Bun.file(fixture).text();
+    const result = await cli(["--stdout", "--width", "40", "--no-mermaid", fixture], "ignored");
     expect(result.code).toBe(0);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toContain("billing");
-    for (const line of result.stdout.split("\n")) expect(cellWidth(line)).toBeLessThanOrEqual(40);
+    const rows = (text: string) => text.split("\n").filter((line) => line.startsWith("|"));
+    expect(rows(original).length).toBeGreaterThan(10);
+    expect(rows(result.stdout)).toEqual(rows(original));
+  });
+
+  it("keeps a piped table parseable after frontmatter and strips terminal controls", async () => {
+    const table = "| A | B |\n|:---|---:|\n| x\\|y | [界](https://example.org) **bold** |\n";
+    const source = "---\ntitle: T\n---\n\n" + table.replace("界", "\x1b[31m界\x1b[0m");
+    for (const width of ["4", "28", "120"]) {
+      const result = await cli(["--stdout", "--width", width], source);
+      expect(result.stdout).toBe(table);
+      const first = parseDocument(result.stdout, "gfm").children[0];
+      expect(first?.type).toBe("table");
+      if (first?.type === "table") {
+        expect(first.align).toEqual(["left", "right"]);
+        expect(first.children[1]?.children).toHaveLength(2);
+      }
+    }
   });
 
   it("uses the chosen grammar and preserves nonvisual document information", async () => {

@@ -26,6 +26,7 @@ export async function renderStdout(
   args: CliArgs,
   width: number,
   color: boolean,
+  preserveTables = false,
 ): Promise<string> {
   if (!content.trim()) return "";
   const theme = resolveTheme(args.theme);
@@ -46,6 +47,7 @@ export async function renderStdout(
     return specsToAnsi(specs, {
       width,
       color,
+      tableSourceLines: preserveTables ? content.split(/\r\n?|\n/) : undefined,
       foreground: colors.fg,
       background: colors.bg,
       codeBackground: colors.codeBg,
@@ -61,7 +63,7 @@ export async function startStdout(args: CliArgs, source: DocumentSource): Promis
   const columns = process.stdout.isTTY ? process.stdout.columns : 80;
   const width = args.width ?? (Number.isSafeInteger(columns) && columns > 0 ? columns : 80);
   const color = stdoutColorEnabled(args.color, Boolean(process.stdout.isTTY));
-  const output = await renderStdout(content, args, width, color);
+  const output = await renderStdout(content, args, width, color, !process.stdout.isTTY);
   // Bun's awaited writer handles pipe backpressure without a TUI output buffer.
   if (output) await Bun.write(Bun.stdout, output);
 }

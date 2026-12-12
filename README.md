@@ -141,6 +141,11 @@ This mode shares the TUI's Markdown rendering rules, theme palette, Shiki syntax
 
 Width defaults to the terminal's columns, or **80** when redirected. Override it with `--width <positive integer>`. `--color auto` (the default) enables truecolor ANSI only on a terminal, honors `NO_COLOR` and `FORCE_COLOR` (`0` disables), and emits plain text when redirected. Explicit `always` or `never` overrides those environment variables. `--theme auto` uses the same system-appearance detection as the TUI.
 
+When redirected, top-level Markdown tables keep their source rows, including
+alignment, escaped pipes and inline syntax. These rows may exceed `--width`
+so downstream tools can still parse them. Prose still wraps, and the overall
+output is rendered text, not a lossless Markdown export.
+
 Pass one regular file or use stdin. Empty input produces no output. Directories, `--watch`, and browser/server options are rejected; errors go to stderr. Stdout mode is never selected automatically, does not enter the alternate screen, and does not capture keyboard or mouse input. `--print` remains the browser print view.
 
 ## Directory Browsing

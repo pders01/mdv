@@ -22,6 +22,8 @@ export interface AnsiOptions {
   /** Compositing base only; never painted as a page-wide background. */
   background?: string;
   codeBackground?: string;
+  /** Redirected output preserves Markdown table syntax rather than reflowing rows. */
+  tableSourceLines?: readonly string[];
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -165,6 +167,15 @@ function layout(spec: Spec, width: number, inherited: Style, options: AnsiOption
     return chunkLines(spec.chunks, inherited).flatMap((row) =>
       wrapLine(row, width, spec.wrapMode ?? "word"),
     );
+  }
+  if (spec.block === "table" && spec.source && options.tableSourceLines) {
+    // Structured rows can exceed the display width. Never bypass control filtering.
+    const { start, end } = spec.source;
+    const rows = options.tableSourceLines.slice(start, end + 1).map((line) => {
+      const text = terminalText(line);
+      return [{ ...inherited, text, width: cellWidth(text) }];
+    });
+    return [[], ...rows, []];
   }
   if (!spec.children.length && !spec.padding) return [];
   const style = spec.block === "code" ? { ...inherited, bg: options.codeBackground } : inherited;
