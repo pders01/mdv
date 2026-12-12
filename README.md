@@ -234,8 +234,10 @@ tables with labels (six or more columns) print as records. Controls are not
 printed.
 
 `--print` implies `--serve --open`. It also applies the paper styles on screen,
-with a continuous 10pt A4 preview rather than simulated page breaks. The
-browser determines pagination in its print dialog.
+with a continuous A4 preview rather than simulated page breaks. The shared
+paper layout favors comfortable reading over page count: 11pt serif text,
+1.45 line spacing, 20mm side margins, and 9pt code. The browser determines
+pagination in its print dialog.
 
 Choose another common paper format with `--paper`:
 

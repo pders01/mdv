@@ -9,11 +9,11 @@
   --code: transparent;
 }
 @page {
-  margin: 15mm 16mm;
+  margin: 15mm 20mm;
 }
 body {
   font:
-    10pt/1.32 Georgia,
+    11pt/1.45 Georgia,
     "Times New Roman",
     serif;
 }
@@ -36,7 +36,7 @@ body {
   font-size: 1.3em;
 }
 .mdv-prose :where(p, ul, ol) {
-  margin-block: 0.5em;
+  margin-block: 0.7em;
   orphans: 3;
   widows: 3;
 }
@@ -52,14 +52,16 @@ body {
 }
 .mdv-prose pre {
   padding: 0.55em 0.7em;
-  border: 1px solid var(--rule);
+  border: 0.5pt solid #ccc;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   break-inside: auto;
-  font-size: 0.85em;
+  font-size: 9pt;
+  orphans: 3;
+  widows: 3;
 }
 .mdv-prose table {
-  font-size: 0.9em;
+  font-size: 10pt;
   overflow-wrap: anywhere;
 }
 .mdv-prose :where(th, td) {

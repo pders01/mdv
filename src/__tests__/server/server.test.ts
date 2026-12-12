@@ -193,8 +193,9 @@ describe("server routes", () => {
       expect(html).toContain('<meta name="color-scheme" content="light">');
       expect(html).toContain('<details id="sidebar"');
       const styles = await (await fetch(handle.url + "/_static/app.css")).text();
-      expect(styles.indexOf("10pt/1.32")).toBeGreaterThan(0);
-      expect(styles.indexOf("10pt/1.32")).toBeLessThan(styles.indexOf("@media print"));
+      const preview = styles.split("@media print")[0]!;
+      expect(preview).toContain("11pt/1.45");
+      expect(preview).toContain("min(20mm, 15%)");
     } finally {
       handle.stop();
     }

@@ -46,6 +46,9 @@ test("preview and regular print use the same paper rules after reader defaults",
   const paper = await Bun.file(printCssPath).text();
   expect(await documentStyles(true)).toBe(reader + paper);
   expect(await documentStyles()).toBe(reader + "@media print {\n" + paper + "}\n");
+  expect(paper).toContain("11pt/1.45");
+  expect(paper).toContain("margin: 15mm 20mm");
+  expect(paper).toContain("font-size: 9pt");
   expect(paper).toContain("break-after: avoid");
   expect(paper).toContain("overflow-wrap: anywhere");
   expect(paper).toContain(":has(th:nth-child(6)):has(td)");

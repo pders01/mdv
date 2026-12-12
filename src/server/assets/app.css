@@ -133,7 +133,8 @@
     background: white;
     width: min(100%, var(--mdv-paper-width));
     min-height: var(--mdv-paper-height);
-    padding: min(15mm, 10%) min(16mm, 10%);
+    /* Match @page at paper width, but preserve space for text on phones. */
+    padding: min(15mm, 10%) min(20mm, 15%);
     margin-block: 1rem;
   }
 }
