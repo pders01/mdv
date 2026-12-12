@@ -122,6 +122,7 @@ describe("renderSidebar", () => {
     expect(html).toContain('<ul role="tree"');
     expect(html).toContain('href="#content"');
     expect(html).toContain('<details id="sidebar"');
+    expect(html).toContain("<summary>docs</summary>");
     expect(html).not.toContain('tabindex="-1"');
     const leaves = html.match(/class="mdv-sidebar__node mdv-sidebar__node--file"/g) ?? [];
     expect(leaves.length).toBe(2);

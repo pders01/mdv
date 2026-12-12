@@ -22,14 +22,11 @@
   padding: 0.75rem;
   cursor: pointer;
   font-weight: 600;
+  max-width: 14rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   outline-offset: -3px;
-}
-.mdv-sidebar summary span {
-  color: var(--subtle);
-  font-weight: 400;
-}
-.mdv-sidebar:not([open]) summary span {
-  display: none;
 }
 .mdv-sidebar ul {
   list-style: none;
@@ -80,10 +77,15 @@
   }
   .mdv-sidebar[open] {
     width: 16rem;
+    min-height: 100dvh;
     border-inline-end: 1px solid var(--rule);
   }
+  .mdv-sidebar summary {
+    padding-block-start: min(var(--gutter), 10dvh);
+  }
   .mdv-sidebar .mdv-sidebar__tree {
-    max-height: calc(100dvh - 5rem);
+    box-sizing: border-box;
+    max-height: calc(100dvh - min(var(--gutter), 10dvh) - 3rem);
   }
 }
 

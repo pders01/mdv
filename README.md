@@ -193,7 +193,7 @@ Use `-e`/`--exclude` to add custom exclusions (repeatable).
 
 Use `mdv serve` to read Markdown over HTTP. A file or pipe opens directly
 on the document, without a sidebar, status bar or startup hints. A directory
-adds a collapsible **Files** list:
+adds a collapsible file list labeled with the directory name:
 
 ```bash
 mdv serve ./docs
@@ -217,7 +217,7 @@ The browser owns scrolling, selection, Tab, Find and modified shortcuts.
 For optional Vim motions in served pages, use `j`/`k` for one line,
 `d`/`u` for half a page, `f`/`b` for a page and `gg`/`G` for the start/end.
 Use `/` to search the current pane and `n`/`N` to cycle results. In directory
-mode, toggle **Files** with `\`, navigate the list with arrows or `j`/`k`,
+mode, toggle the file list with `\`, navigate the list with arrows or `j`/`k`,
 press Enter to open a file, and Esc to return to the document.
 
 ### Print view

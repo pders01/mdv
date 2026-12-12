@@ -54,7 +54,7 @@ export function renderSidebar(tree: FileTree, activeRelativePath: string | null)
   return (
     `<a href="#content" class="mdv-skip">Skip to document</a>` +
     `<details id="sidebar" class="mdv-sidebar" open>` +
-    `<summary>Files <span>${escapeHtml(basename(tree.rootDir))}</span></summary>` +
+    `<summary>${escapeHtml(basename(tree.rootDir) || tree.rootDir)}</summary>` +
     `<ul role="tree" class="mdv-sidebar__tree" aria-label="File tree" tabindex="0">` +
     renderNodes(nodes, activeRelativePath, leafIds) +
     `</ul></details>`

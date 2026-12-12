@@ -2,6 +2,7 @@
  * page palette. Keep the same reading surface in hosted and exported HTML. */
 :root {
   color-scheme: light dark;
+  --gutter: clamp(1rem, 5vw, 4rem);
   --paper: #fff;
   --ink: #20242a;
   --link: #075cb6;
@@ -33,7 +34,6 @@ body {
   outline-offset: 3px;
 }
 .mdv-prose {
-  --gutter: clamp(1rem, 5vw, 4rem);
   box-sizing: border-box;
   width: 100%;
   max-width: calc(88ch + 2 * var(--gutter));
@@ -49,8 +49,18 @@ body {
 }
 .mdv-prose :where(h1, h2, h3, h4, h5, h6) {
   line-height: 1.25;
-  margin-block: 1.75em 0.6em;
+  margin-block: 1.65em 0.55em;
   text-wrap: balance;
+}
+/* Let the heading own the gap to its content. Adjacent headings need
+ * less separation than a section following running text. */
+.mdv-prose :is(h1, h2, h3, h4, h5, h6) + :where(h1, h2, h3, h4, h5, h6) {
+  margin-block-start: 0.8em;
+}
+.mdv-prose
+  :is(h1, h2, h3, h4, h5, h6)
+  + :where(p, ul, ol, pre, blockquote, .mdv-table-wrap, .markdown-alert) {
+  margin-block-start: 0;
 }
 .mdv-prose h1 {
   font-size: 1.9em;
@@ -86,8 +96,39 @@ a[href] {
   padding-inline-start: 1em;
   border-inline-start: 0.2em solid var(--rule);
 }
+/* Keep the existing neutral icons and rails on paper, in forced colors
+ * and in browsers without light-dark(). Labels are always normal ink. */
+@supports (color: light-dark(black, white)) {
+  @media screen and (forced-colors: none) {
+    .markdown-alert-note {
+      --accent: var(--link);
+    }
+    .markdown-alert-tip {
+      --accent: light-dark(#187443, #72d69a);
+    }
+    .markdown-alert-important {
+      --accent: light-dark(#7047ad, #c9a1fa);
+    }
+    .markdown-alert-warning {
+      --accent: light-dark(#975500, #f3bc60);
+    }
+    .markdown-alert-caution {
+      --accent: light-dark(#b32436, #ff8997);
+    }
+    :where(body:not(.mdv--print)) .markdown-alert {
+      border-inline-start-color: var(--accent);
+    }
+    :where(body:not(.mdv--print)) .markdown-alert-title svg {
+      color: var(--accent);
+    }
+  }
+}
 .markdown-alert-title {
   font-weight: bold;
+  margin-block-end: 0.25em;
+}
+.markdown-alert-title + p {
+  margin-block-start: 0;
 }
 .markdown-alert-title svg {
   fill: currentColor;
