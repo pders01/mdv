@@ -336,11 +336,16 @@ const USAGE = [
 const TUI_KEYS: ReadonlyArray<readonly [string, string]> = [
   ["Tab, Ctrl-h, Ctrl-l", "Switch panes"],
   ["\\", "Toggle sidebar"],
-  ["↑/↓, j/k, Enter", "Navigate and open files"],
-  ["Home/End, gg/G", "First/last line"],
-  ["PgUp/PgDn, Space", "Page up/down, next page"],
+  ["Enter", "Open selected file in sidebar"],
+  ["↑/↓", "Scroll one screen row"],
+  ["Space/f, b", "Page forward/back (also PgDn/PgUp, Ctrl-f/b)"],
+  ["d/u, Ctrl-d/u", "Half page down/up"],
+  ["Home/End, gg/G", "Jump to top/bottom"],
+  ["j/k", "Reveal cursor, then move by source line"],
+  ["V, y, yy", "Select lines, copy selection, copy whole document"],
+  ["Esc", "Dismiss cursor, selection or search"],
+  ["=", "Show file and position"],
   ["q", "Quit"],
-  ["Ctrl-d/u, Ctrl-f/b", "Scroll half/full page"],
   ["/, n, N", "Search and cycle matches"],
 ];
 

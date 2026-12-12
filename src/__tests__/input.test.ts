@@ -8,10 +8,10 @@ import { createCursorManager, CursorManager } from "../input/cursor.js";
 describe("CursorManager", () => {
   const sampleLines = ["Line 1", "Line 2", "Line 3", "Line 4", "Line 5"];
 
-  test("starts in normal mode at line 0", () => {
+  test("starts in reading mode without a cursor", () => {
     const cursor = createCursorManager(sampleLines.length, () => {});
 
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("reading");
     expect(cursor.cursorLine).toBe(0);
   });
 
@@ -26,13 +26,13 @@ describe("CursorManager", () => {
     expect(cursor.cursorLine).toBe(2);
   });
 
-  test("exits visual mode back to normal", () => {
+  test("dismisses visual mode back to reading", () => {
     const cursor = createCursorManager(sampleLines.length, () => {});
 
     cursor.enterVisual();
-    cursor.exitVisual();
+    cursor.dismiss();
 
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("reading");
   });
 
   test("moves cursor down", () => {
@@ -119,7 +119,7 @@ describe("CursorManager", () => {
     expect(content).toBe("Line 2\nLine 3\nLine 4");
   });
 
-  test("getSelectedContent in normal mode returns cursor line", () => {
+  test("getSelectedContent in cursor mode returns cursor line", () => {
     const cursor = createCursorManager(sampleLines.length, () => {});
 
     cursor.setCursor(2);
@@ -138,7 +138,7 @@ describe("CursorManager", () => {
     expect(cursor.getSelectedLineCount()).toBe(3);
   });
 
-  test("getSelectedLineCount in normal mode returns 1", () => {
+  test("getSelectedLineCount in cursor mode returns 1", () => {
     const cursor = createCursorManager(sampleLines.length, () => {});
 
     cursor.setCursor(2);
@@ -167,7 +167,7 @@ describe("createCursorManager factory", () => {
 
   test("handles zero lines", () => {
     const cursor = createCursorManager(0, () => {});
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("reading");
     expect(cursor.cursorLine).toBe(0);
   });
 });

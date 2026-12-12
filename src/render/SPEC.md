@@ -58,6 +58,11 @@ Consider a table wider than the reading pane:
 - **Update a diagram.** Mermaid finds code fences in the same tree. A new
   width can select different ASCII art asynchronously. Ignore stale results;
   rebuild again only if the displayed diagram output changed.
+- **Read or page.** Scroll by rendered rows without positioning a cursor.
+  The viewport is independent of the source-line selection. To reveal a
+  cursor or start a selection, `getVisibleLine` searches the mounted line
+  positions, including any partially visible wrapped line. Source line
+  numbers can be cached across reflows; screen coordinates cannot.
 - **Move the cursor.** Only the highlighted row and possibly the scroll
   position change. Read the mounted geometry and paint the highlight; don't
   rebuild the table.

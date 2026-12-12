@@ -17,7 +17,6 @@ export interface MouseHandlerOptions {
   scrollBox: ScrollBoxRenderable;
   cursor: CursorManager;
   contentLines: string[];
-  showNotification: (message: string, durationMs?: number) => void;
   getLinePosition: GetLinePosition;
 }
 
@@ -129,10 +128,10 @@ export function mouseYToLine(
 }
 
 export function setupMouseHandler(options: MouseHandlerOptions): void {
-  const { scrollBox, cursor, contentLines, getLinePosition } = options;
-  const totalLines = contentLines.length;
+  const { scrollBox, cursor, getLinePosition } = options;
 
-  if (totalLines === 0) return;
+  // OpenTUI scrolls the viewport; don't drag a stale keyboard cursor with it.
+  scrollBox.onMouseScroll = () => cursor.dismiss();
 
   scrollBox.onMouseDown = (event: MouseEvent) => {
     if (event.button !== MouseButton.LEFT) return;
@@ -142,18 +141,11 @@ export function setupMouseHandler(options: MouseHandlerOptions): void {
       scrollBox.viewport.y,
       scrollBox.scrollTop,
       scrollBox.scrollHeight,
-      totalLines,
+      options.contentLines.length,
       getLinePosition,
     );
 
-    // Click exits visual mode and repositions cursor.
-    // No scroll adjustment — the clicked line is already visible on screen.
-    // scrollToCursor would fight the current viewport position because
-    // getContentLineY uses rendered block heights that differ from the
-    // uniform scroll model.
-    if (cursor.mode === "visual") {
-      cursor.exitVisual();
-    }
+    cursor.dismiss();
     cursor.setCursor(line);
   };
 }

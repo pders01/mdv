@@ -207,6 +207,6 @@ export interface ThemeColors {
 // =============================================================================
 
 /**
- * Editor mode
+ * Reading has no active source line. Only cursor and visual paint a tint.
  */
-export type Mode = "normal" | "visual";
+export type Mode = "reading" | "cursor" | "visual";

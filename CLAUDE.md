@@ -73,7 +73,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### Input Handling
 
-- `src/input/cursor.ts` - Cursor state management, scroll logic (uniform line height); takes a "cursorable" predicate so blank/gap lines (not yankable) get skipped on j/k movement
+- `src/input/cursor.ts` - On-demand cursor and visual selection; takes a "cursorable" predicate so blank/gap lines (not yankable) get skipped on j/k movement
 - `src/input/search.ts` - Pager-style `/` search: `SearchManager` state machine, `stripMarkdownInline` for conceal-aware column mapping
 - `src/input/keyboard.ts` - Vim keybindings (j/k, gg/G, Ctrl-d/u, yy, V, /, n/N); exports `handleContentKey` for pane dispatch
 - `src/input/mouse.ts` - Mouse click-to-position (gap areas), coordinate conversion (`mouseYToLine`)
@@ -86,7 +86,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/ui/markdown.ts` - `MdvMarkdownRenderable` mounts the shared terminal Specs and exposes `blockStates` for line mapping. Reflows rebuild its children from the same parsed document.
 - `src/ui/container.ts` - Main scrollable container, cursor/selection highlighting, code block backgrounds; exposes `reloadContent` (replaces `MdvMarkdownRenderable.document` and resets line mappings) and `isLineCursorable` (predicate for `CursorManager`)
 - Cursor highlight is a pre-blended row tint (theme accent over theme bg) so the active row reads on every theme without a full-color band overlapping syntax colors
-- `src/ui/statusbar.ts` - Status bar with NORMAL / SEARCH / VISUAL mode pill (cyan / orange / yellow bg, mirrors web's `.mdv-statusbar__mode`), notifications, and dynamic filename/line count updates
+- `src/ui/statusbar.ts` - Transient overlay for search input, notifications and `=` position info. Never resizes the viewport.
 - `src/ui/sidebar.ts` - File tree sidebar for directory browsing mode (vim j/k navigation, Enter to open, `/` search, change markers for `--watch`). Header shows the rootDir basename uppercased + truncated, matching the web sidebar.
 
 ### File System
@@ -127,7 +127,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 - Cursor only lands on lines covered by a parsed markdown token AND that contain non-whitespace text (predicate: `isLineCursorable` in `container.ts`)
 - `moveCursor`/`setCursor`/`moveToFirst`/`moveToLast` snap in the move direction past blanks; falls back to opposite direction at file boundaries
-- Predicate accepts every line until first paint populates `_blockStates` so the cursor isn't stranded at startup
+- The initial state is reading. Only cursor and visual modes paint a source-line tint.
 
 ### Cursor Highlight (color compositing)
 
@@ -145,9 +145,9 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### Scroll System
 
-- Decoupled from render state - uses `scrollHeight / totalLines` for uniform line height
-- Cursor follows vim-style navigation (j/k moves cursor, scroll follows)
-- Mouse clicks set cursor without scrolling — clicked position is already visible, and `scrollToCursor` would fight the viewport due to coordinate space differences
+- In reading mode the viewport owns position. Arrows scroll one rendered row, paging uses the viewport height minus one row, half pages use half its height.
+- `getVisibleLine` looks up measured source spans when entering selection, revealing the cursor or starting search. Don't use a scroll percentage to guess a line.
+- Cursor commands move by source line and reveal offscreen targets. Paging or using the wheel dismisses the cursor; visual selection can extend with the arrow and page keys. A click positions the cursor without scrolling.
 
 ### Inline Content Rendering
 

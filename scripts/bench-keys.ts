@@ -92,7 +92,8 @@ async function main(): Promise<void> {
   const { renderer, renderOnce } = await createTestRenderer({ width: 120, height: 40 });
   const cursor = createCursorManager(contentLines.length, () => {});
   const search = new SearchManager();
-  const { container, scrollBox, setupHighlighting } = createMainContainer(renderer, contentLines);
+  const { container, scrollBox, setupHighlighting, getVisibleLine, isLineCursorable } =
+    createMainContainer(renderer, contentLines);
   const renderNode = createSpecRenderer(themeColors, highlighter, 118, new Map());
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "md",
@@ -101,6 +102,7 @@ async function main(): Promise<void> {
     renderNode,
   });
   scrollBox.add(markdown);
+  cursor.setCursorablePredicate(isLineCursorable);
   const { getContentLineY } = setupHighlighting(
     () => ({
       mode: cursor.mode,
@@ -132,6 +134,7 @@ async function main(): Promise<void> {
         search,
         onSearchUpdate: () => {},
         getContentLineY,
+        getVisibleLine,
       },
       state,
     );
@@ -140,6 +143,8 @@ async function main(): Promise<void> {
   for (let i = 0; i < 8; i++) await renderOnce();
 
   const scenarios: Scenario[] = [
+    { label: "down (one screen row)", keys: [{ name: "down" }] },
+    { label: "up (one screen row)", keys: [{ name: "up" }] },
     { label: "j (down 1)", keys: [{ name: "j" }] },
     { label: "k (up 1)", keys: [{ name: "k" }] },
     { label: "ctrl-d (half-page)", keys: [{ name: "d", ctrl: true }] },

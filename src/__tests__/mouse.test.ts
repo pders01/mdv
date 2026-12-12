@@ -340,11 +340,11 @@ describe("mouse click → cursor state", () => {
     return { cursor, updates };
   }
 
-  test("click in normal mode positions cursor", () => {
+  test("click while reading positions cursor", () => {
     const { cursor } = makeCursor();
     cursor.setCursor(3);
     expect(cursor.cursorLine).toBe(3);
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("cursor");
   });
 
   test("click exits visual mode", () => {
@@ -354,9 +354,9 @@ describe("mouse click → cursor state", () => {
     cursor.setCursor(3);
     expect(cursor.mode).toBe("visual");
 
-    cursor.exitVisual();
+    cursor.dismiss();
     cursor.setCursor(2);
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("cursor");
     expect(cursor.cursorLine).toBe(2);
   });
 
@@ -380,7 +380,7 @@ describe("mouse + keyboard interleaving", () => {
   }
 
   function simulateClick(cursor: CursorManager, line: number): void {
-    if (cursor.mode === "visual") cursor.exitVisual();
+    if (cursor.mode === "visual") cursor.dismiss();
     cursor.setCursor(line);
   }
 
@@ -401,7 +401,7 @@ describe("mouse + keyboard interleaving", () => {
     expect(cursor.mode).toBe("visual");
 
     simulateClick(cursor, 7);
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("cursor");
     expect(cursor.cursorLine).toBe(7);
   });
 
@@ -410,8 +410,8 @@ describe("mouse + keyboard interleaving", () => {
     cursor.setCursor(2);
     cursor.enterVisual();
     cursor.setCursor(5);
-    cursor.exitVisual();
-    expect(cursor.mode).toBe("normal");
+    cursor.dismiss();
+    expect(cursor.mode).toBe("reading");
     expect(cursor.cursorLine).toBe(5);
   });
 
@@ -420,7 +420,7 @@ describe("mouse + keyboard interleaving", () => {
     simulateClick(cursor, 2);
     simulateClick(cursor, 7);
     simulateClick(cursor, 4);
-    expect(cursor.mode).toBe("normal");
+    expect(cursor.mode).toBe("cursor");
     expect(cursor.cursorLine).toBe(4);
   });
 });

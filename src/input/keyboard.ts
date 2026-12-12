@@ -1,321 +1,236 @@
-/**
- * Keyboard event handling with Vim-style cursor navigation
- */
-
+/** Pager keys move the viewport. Only explicit cursor commands track source lines. */
 import type { ScrollBoxRenderable, CliRenderer, KeyEvent } from "@opentui/core";
-import type { CursorManager } from "./cursor.js";
-import { scrollToCursor } from "./cursor.js";
+import { scrollToCursor, type CursorManager } from "./cursor.js";
 import { copyToClipboard } from "./clipboard.js";
 import type { SearchManager } from "./search.js";
-import type { GetContentLineY } from "../ui/container.js";
+import type { ContainerSetup, GetContentLineY } from "../ui/container.js";
 
-/**
- * Maximum time between key presses for double-key shortcuts (gg, yy)
- */
-const DOUBLE_KEY_TIMEOUT_MS = 500;
-
-/**
- * Keyboard handler options
- */
 export interface KeyboardHandlerOptions {
   renderer: CliRenderer;
   scrollBox: ScrollBoxRenderable;
   cursor: CursorManager;
+  filename?: string;
   content: string;
   contentLines: string[];
   showNotification: (message: string, durationMs?: number) => void;
   search: SearchManager;
   onSearchUpdate: () => void;
-  getContentLineY?: GetContentLineY;
+  getContentLineY: GetContentLineY;
+  getVisibleLine: ContainerSetup["getVisibleLine"];
+  copy?: typeof copyToClipboard;
 }
 
-/**
- * Mutable state for double-key shortcuts (gg, yy)
- */
 export interface KeyboardState {
   lastKey: string;
   lastKeyTime: number;
 }
 
-/**
- * Handle a content-pane key event. Returns true if consumed.
- */
+function showMatch(options: KeyboardHandlerOptions, line: number): void {
+  const { cursor, scrollBox, getContentLineY } = options;
+  cursor.setCursor(line);
+  scrollToCursor(scrollBox, cursor.cursorLine, getContentLineY, true);
+}
+
+function editSearch(event: KeyEvent, options: KeyboardHandlerOptions): void {
+  const { search, cursor, contentLines, getVisibleLine, showNotification } = options;
+  switch (event.name) {
+    case "escape":
+      search.cancelInput();
+      break;
+    case "return":
+    case "enter": {
+      const found = search.confirm(contentLines);
+      options.onSearchUpdate();
+      if (found) {
+        const from = cursor.mode === "reading" ? (getVisibleLine() ?? 0) : cursor.cursorLine;
+        showMatch(options, search.firstMatchFrom(from));
+        showNotification(`${search.matchCount} match${search.matchCount !== 1 ? "es" : ""}`);
+      } else if (search.pattern) {
+        showNotification("Pattern not found");
+      }
+      return;
+    }
+    case "backspace":
+    case "delete":
+      search.deleteChar();
+      break;
+    default:
+      if (event.sequence?.length === 1 && !event.ctrl && !event.meta) {
+        search.appendChar(event.sequence);
+      }
+  }
+  options.onSearchUpdate();
+}
+
+function yank(options: KeyboardHandlerOptions, text: string, what: string): void {
+  const { copy = copyToClipboard, showNotification, cursor } = options;
+  void copy(text)
+    .then(() => showNotification(`Copied ${what}`))
+    .catch(() => showNotification("Failed to copy to clipboard"));
+  cursor.dismiss();
+}
+
+/** The first j/k or V picks up the text being read, without repositioning it. */
+function move(options: KeyboardHandlerOptions, delta: number): void {
+  const { cursor, scrollBox, getContentLineY, getVisibleLine } = options;
+  if (cursor.mode === "reading") {
+    const line = getVisibleLine();
+    if (line !== null) cursor.setCursor(line);
+    return;
+  }
+  const before = cursor.cursorLine;
+  cursor.moveCursor(delta);
+  if (cursor.cursorLine !== before) scrollToCursor(scrollBox, cursor.cursorLine, getContentLineY);
+}
+
+function scroll(options: KeyboardHandlerOptions, rows: number): void {
+  const { scrollBox, cursor, getVisibleLine } = options;
+  scrollBox.scrollBy(rows);
+  if (cursor.mode === "visual") {
+    const line = getVisibleLine(rows > 0 ? "last" : "first");
+    if (line !== null) cursor.setCursor(line);
+  } else {
+    cursor.dismiss();
+  }
+}
+
+function jump({ scrollBox, cursor }: KeyboardHandlerOptions, end: boolean): void {
+  if (cursor.mode !== "reading") {
+    if (end) cursor.moveToLast();
+    else cursor.moveToFirst();
+  }
+  scrollBox.scrollTo(end ? scrollBox.scrollHeight : 0);
+}
+
+/** Handle a content-pane key event. Returns true if consumed. */
 export function handleContentKey(
   event: KeyEvent,
   options: KeyboardHandlerOptions,
   state: KeyboardState,
 ): boolean {
-  const {
-    renderer,
-    scrollBox,
-    cursor,
-    content,
-    contentLines,
-    showNotification,
-    search,
-    onSearchUpdate,
-    getContentLineY,
-  } = options;
-
+  const { renderer, scrollBox, cursor, search, showNotification } = options;
+  const { name, ctrl, shift } = event;
   const now = Date.now();
-  const height = renderer.height;
-
-  const moveCursor = (delta: number, center: boolean = false) => {
-    cursor.moveCursor(delta);
-    scrollToCursor(scrollBox, cursor.cursorLine, contentLines.length, center, getContentLineY);
-  };
-
-  const goToFirst = () => {
-    cursor.moveToFirst();
-    scrollToCursor(scrollBox, cursor.cursorLine, contentLines.length, true, getContentLineY);
-  };
-
-  const goToLast = () => {
-    cursor.moveToLast();
-    scrollToCursor(scrollBox, cursor.cursorLine, contentLines.length, true, getContentLineY);
-  };
-
-  // --- Search input mode ---
-  if (search.isInputActive) {
-    if (event.name === "escape") {
-      search.cancelInput();
-      onSearchUpdate();
-      return true;
-    }
-    if (event.name === "return" || event.name === "enter") {
-      const found = search.confirm(contentLines);
-      if (found) {
-        const line = search.firstMatchFrom(cursor.cursorLine);
-        if (line >= 0) {
-          cursor.setCursor(line);
-          scrollToCursor(scrollBox, cursor.cursorLine, contentLines.length, true, getContentLineY);
-        }
-        showNotification(`${search.matchCount} match${search.matchCount !== 1 ? "es" : ""}`);
-      } else if (search.pattern) {
-        showNotification("Pattern not found");
-      }
-      onSearchUpdate();
-      return true;
-    }
-    if (event.name === "backspace" || event.name === "delete") {
-      search.deleteChar();
-      onSearchUpdate();
-      return true;
-    }
-    // Printable character
-    if (event.sequence && event.sequence.length === 1 && !event.ctrl && !event.meta) {
-      search.appendChar(event.sequence);
-      onSearchUpdate();
-      return true;
-    }
-    return true; // Consume all keys while in search input
-  }
-
-  // Handle Escape - exit visual mode, clear search highlight, clear native selection
-  if (event.name === "escape") {
-    if (cursor.mode === "visual") {
-      cursor.exitVisual();
-    }
-    if (search.pattern) {
-      search.clear();
-      onSearchUpdate();
-    }
-    renderer.clearSelection();
-    state.lastKey = "";
-    return true;
-  }
-
-  // Handle V - enter visual line mode (clears any native character selection)
-  if (cursor.mode === "normal" && (event.name === "V" || (event.name === "v" && event.shift))) {
-    renderer.clearSelection();
-    cursor.enterVisual();
-    state.lastKey = "";
-    return true;
-  }
-
-  // Character-level selection (OpenTUI native) takes priority over line-based yank
-  if (event.name === "y") {
-    const selection = renderer.getSelection();
-    const selectedText = selection?.getSelectedText();
-    if (selectedText) {
-      copyToClipboard(selectedText)
-        .then(() => showNotification("Yanked selection to clipboard"))
-        .catch(() => showNotification("Failed to copy to clipboard"));
-      renderer.clearSelection();
-      state.lastKey = "";
-      return true;
-    }
-  }
-
-  // Handle y in visual mode - yank line selection
-  if (event.name === "y" && cursor.mode === "visual") {
-    const lines = cursor.getSelectedLineCount();
-    const selectedText = cursor.getSelectedContent(contentLines);
-    copyToClipboard(selectedText)
-      .then(() => {
-        showNotification(`Yanked ${lines} line${lines > 1 ? "s" : ""} to clipboard`);
-      })
-      .catch(() => {
-        showNotification("Failed to copy to clipboard");
-      });
-    cursor.exitVisual();
-    state.lastKey = "";
-    return true;
-  }
-
-  // gg - go to top
-  if (event.name === "g" && !event.ctrl && !event.shift) {
-    if (state.lastKey === "g" && now - state.lastKeyTime < DOUBLE_KEY_TIMEOUT_MS) {
-      goToFirst();
-      state.lastKey = "";
-    } else {
-      state.lastKey = "g";
-      state.lastKeyTime = now;
-    }
-    return true;
-  }
-
-  // yy - yank current line (normal mode) or entire document
-  if (event.name === "y" && !event.ctrl && !event.shift && cursor.mode === "normal") {
-    if (state.lastKey === "y" && now - state.lastKeyTime < DOUBLE_KEY_TIMEOUT_MS) {
-      copyToClipboard(content)
-        .then(() => {
-          showNotification(`Yanked entire document (${contentLines.length} lines) to clipboard`);
-        })
-        .catch(() => {
-          showNotification("Failed to copy to clipboard");
-        });
-      state.lastKey = "";
-    } else {
-      state.lastKey = "y";
-      state.lastKeyTime = now;
-    }
-    return true;
-  }
-
-  // G - go to bottom
-  if (event.name === "G" || (event.name === "g" && event.shift)) {
-    goToLast();
-    state.lastKey = "";
-    return true;
-  }
-
+  const repeated = state.lastKey === name && now - state.lastKeyTime < 500;
   state.lastKey = "";
 
-  // / - start search
-  if (event.name === "/" || (event.sequence === "/" && !event.ctrl)) {
+  if (search.isInputActive) {
+    editSearch(event, options);
+    return true;
+  }
+  if (name === "escape") {
+    cursor.dismiss();
+    search.clear();
+    options.onSearchUpdate();
+    renderer.clearSelection();
+    return true;
+  }
+  if (name === "q" || (name === "c" && ctrl)) {
+    renderer.destroy();
+    process.exit(0);
+  }
+  if (name === "V" || (name === "v" && shift)) {
+    renderer.clearSelection();
+    if (cursor.mode === "reading") move(options, 0);
+    if (cursor.mode === "cursor") cursor.enterVisual();
+    return true;
+  }
+
+  if (!ctrl && !shift && (name === "y" || name === "g")) {
+    if (name === "y") {
+      const text = renderer.getSelection()?.getSelectedText();
+      if (text) {
+        renderer.clearSelection();
+        yank(options, text, "selection");
+        return true;
+      }
+      if (cursor.mode === "visual") {
+        const n = cursor.getSelectedLineCount();
+        yank(
+          options,
+          cursor.getSelectedContent(options.contentLines),
+          `${n} line${n === 1 ? "" : "s"}`,
+        );
+        return true;
+      }
+    }
+    if (!repeated) {
+      state.lastKey = name;
+      state.lastKeyTime = now;
+    } else if (name === "g") {
+      jump(options, false);
+    } else {
+      yank(options, options.content, "entire document");
+    }
+    return true;
+  }
+
+  if (name === "/" || event.sequence === "/") {
     search.startInput();
-    onSearchUpdate();
+    options.onSearchUpdate();
     return true;
   }
-
-  // n - next search match
-  if (event.name === "n" && !event.ctrl && !event.shift && cursor.mode === "normal") {
-    if (search.pattern) {
-      const line = search.nextMatch();
-      if (line >= 0) {
-        cursor.setCursor(line);
-        scrollToCursor(scrollBox, cursor.cursorLine, contentLines.length, true, getContentLineY);
-        const idx = search.currentIndex + 1;
-        showNotification(`Match ${idx}/${search.matchCount}`);
-      }
+  if ((name === "n" || name === "N") && !ctrl) {
+    const line = shift || name === "N" ? search.prevMatch() : search.nextMatch();
+    if (line >= 0) {
+      showMatch(options, line);
+      showNotification(`Match ${search.currentIndex + 1}/${search.matchCount}`);
     }
     return true;
   }
 
-  // N - previous search match
-  if (event.name === "N" || (event.name === "n" && event.shift)) {
-    if (search.pattern) {
-      const line = search.prevMatch();
-      if (line >= 0) {
-        cursor.setCursor(line);
-        scrollToCursor(scrollBox, cursor.cursorLine, contentLines.length, true, getContentLineY);
-        const idx = search.currentIndex + 1;
-        showNotification(`Match ${idx}/${search.matchCount}`);
-      }
-    }
+  if (name === "=" || event.sequence === "=") {
+    const line = cursor.mode === "reading" ? options.getVisibleLine() : cursor.cursorLine;
+    const position = line === null ? "" : `  L${line + 1}/${options.contentLines.length}`;
+    showNotification(`${options.filename ?? "stdin"}${position}`);
     return true;
   }
 
-  switch (event.name) {
-    case "q":
-      renderer.destroy();
-      process.exit(0);
-
-    case "c":
-      if (event.ctrl) {
-        renderer.destroy();
-        process.exit(0);
-      }
-      return false;
-
+  const height = scrollBox.viewport.height;
+  const page = Math.max(1, height - 1);
+  const half = Math.max(1, Math.floor(height / 2));
+  switch (name) {
     case "j":
-    case "down":
-      moveCursor(1);
-      return true;
-
     case "k":
-    case "up":
-      moveCursor(-1);
+      move(options, name === "j" ? 1 : -1);
       return true;
-
+    case "up":
+    case "down": {
+      const delta = name === "up" ? -1 : 1;
+      if (cursor.mode === "visual") move(options, delta);
+      else scroll(options, delta);
+      return true;
+    }
     case "d":
-      if (event.ctrl) {
-        moveCursor(Math.floor(height / 2));
-        return true;
-      }
-      return false;
-
     case "u":
-      if (event.ctrl) {
-        moveCursor(-Math.floor(height / 2));
-        return true;
-      }
-      return false;
-
+      scroll(options, name === "d" ? half : -half);
+      return true;
     case "f":
-      if (event.ctrl) {
-        moveCursor(height - 2);
-        return true;
-      }
-      return false;
-
-    case "b":
-      if (event.ctrl) {
-        moveCursor(-(height - 2));
-        return true;
-      }
-      return false;
-
     case "pagedown":
     case "space":
-      moveCursor(height - 2);
+      scroll(options, page);
       return true;
-
+    case "b":
     case "pageup":
-      moveCursor(-(height - 2));
+      scroll(options, -page);
       return true;
-
     case "home":
-      goToFirst();
-      return true;
-
     case "end":
-      goToLast();
+    case "G":
+      jump(options, name !== "home");
       return true;
+    case "g":
+      if (!shift) return false;
+      jump(options, true);
+      return true;
+    default:
+      return false;
   }
-
-  return false;
 }
 
-/**
- * Setup keyboard event handler (single-file mode — backward compatible wrapper)
- */
 export function setupKeyboardHandler(options: KeyboardHandlerOptions): void {
-  const { renderer } = options;
   const state: KeyboardState = { lastKey: "", lastKeyTime: 0 };
-
-  renderer.keyInput.on("keypress", (event: KeyEvent) => {
+  options.renderer.keyInput.on("keypress", (event) => {
     handleContentKey(event, options, state);
   });
 }

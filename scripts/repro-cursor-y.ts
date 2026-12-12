@@ -43,7 +43,8 @@ await loadLangsForContent(highlighter, content);
 const { renderer, renderOnce } = await createTestRenderer({ width: WIDTH, height: HEIGHT });
 const cursor = createCursorManager(contentLines.length, () => {});
 const search = new SearchManager();
-const { container, scrollBox, setupHighlighting } = createMainContainer(renderer, contentLines);
+const { container, scrollBox, setupHighlighting, getVisibleLine, isLineCursorable } =
+  createMainContainer(renderer, contentLines);
 const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
 const markdown = new MdvMarkdownRenderable(renderer, {
   id: "md",
@@ -52,6 +53,7 @@ const markdown = new MdvMarkdownRenderable(renderer, {
   renderNode,
 });
 scrollBox.add(markdown);
+cursor.setCursorablePredicate(isLineCursorable);
 const { getContentLineY } = setupHighlighting(
   () => ({
     mode: cursor.mode,
@@ -90,6 +92,7 @@ const fire = (name: string) =>
       search,
       onSearchUpdate: () => {},
       getContentLineY,
+      getVisibleLine,
     },
     state,
   );

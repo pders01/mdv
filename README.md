@@ -1,6 +1,6 @@
 # mdv
 
-A terminal markdown viewer with vim keybindings, built with [OpenTUI](https://opentui.com) and [shiki](https://shiki.style) for syntax highlighting.
+A terminal Markdown reader with pager controls and Vim-style selection, built with [OpenTUI](https://opentui.com) and [shiki](https://shiki.style) for syntax highlighting.
 
 ## Requirements
 
@@ -71,7 +71,7 @@ mdv -w README.md
 # Watch a directory (reloads active file, marks changed files in sidebar)
 mdv -w ./docs
 
-# Serve a directory over HTTP with the same vim keymap on the web
+# Serve a directory over HTTP with Vim-style navigation on the web
 mdv serve ./docs
 
 # Serve with live reload — page refreshes on every save
@@ -162,7 +162,7 @@ Use `-e`/`--exclude` to add custom exclusions (repeatable).
 
 ## Serve Mode
 
-Use `mdv serve` to serve a directory of markdown files over HTTP. The web UI mirrors the TUI's two-pane layout and vim keymap, so muscle memory carries between modes:
+Use `mdv serve` to serve a directory of markdown files over HTTP. The web UI shares the TUI's two-pane layout and Vim-style shortcuts:
 
 ```bash
 mdv serve ./docs
@@ -253,22 +253,25 @@ Shiki languages load on demand based on what fence languages a file actually use
 
 ## Keybindings
 
-The same vim-style keymap drives the TUI and the web UI; tables below apply to both unless noted.
+The terminal opens in reading mode, without a highlighted line or a permanent
+status bar. Use the arrows or page keys to read. Press `j` or `k` to reveal
+the first visible source line, then move by line. Press `Esc` to go back to
+reading without losing your place.
 
-### Navigation
+### Terminal navigation
 
-| Key                             | Action                |
-| ------------------------------- | --------------------- |
-| `j` / `↓`                       | Scroll down one line  |
-| `k` / `↑`                       | Scroll up one line    |
-| `gg`                            | Go to top             |
-| `G`                             | Go to bottom          |
-| `Ctrl-d`                        | Scroll down half page |
-| `Ctrl-u`                        | Scroll up half page   |
-| `Ctrl-f` / `Space` / `PageDown` | Scroll down full page |
-| `Ctrl-b` / `PageUp`             | Scroll up full page   |
-| `Home`                          | Go to top             |
-| `End`                           | Go to bottom          |
+| Key                                  | Action                                              |
+| ------------------------------------ | --------------------------------------------------- |
+| `↑` / `↓`                            | Scroll one screen row, including within wrapped text |
+| `Space` / `f` / `Ctrl-f` / `PageDown` | Page forward, keeping one row of context             |
+| `b` / `Ctrl-b` / `PageUp`             | Page backward                                       |
+| `d` / `Ctrl-d` · `u` / `Ctrl-u`        | Half page down / up                                 |
+| `gg` / `Home` · `G` / `End`           | Jump to the top / bottom                            |
+| `j` / `k`                            | Reveal the cursor, then move down / up a source line |
+| `=`                                  | Briefly show file and source position               |
+
+The browser retains its own line-based navigation. The pager keys and
+on-demand cursor above describe the terminal.
 
 ### Directory Mode
 
@@ -281,9 +284,15 @@ The same vim-style keymap drives the TUI and the web UI; tables below apply to b
 | `Enter`  | Open file from sidebar |
 | `Esc`    | Back to reader pane    |
 
-All navigation keys (j/k, Ctrl-d/u, etc.) work in both panes.
+In the sidebar, use the arrows or `j` / `k` to choose a file and `Enter` to open it.
 
 ### Yank (Copy)
+
+In the terminal, press `V` directly to select the first visible line, or use
+`/` to find a passage and `V` to start at the match. Extend with `j` / `k`
+or the arrows. `y` copies the original Markdown, including formatting and
+any blank lines between the endpoints, then hides the cursor. Drag with the
+mouse and press `y` to copy just the selected rendered text instead.
 
 | Key                  | Action                            |
 | -------------------- | --------------------------------- |

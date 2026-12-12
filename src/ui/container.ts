@@ -78,10 +78,7 @@ export interface ContainerSetup {
   /**
    * Rebuild the document contents without replacing its paint hooks.
    */
-  reloadContent: (
-    document: ParsedDocument,
-    newContentLines: string[],
-  ) => { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY };
+  reloadContent: (document: ParsedDocument, newContentLines: string[]) => void;
   /**
    * True when `line` is covered by a parsed markdown token (i.e. yankable).
    * Used by CursorManager to skip blank gap lines on j/k movement.
@@ -89,6 +86,8 @@ export interface ContainerSetup {
    * not strand the cursor while block state is still being populated.
    */
   isLineCursorable: (line: number) => boolean;
+  /** First or last selectable source line intersecting the viewport. */
+  getVisibleLine: (edge?: "first" | "last") => number | null;
 }
 
 /**
@@ -127,6 +126,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
   // offsets) are still recomputed per call so sidebar toggle / terminal
   // resize takes effect immediately.
   let cachedLineToBlock: Map<number, number> | null = null;
+  let mappedLines: number[] | null = null;
 
   const getBlockStates = (): readonly MdvBlockState[] | null => {
     if (!currentMarkdown) return null;
@@ -137,6 +137,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
 
   const invalidateLineMappings = () => {
     cachedLineToBlock = null;
+    mappedLines = null;
   };
 
   const ensureLineMappings = (blockStates: readonly MdvBlockState[]): void => {
@@ -333,7 +334,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
         for (let line = state.selectionStart; line <= state.selectionEnd; line++) {
           drawRowMarker(line, isLineInCodeBlock(line) ? selectionTintCodeRGBA : selectionTintRGBA);
         }
-      } else {
+      } else if (state.mode === "cursor") {
         drawRowMarker(
           state.cursorLine,
           isLineInCodeBlock(state.cursorLine) ? cursorTintCodeRGBA : cursorTintRGBA,
@@ -344,10 +345,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
     return { getLinePosition, getContentLineY };
   }
 
-  function reloadContent(
-    document: ParsedDocument,
-    newContentLines: string[],
-  ): { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY } {
+  function reloadContent(document: ParsedDocument, newContentLines: string[]): void {
     if (!currentMarkdown) {
       throw new Error("reloadContent called before setupHighlighting wired the markdown ref");
     }
@@ -359,8 +357,6 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
     // Reset scroll so the new file starts at the top, matching the previous
     // (rebuild-on-reload) behavior.
     scrollBox.scrollTo(0);
-
-    return { getLinePosition, getContentLineY };
   }
 
   const isLineCursorable = (line: number): boolean => {
@@ -379,5 +375,43 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
     return text.trim().length > 0;
   };
 
-  return { container, scrollBox, setupHighlighting, reloadContent, isLineCursorable };
+  // Resolve a reading position only when entering cursor/selection or searching,
+  // never per scroll tick. A single wrapped line may span the entire viewport.
+  const getVisibleLine = (edge: "first" | "last" = "first"): number | null => {
+    const blocks = getBlockStates();
+    if (!blocks) return null;
+    const top = scrollBox.viewport.y;
+    const bottom = top + scrollBox.viewport.height;
+    const first = edge === "first";
+    ensureLineMappings(blocks);
+    if (!cachedLineToBlock) return null;
+    // The map is populated in source order. Retain line numbers, never
+    // coordinates: wrapping and scrolling change those between keypresses.
+    const lines = (mappedLines ??= Array.from(cachedLineToBlock.keys()));
+    let lo = 0;
+    let hi = lines.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      const row = getLinePosition(lines[mid]!)!;
+      if (first ? row.y + row.height <= top : row.y < bottom) lo = mid + 1;
+      else hi = mid;
+    }
+    const step = first ? 1 : -1;
+    for (let i = first ? lo : lo - 1; i >= 0 && i < lines.length; i += step) {
+      const line = lines[i]!;
+      const row = getLinePosition(line)!;
+      if (row.y >= bottom || row.y + row.height <= top) break;
+      if (row.height > 0 && isLineCursorable(line)) return line;
+    }
+    return null;
+  };
+
+  return {
+    container,
+    scrollBox,
+    setupHighlighting,
+    reloadContent,
+    isLineCursorable,
+    getVisibleLine,
+  };
 }

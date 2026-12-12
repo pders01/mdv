@@ -98,8 +98,9 @@ async function main(): Promise<void> {
   const cursor = createCursorManager(contentLines.length, () => {});
   const search = new SearchManager();
 
-  const { container, scrollBox, setupHighlighting } = phaseSync("container:create", () =>
-    createMainContainer(renderer, contentLines),
+  const { container, scrollBox, setupHighlighting, getVisibleLine, isLineCursorable } = phaseSync(
+    "container:create",
+    () => createMainContainer(renderer, contentLines),
   );
   const document = phaseSync("markdown:parse", () => parseDocument(content));
   const mermaid = await phase("mermaid:prerender", () =>
@@ -119,6 +120,7 @@ async function main(): Promise<void> {
       }),
   );
   scrollBox.add(markdown);
+  cursor.setCursorablePredicate(isLineCursorable);
   const { getContentLineY } = phaseSync("highlighting:setup", () =>
     setupHighlighting(
       () => ({
@@ -165,6 +167,7 @@ async function main(): Promise<void> {
         search,
         onSearchUpdate: () => {},
         getContentLineY,
+        getVisibleLine,
       },
       state,
     );

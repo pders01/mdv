@@ -20,7 +20,7 @@ import { createSpecRenderer } from "./rendering/index.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createMainContainer } from "./ui/container.js";
 import { createStatusBar } from "./ui/statusbar.js";
-import { createCursorManager, scrollToCursor } from "./input/cursor.js";
+import { createCursorManager } from "./input/cursor.js";
 import { setupKeyboardHandler } from "./input/keyboard.js";
 import { SearchManager } from "./input/search.js";
 import { setupMouseHandler, mouseYToLine, isCollapsedMouseSelection } from "./input/mouse.js";
@@ -132,9 +132,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   let currentDocument = phaseSync("markdown:parse", () => parseDocument(content, args.dialect));
   let currentContentLines = contentLines;
 
-  // Create cursor manager (will get status bar update function later)
-  let statusBarUpdate: () => void = () => {};
-  const cursor = createCursorManager(currentContentLines.length, () => statusBarUpdate());
+  // Overlay changes need a frame even when nothing scrolls or changes size.
+  const cursor = createCursorManager(currentContentLines.length, () => renderer.requestRender());
 
   // Create search manager
   const search = new SearchManager();
@@ -144,10 +143,14 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // =============================================================================
 
   // Create container and scroll box
-  const { container, scrollBox, setupHighlighting, reloadContent, isLineCursorable } = phaseSync(
-    "container:create",
-    () => createMainContainer(renderer, currentContentLines),
-  );
+  const {
+    container,
+    scrollBox,
+    setupHighlighting,
+    reloadContent,
+    isLineCursorable,
+    getVisibleLine,
+  } = phaseSync("container:create", () => createMainContainer(renderer, currentContentLines));
 
   // Cursor lands only on token-covered lines (matches the no-copy semantic
   // for blanks). Predicate evaluates lazily against the line-to-block cache,
@@ -203,9 +206,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   );
   scrollBox.add(markdown);
 
-  // Setup cursor and selection highlighting (AFTER markdown is added to scrollBox)
-  // Pass markdown instance to access actual rendered positions via _blockStates
-  let { getLinePosition, getContentLineY } = phaseSync("highlighting:setup", () =>
+  // Paint overlays and map viewport rows using the same mounted blocks.
+  const { getLinePosition, getContentLineY } = phaseSync("highlighting:setup", () =>
     setupHighlighting(
       () => ({
         mode: cursor.mode,
@@ -223,31 +225,32 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     ),
   );
 
-  // Create status bar
-  const initialFileName = initialPath ? basename(initialPath) : "stdin";
-  const {
-    statusBar,
+  let filename = initialPath ? basename(initialPath) : "stdin";
+  const { statusBar, showNotification, setSearchInput } = createStatusBar(renderer, themeColors);
+
+  // Both key handlers read the displayed revision, not the file open at setup.
+  const contentOptions = {
+    renderer,
+    scrollBox,
+    cursor,
+    search,
     showNotification,
-    updateStatusBar,
-    setFileName,
-    setTotalLines,
-    showSearchInput,
-    hideSearchInput,
-  } = createStatusBar(renderer, initialFileName, themeColors, currentContentLines.length);
-
-  // Search UI callback: update status bar when search input changes
-  const onSearchUpdate = () => {
-    if (search.isInputActive) {
-      showSearchInput(search.inputBuffer);
-    } else {
-      hideSearchInput();
-      statusBarUpdate();
-    }
+    getVisibleLine,
+    getContentLineY,
+    get filename() {
+      return filename;
+    },
+    get content() {
+      return markdown.document.source;
+    },
+    get contentLines() {
+      return currentContentLines;
+    },
+    onSearchUpdate() {
+      setSearchInput(search.isInputActive ? search.inputBuffer : null);
+      renderer.requestRender();
+    },
   };
-
-  // Connect cursor to status bar
-  statusBarUpdate = () =>
-    updateStatusBar(cursor.mode, cursor.cursorLine, cursor.selectionStart, cursor.selectionEnd);
 
   // Refresh mermaidRenders for a new content buffer. Mutates the shared map
   // in place so the renderNode closure stays valid across reloads.
@@ -281,7 +284,12 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     await loadLangsForContent(highlighterInstance, source);
     if (currentDocument !== next) return false;
     currentContentLines = source.split("\n");
-    ({ getLinePosition, getContentLineY } = reloadContent(next, currentContentLines));
+    // The geometry callbacks read the live block states across swaps.
+    renderer.clearSelection();
+    reloadContent(next, currentContentLines);
+    cursor.reset(currentContentLines.length);
+    search.clear();
+    contentOptions.onSearchUpdate();
     return true;
   };
 
@@ -347,30 +355,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
         currentFilePath = filePath;
         if (!(await replaceDocument(newContent))) return;
 
-        // Reset cursor and search for new content
-        cursor.reset(currentContentLines.length);
-        search.clear();
-        // Mouse-drag character selection survives content swaps unless the
-        // renderer is told to drop it — clear so an old selection from the
-        // previous file doesn't paint blue cells over the new content.
-        renderer.clearSelection();
-
-        // Update status bar
-        setFileName(basename(filePath));
-        setTotalLines(currentContentLines.length);
-
-        // Re-setup mouse handler for new content
-        if (!args.noMouse) {
-          setupMouseHandler({
-            scrollBox,
-            cursor,
-            contentLines: currentContentLines,
-            showNotification,
-            getLinePosition,
-          });
-        }
-
-        statusBarUpdate();
+        filename = basename(filePath);
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);
         showNotification(`Error: ${msg}`);
@@ -409,24 +394,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
             if (newContent === currentDocument.source) return;
             if (!(await replaceDocument(newContent))) return;
 
-            cursor.reset(
-              currentContentLines.length,
-              Math.min(cursor.cursorLine, currentContentLines.length - 1),
-            );
-            search.clear();
-            setTotalLines(currentContentLines.length);
-
-            if (!args.noMouse) {
-              setupMouseHandler({
-                scrollBox,
-                cursor,
-                contentLines: currentContentLines,
-                showNotification,
-                getLinePosition,
-              });
-            }
-
-            statusBarUpdate();
             showNotification("File reloaded", 1500);
           } catch (error) {
             const msg = error instanceof Error ? error.message : String(error);
@@ -458,61 +425,19 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       focusManager,
       sidebar,
       sidebarSearch: sidebar.search,
-      contentOptions: {
-        renderer,
-        scrollBox,
-        cursor,
-        // Read the displayed document, not the one open at handler setup.
-        get content() {
-          return markdown.document.source;
-        },
-        get contentLines() {
-          return currentContentLines;
-        },
-        showNotification,
-        search,
-        onSearchUpdate,
-        get getContentLineY() {
-          return getContentLineY;
-        },
-      },
+      contentOptions,
       onSidebarToggle,
     });
   } else {
-    // Single-file mode (unchanged)
     renderer.root.add(container);
-
-    setupKeyboardHandler({
-      renderer,
-      scrollBox,
-      cursor,
-      // Same reason as the directory-mode contentOptions getters above:
-      // single-file --watch mode mutates these via reloadFile, and a
-      // value capture would freeze them to the pre-reload snapshot.
-      get content() {
-        return markdown.document.source;
-      },
-      get contentLines() {
-        return currentContentLines;
-      },
-      showNotification,
-      search,
-      onSearchUpdate,
-      get getContentLineY() {
-        return getContentLineY;
-      },
-    });
+    setupKeyboardHandler(contentOptions);
   }
-
-  // Initial status bar update
-  statusBarUpdate();
 
   // =============================================================================
   // Perf Overlay (Ctrl-G)
   // =============================================================================
 
-  // Global toggle that runs ahead of pane dispatch so it works regardless of
-  // which pane has focus.
+  // Available regardless of which pane has focus.
   const perfOverlay = createPerfOverlay(renderer, themeColors);
   renderer.keyInput.on("keypress", (event) => {
     if (event.ctrl && event.name === "g") {
@@ -529,8 +454,9 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     setupMouseHandler({
       scrollBox,
       cursor,
-      contentLines: currentContentLines,
-      showNotification,
+      get contentLines() {
+        return currentContentLines;
+      },
       getLinePosition,
     });
 
@@ -547,10 +473,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
         currentContentLines.length,
         getLinePosition,
       );
-      if (cursor.mode === "visual") {
-        cursor.exitVisual();
-      }
-      cursor.setCursor(line);
+      cursor.dismiss();
 
       // OpenTUI keeps even a zero-distance click as a live native selection.
       // Its anchor follows the clicked renderable as the scroll box moves;
@@ -559,9 +482,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       // time. Keep genuine drag selections, but discard the click-only one.
       if (isCollapsedMouseSelection(selection)) {
         renderer.clearSelection();
+        cursor.setCursor(line);
       }
-
-      statusBarUpdate();
     });
   }
 
@@ -580,26 +502,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
         if (newContent === currentDocument.source) return;
         if (!(await replaceDocument(newContent))) return;
-
-        // Clamp cursor to new content bounds (don't reset to top)
-        cursor.reset(
-          currentContentLines.length,
-          Math.min(cursor.cursorLine, currentContentLines.length - 1),
-        );
-        search.clear();
-        setTotalLines(currentContentLines.length);
-
-        if (!args.noMouse) {
-          setupMouseHandler({
-            scrollBox,
-            cursor,
-            contentLines: currentContentLines,
-            showNotification,
-            getLinePosition,
-          });
-        }
-
-        statusBarUpdate();
         showNotification("File reloaded", 1500);
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);
@@ -621,9 +523,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
     startWatcher();
   }
-
-  // Initialize cursor position and scroll
-  scrollToCursor(scrollBox, cursor.cursorLine, currentContentLines.length, true, getContentLineY);
 
   dumpPhases("[perf:startup]");
 }

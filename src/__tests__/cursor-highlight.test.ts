@@ -18,6 +18,7 @@ import { extractThemeColors, resolveTheme } from "../theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
 import { createSpecRenderer } from "../rendering/index.js";
 import { createMainContainer } from "../ui/container.js";
+import { createStatusBar } from "../ui/statusbar.js";
 import { createSidebar } from "../ui/sidebar.js";
 import { TEST_COLORS } from "./helpers/render-harness.js";
 import { parseDocument } from "../markdown.js";
@@ -40,10 +41,14 @@ async function setup(content: string) {
   const r = await createTestRenderer({ width: WIDTH, height: HEIGHT });
   const cursor = createCursorManager(contentLines.length, () => {});
   const search = new SearchManager();
-  const { container, scrollBox, setupHighlighting, reloadContent } = createMainContainer(
-    r.renderer,
-    contentLines,
-  );
+  const {
+    container,
+    scrollBox,
+    setupHighlighting,
+    reloadContent,
+    isLineCursorable,
+    getVisibleLine,
+  } = createMainContainer(r.renderer, contentLines);
   const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
   const markdown = new MdvMarkdownRenderable(r.renderer, {
     id: "md",
@@ -67,15 +72,19 @@ async function setup(content: string) {
     themeColors.bg,
     markdown,
   );
+  const feedback = createStatusBar(r.renderer, themeColors);
+  container.add(feedback.statusBar);
   r.renderer.root.add(container);
 
+  cursor.setCursorablePredicate(isLineCursorable);
   const state: KeyboardState = { lastKey: "", lastKeyTime: 0 };
-  const fire = (name: string) =>
+  const copies: string[] = [];
+  const fire = (name: string, ctrl = false) =>
     handleContentKey(
       {
         name,
         sequence: name,
-        ctrl: false,
+        ctrl,
         shift: false,
         meta: false,
         raw: name,
@@ -86,17 +95,32 @@ async function setup(content: string) {
         cursor,
         content,
         contentLines,
-        showNotification: () => {},
+        showNotification: feedback.showNotification,
+        copy: async (text) => {
+          copies.push(text);
+        },
         search,
-        onSearchUpdate: () => {},
+        onSearchUpdate: () =>
+          feedback.setSearchInput(search.isInputActive ? search.inputBuffer : null),
         getContentLineY,
+        getVisibleLine,
       },
       state,
     );
 
   await r.renderOnce();
   await r.renderOnce();
-  return { ...r, cursor, fire, search, scrollBox, getContentLineY, reloadContent };
+  return {
+    ...r,
+    cursor,
+    fire,
+    search,
+    scrollBox,
+    getContentLineY,
+    reloadContent,
+    copies,
+    feedback,
+  };
 }
 
 function rowBg(
@@ -125,6 +149,154 @@ function findRowContaining(
   }
   return -1;
 }
+
+describe("reading and selecting", () => {
+  it("shows position and search only on demand without changing the viewport", async () => {
+    const ctx = await setup("First\n\n" + "more\n\n".repeat(80));
+    try {
+      const initial = ctx.captureCharFrame();
+      expect(initial).not.toContain("NORMAL");
+      expect(initial).not.toContain("stdin");
+      expect(ctx.scrollBox.viewport.height).toBe(HEIGHT);
+      ctx.fire("=");
+      await ctx.renderOnce();
+      expect(ctx.captureCharFrame()).toContain("stdin  L1/");
+      ctx.fire("/");
+      ctx.fire("m");
+      ctx.feedback.showNotification("ignored during search");
+      await ctx.renderOnce();
+      expect(ctx.captureCharFrame()).toContain("/m_");
+      expect(ctx.scrollBox.viewport.height).toBe(HEIGHT);
+      ctx.fire("escape");
+      await ctx.renderOnce();
+      expect(ctx.captureCharFrame()).toBe(initial);
+      ctx.feedback.showNotification("brief", 1);
+      await Bun.sleep(10);
+      await ctx.renderOnce();
+      expect(ctx.captureCharFrame()).toBe(initial);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("extends visual selection across pages and dismisses it without moving the viewport", async () => {
+    const ctx = await setup(Array.from({ length: 100 }, (_, i) => `Line ${i}`).join("\n\n"));
+    try {
+      ctx.fire("V");
+      ctx.fire("space");
+      expect(ctx.cursor.anchorLine).toBe(0);
+      expect(ctx.cursor.cursorLine).toBeGreaterThan(0);
+      const top = ctx.scrollBox.scrollTop;
+      ctx.fire("escape");
+      expect(ctx.cursor.mode).toBe("reading");
+      expect(ctx.scrollBox.scrollTop).toBe(top);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("pages within one wrapped line, then copies the original Markdown without scrolling", async () => {
+    const paragraph = "**wrapped** ".repeat(1200);
+    const ctx = await setup("First\n\n" + paragraph + "\n\nLast");
+    try {
+      const { scrollBox, cursor, fire } = ctx;
+      const page = scrollBox.viewport.height - 1;
+      const half = Math.floor(scrollBox.viewport.height / 2);
+      const frame = ctx.captureSpans();
+      const first = findRowContaining(frame, "First");
+      expect(rowBg(frame, first)).toBe(rowBg(frame, first + 1));
+      fire("down");
+      expect(scrollBox.scrollTop).toBe(1);
+      fire("up");
+      expect(scrollBox.scrollTop).toBe(0);
+      for (const [next, back] of [
+        ["space", "b"],
+        ["pagedown", "pageup"],
+        ["f", "b"],
+      ] as const) {
+        fire(next, next === "f");
+        expect(scrollBox.scrollTop).toBe(page);
+        fire(back, next === "f");
+        expect(scrollBox.scrollTop).toBe(0);
+      }
+      fire("d");
+      expect(scrollBox.scrollTop).toBe(half);
+      fire("u", true);
+      expect(scrollBox.scrollTop).toBe(0);
+      fire("space");
+      expect(cursor.mode).toBe("reading");
+      fire("V");
+      expect(cursor.mode).toBe("visual");
+      expect(cursor.anchorLine).toBe(2);
+      fire("y");
+      expect(ctx.copies).toEqual([paragraph]);
+      expect(cursor.mode).toBe("reading");
+      expect(scrollBox.scrollTop).toBe(page);
+      fire("G");
+      expect(scrollBox.scrollTop).toBe(scrollBox.scrollHeight - scrollBox.viewport.height);
+      fire("g");
+      fire("g");
+      expect(scrollBox.scrollTop).toBe(0);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("anchors j/k and V at visible text after paging, not at a stale cursor", async () => {
+    const md =
+      "---\ntitle: Hidden\n---\n\n" +
+      Array.from({ length: 90 }, (_, i) => `Line ${i}`).join("\n\n");
+    const ctx = await setup(md);
+    try {
+      const { scrollBox, cursor, fire } = ctx;
+      fire("j");
+      expect(cursor.mode).toBe("cursor");
+      expect(cursor.cursorLine).toBe(4);
+      fire("j");
+      expect(cursor.cursorLine).toBe(6);
+      fire("space");
+      expect(cursor.mode).toBe("reading");
+      await ctx.renderOnce();
+      const first = ctx.captureCharFrame().match(/Line (\d+)/)?.[1];
+      expect(Number(first)).toBeGreaterThan(1);
+      const top = scrollBox.scrollTop;
+      fire("V");
+      fire("j");
+      fire("y");
+      expect(ctx.copies).toEqual([`Line ${first}\n\nLine ${Number(first) + 1}`]);
+      expect(scrollBox.scrollTop).toBe(top);
+      fire("k");
+      expect(cursor.cursorLine).toBe(4 + 2 * Number(first));
+      fire("escape");
+      expect(cursor.mode).toBe("reading");
+      fire("y");
+      fire("y");
+      expect(ctx.copies[1]).toBe(md);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("selects from a search match and clears the cursor without losing the reading position", async () => {
+    const ctx = await setup("match\n\n" + "other\n\n".repeat(55) + "**match**\n\nend");
+    try {
+      ctx.fire("space");
+      for (const key of ["/", ..."match", "return"]) ctx.fire(key);
+      expect(ctx.cursor.cursorLine).toBe(112);
+      const top = ctx.scrollBox.scrollTop;
+      ctx.fire("V");
+      ctx.fire("down");
+      ctx.fire("y");
+      expect(ctx.copies).toEqual(["**match**\n\nend"]);
+      expect(ctx.cursor.mode).toBe("reading");
+      ctx.fire("escape");
+      expect(ctx.search.matches).toHaveLength(0);
+      expect(ctx.scrollBox.scrollTop).toBe(top);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+});
 
 describe("cursor row highlight", () => {
   it("paints search matches and visual selection without replacing the text", async () => {
@@ -171,7 +343,8 @@ describe("cursor row highlight", () => {
 
       const next = "First\n\nSecond";
       ctx.reloadContent(parseDocument(next), next.split("\n"));
-      ctx.cursor.reset(3, 2);
+      ctx.cursor.reset(3);
+      ctx.cursor.setCursor(2);
       await ctx.renderOnce();
       const updated = ctx.captureSpans();
       const second = findRowContaining(updated, "Second");
@@ -260,8 +433,7 @@ After.
 `;
     const ctx = await setup(md);
 
-    // Cursor 0 is "# Title" (line 0). j → line 2 (open fence, cursorable),
-    // j → line 3 (import line).
+    // Reveal the title, then move past the opening fence to the import.
     while (ctx.cursor.cursorLine < 3) ctx.fire("j");
     await ctx.renderOnce();
 
