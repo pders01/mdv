@@ -2,7 +2,7 @@
 id: terminal-rendering
 type: module-design
 title: Shared terminal rendering and stdout backend
-status: draft
+status: implemented
 tags:
   - rendering
   - stdout

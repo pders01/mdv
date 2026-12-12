@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.32.0
+
+mdv opens as a pager. Scroll through a document without a cursor, then
+select and copy the original Markdown when you need it.
+
+### Reading and copying
+
+- The arrows scroll rendered rows. Space and `b` turn pages. Press `j` or
+  `k` to reveal the source cursor, `V` to select lines and `y` to copy.
+  Esc returns to reading. Press `=` for file and position information.
+- Terminal prose uses your terminal's colors and wraps at 84 columns.
+  Tables, code and diagrams have the full pane available.
+- Nested lists, quotes, tasks, tables and multi-paragraph footnotes keep
+  their content and order. Redirected `--stdout` preserves top-level table
+  source rows, even when they exceed `--width`.
+
+### Input and output
+
+- All views accept stdin. Try `git show HEAD:README.md | mdv --print`.
+  A path takes precedence over a pipe. Watching requires a file or directory.
+- Save a portable document with `mdv --html README.md > README.html`.
+  It needs no server, treats raw HTML as text and links to images instead
+  of reading or downloading them.
+- Hosted and saved HTML share a reading layout and print stylesheet.
+  Browser navigation and selection stay native. Print preview uses a
+  light serif layout; use the browser's print dialog to save a PDF.
+- Choose `--dialect commonmark`, `gfm` or `extended`. Extended remains the
+  default. All bundled Shiki languages and aliases load on demand.
+
+### Upgrading from 0.31
+
+- The terminal no longer highlights a line or shows a status bar by default.
+  Existing Vim motions are available alongside pager controls.
+- Use `serve` or `--print` with browser-only flags such as `--open` and
+  `--port`. Use `--paper` with `--print`. Misplaced options now report an
+  error instead of being ignored.
+- Startup loads only the modules needed by the selected view. Directory
+  scans skip excluded subtrees. Reloading and resizing release old widgets.
+- Release binaries now include the KaTeX stylesheet and fonts needed for
+  browser and print equations. No local package installation is required.

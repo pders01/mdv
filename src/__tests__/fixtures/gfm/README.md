@@ -26,3 +26,15 @@ task-list classes and checkbox attribute syntax, and the reader's table
 wrappers and labels. It does not remove links or normalize away comments.
 `bun run bench:gfm --verbose` exits nonzero for any difference.
 Use `--section '(extension)'` to select the five GFM extension sections.
+
+## Known differences
+
+The extension sections pass all 28 examples. The complete comparison passes
+665 of 677. The [conformance test](../../golden/spec-threshold.test.ts)
+pins the exact output for the other twelve:
+
+- 140, 141, 142, 145 and 147 expect raw script or style tags that GFM §6.11
+  filters when extensions are enabled.
+- 611, 615, 617, 620 and 621 omit literal autolinks that the GFM grammar
+  recognizes in the same input.
+- 649 and 650 use HTML comment rules that changed after CommonMark 0.29.

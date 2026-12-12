@@ -1,493 +1,261 @@
 # mdv
 
-A terminal Markdown reader with pager controls and Vim-style selection, built with [OpenTUI](https://opentui.com) and [shiki](https://shiki.style) for syntax highlighting.
-
-## Requirements
-
-- [Bun](https://bun.sh) v1.0 or later
-
-## Installation
-
-### From GitHub Releases (recommended)
-
-Download the latest binary for your platform from [Releases](https://github.com/pders01/mdv/releases):
-
-```bash
-# macOS (Apple Silicon)
-curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-arm64.tar.gz
-tar xzf mdv-darwin-arm64.tar.gz && sudo mv mdv-darwin-arm64 /usr/local/bin/mdv
-
-# macOS (Intel)
-curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-x64.tar.gz
-tar xzf mdv-darwin-x64.tar.gz && sudo mv mdv-darwin-x64 /usr/local/bin/mdv
-
-# Linux (x64)
-curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-linux-x64.tar.gz
-tar xzf mdv-linux-x64.tar.gz && sudo mv mdv-linux-x64 /usr/local/bin/mdv
-```
-
-### From source
-
-```bash
-git clone https://github.com/pders01/mdv.git
-cd mdv
-bun install
-
-# Build for current platform
-bun run build
-sudo mv mdv /usr/local/bin/
-
-# Or use the install script
-bun run install-global
-```
-
-### Run without installing
-
-```bash
-bun run src/index.ts README.md
-```
-
-## Usage
-
-```bash
-# View a markdown file
-mdv README.md
-
-# Browse a directory of markdown files
-mdv ./docs
-mdv .
-
-# Read from stdin (pipe)
-cat README.md | mdv
-curl -s https://example.com/doc.md | mdv
-
-# Render once to stdout (no TUI)
-mdv --stdout README.md
-cat README.md | mdv --stdout -
-
-# Save a standalone HTML document
-mdv --html README.md > README.html
-
-# Watch a file for live reload
-mdv -w README.md
-
-# Watch a directory (reloads active file, marks changed files in sidebar)
-mdv -w ./docs
-
-# Serve a directory over HTTP with Vim-style navigation on the web
-mdv serve ./docs
-
-# Serve with live reload — page refreshes on every save
-mdv serve ./docs --watch
-
-# Open a distraction-free, paper-like reading and print view
-mdv --print README.md
-
-# With a specific theme
-mdv -t dracula README.md
-
-# Exclude directories when browsing
-mdv -e drafts -e tmp ./docs
-
-# List available themes
-mdv --list-themes
-```
-
-All views accept a named file, `-` for stdin, or a pipe without an input path.
-An explicit path takes priority over redirected stdin. A pipe supplies one
-snapshot: `--watch` requires a file or directory. In the browser and print
-views, mdv serves the snapshot from memory without exposing the current
-directory. Relative files such as local images are not available in that mode.
-Stop the server with Ctrl-C.
+Read Markdown in the terminal, pipe it to another tool, or open it in a
+browser. The terminal reader starts like a pager: no cursor or status bar
+until you need one.
 
 ```sh
-git show HEAD:README.md | mdv --print
+mdv README.md                       # Interactive terminal
+mdv --stdout README.md | less       # Rendered text
+mdv --html README.md > README.html  # Standalone HTML
+mdv serve --open README.md          # Browser
+mdv --print README.md               # Print preview
+```
+
+All five views read from stdin. Omit the path when piping, or pass `-`.
+A named path takes priority over a pipe. If the path is called `serve`,
+use `mdv -- serve` to distinguish it from the command.
+
+```sh
+git show HEAD:README.md | mdv
+git show HEAD:README.md | mdv --html > previous.html
 git show HEAD:README.md | mdv serve -
+git show HEAD:README.md | mdv --print
 ```
 
-## Markdown dialects
+## Install
 
-Choose syntax independently of the view:
+Download the [latest release](https://github.com/pders01/mdv/releases/latest)
+for your platform. The executable includes its runtime, syntax grammars and
+browser assets. **You don't need Bun to run it.**
+
+| Platform | Archive |
+| --- | --- |
+| macOS, Apple Silicon | [mdv-darwin-arm64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-arm64.tar.gz) |
+| macOS, Intel | [mdv-darwin-x64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-x64.tar.gz) |
+| Linux, x86-64 | [mdv-linux-x64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-linux-x64.tar.gz) |
+
+In the download directory, set `name` to the archive name without `.tar.gz`:
 
 ```sh
-mdv --dialect commonmark guide.md
-mdv --stdout --dialect gfm README.md
-mdv serve --dialect extended docs/
+name=mdv-darwin-arm64
+tar -xzf "$name.tar.gz"
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$name" "$HOME/.local/bin/mdv"
+export PATH="$HOME/.local/bin:$PATH"
+mdv --version
 ```
 
-- **commonmark** uses the [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) grammar.
-  Bare URLs, wiki links, frontmatter delimiters and pipe tables have no special
-  extension syntax. Mermaid fences remain code.
-- **gfm** enables remark-gfm, including tables, task lists, strikethrough and
-  automatic links. This is not a claim of full GitHub renderer parity.
-- **extended** (default) retains the existing grammar, including frontmatter,
-  math, Mermaid diagrams, alerts, wiki links, directives and sub/superscripts.
+If `~/.local/bin` isn't already on your path, add the `export` line to your
+shell's startup file. For a source build, see [Development](#development).
 
-The offline `bun run bench:commonmark` check requires all 652 official examples
-to match plain HTML in CommonMark mode, allowing equivalent text escapes and
-a final newline. The terminal views share the parser but present the document
-as terminal text, not HTML.
+## Read in the terminal
 
-`bun run bench:gfm --section '(extension)'` checks all 28 extension examples
-from the [published GFM spec](https://github.github.com/gfm/). The full
-`bun run bench:gfm` reports **665/677** and exits nonzero. We run every example
-with all GFM extensions enabled: five base examples omit automatic links, five
-expect unfiltered script or style tags, and two use older HTML comment rules.
-Tests pin these differences rather than silently skipping them.
+Use the arrows to scroll through wrapped text. Press Space to turn the page,
+`/` to find a passage, and `q` to quit. Prose wraps at up to 84 columns.
+Tables, code and diagrams can use the full pane.
 
-Hosted pages accept raw HTML. GFM filters the nine tags specified in
-[§6.11](https://github.github.com/gfm/#disallowed-raw-html-extension-), but
-this is not sanitization. Only serve or print documents you trust. Standalone
-export has a separate policy for author HTML and references.
+| Keys | Action |
+| --- | --- |
+| ↑ / ↓ | Scroll one screen row |
+| Space, `f`, Ctrl-f, PageDown | Page forward with one row of overlap |
+| `b`, Ctrl-b, PageUp | Page back |
+| `d` / `u`, Ctrl-d / Ctrl-u | Move half a page down / up |
+| `gg` / `G`, Home / End | Jump to the start / end |
+| `/`, then Enter | Search the active pane |
+| `n` / `N` | Next / previous match |
+| `=` | Briefly show the filename and source position |
+| Esc | Clear the selection, cursor or search without losing your place |
+| `q`, Ctrl-c | Quit |
 
-## Stdout Mode
+### Copy Markdown or rendered text
 
-Use `--stdout` for one-shot terminal output, shell pipelines, or a pager:
+To copy a passage, search for it, press **`V`** at the match, extend the
+selection with `j` / `k` or the arrows, then press **`y`**. You get the
+original Markdown, including formatting and intervening blank lines.
 
-```bash
-mdv --stdout --theme dracula README.md
-cat README.md | mdv --stdout --width 100 -
+- Press `V` while reading to start at the first visible source line.
+- Press `j` or `k` to reveal the cursor there, then move by source line.
+- Press `yy` with no selection to copy the whole document.
+- To copy rendered text instead, drag with the mouse and press `y`.
+  Use `--no-mouse` to leave mouse handling to the terminal.
+
+Terminal copying uses `pbcopy` on macOS and requires `xclip` on Linux.
+
+### Browse and watch files
+
+```sh
+mdv .
+mdv -e drafts -e tmp ./docs
+mdv --watch README.md
+mdv --watch ./docs
+```
+
+A directory opens a sidebar of `.md` files. Press Tab to switch panes,
+Ctrl-h to focus the sidebar, Ctrl-l to focus the reader, or `\` to hide or
+show the list. In the sidebar, use the arrows or `j` / `k`, search with `/`,
+and press Enter to open a file. Esc returns to the reader.
+
+`--watch` reloads the open file. In a terminal directory session, a dot marks
+other changed files in the original list. Reopen the directory to discover
+new files. A pipe supplies a single snapshot, so it can't be watched.
+
+Repeat `--exclude <dir>` (or `-e`) to skip directory names in scans. By
+default mdv skips `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `dist`,
+`build`, `.next`, `.nuxt`, `__pycache__`, `.venv` and `target`.
+
+## Render text for a pipeline
+
+```sh
+mdv --stdout --width 100 README.md > readme.txt
 mdv --stdout --color always README.md | less -R
-mdv --stdout --color never README.md > rendered.txt
+git show HEAD:README.md | mdv --stdout --color never
 ```
 
-This mode shares the TUI's Markdown parser, Shiki syntax highlighting, adaptive tables, and Mermaid ASCII rendering. Colored stdout uses the selected theme for prose as well as code. `--no-mermaid` keeps diagrams as source code; the optional `mermaid-ascii` binary is used otherwise, with source fallback when unavailable or too wide.
+Use `--stdout` explicitly. It renders once without opening the interactive
+reader. Both `--stdout` and `--html` take a single file or stdin, not a
+directory. Diagnostics go to stderr.
 
-Width defaults to the terminal's columns, or **80** when redirected. Override it with `--width <positive integer>`. `--color auto` (the default) enables truecolor ANSI only on a terminal, honors `NO_COLOR` and `FORCE_COLOR` (`0` disables), and emits plain text when redirected. Explicit `always` or `never` overrides those environment variables. `--theme auto` detects system appearance only for colored output. Plain output skips syntax highlighting but still validates explicit theme names.
+- **Width:** terminal columns, or 80 when redirected. Set `--width` to a
+  positive integer. Redirected top-level Markdown tables keep their original
+  rows, including alignment, escaped pipes and inline syntax. A table can
+  exceed the width so the next tool can still parse it. The rest of the
+  output is rendered text, not a Markdown round trip.
+- **Color:** `--color auto` uses ANSI colors on a terminal and plain text in
+  a pipe. It honors `NO_COLOR` before `FORCE_COLOR` (`0` disables color).
+  Explicit `always` or `never` overrides both. Width and color flags apply
+  only to `--stdout`.
 
-When redirected, top-level Markdown tables keep their source rows, including
-alignment, escaped pipes and inline syntax. These rows may exceed `--width`
-so downstream tools can still parse them. Prose still wraps, and the overall
-output is rendered text, not a lossless Markdown export.
-
-Pass one regular file or use stdin. Empty input produces no output. Directories, `--watch`, and browser/server options are rejected; errors go to stderr. Stdout mode is never selected automatically, does not enter the alternate screen, and does not capture keyboard or mouse input. `--print` remains the browser print view.
-
-## Standalone HTML
+## Save a standalone HTML file
 
 ```sh
-mdv --html README.md > README.html
-git show HEAD:guide.md | mdv --html --theme github-light > guide.html
-mdv --html --no-mermaid - < notes.md > notes.html
+mdv --html guide.md > guide.html
+mdv --html --no-mermaid guide.md > smaller.html
 ```
 
-Open the file directly in a modern browser. No server, project checkout,
-or network connection is needed to read the document. Like `--stdout`,
-`--html` accepts one file or stdin, not directories or watch mode.
+Open the file directly in a modern browser. It includes the same reading and
+print styles as the hosted view, without navigation controls or a server.
+Equations use native MathML. A document with Mermaid diagrams embeds one
+copy of the renderer (about 4.7 MB). Use `--no-mermaid` for highlighted
+source instead. Exports without diagrams contain no scripts.
 
-- Styles and syntax highlighting are inline. The default theme follows the
-  reader's light/dark preference. Print from the browser for a paper layout.
-- In extended mode, equations use native MathML. A document with Mermaid
-  diagrams embeds one copy of the renderer (about 4.7 MB after encoding).
-  Use `--no-mermaid` to keep the source instead. Other exports have no scripts.
-- Export never downloads or reads files named by the Markdown. Images become
-  links labeled with their alternative text; linked images keep the outer
-  link. Relative links resolve from the **saved HTML file**, not the original
-  Markdown. Move related files with it if you want those links to work.
-- Raw HTML is shown as text. Links allow relative destinations, fragments,
-  HTTP(S), email and phone numbers. Use `mdv serve` for trusted documents that
-  rely on embedded HTML or adjacent images.
+Export doesn't fetch URLs or read files referenced by Markdown. Raw HTML
+appears as text. Images become links labeled with their alternatives;
+linked images keep the outer link. Relative links resolve from the saved
+HTML file. Links can also use fragments, HTTP(S), `mailto:` and `tel:`.
 
-## Directory Browsing
+## Read in a browser
 
-Pass a directory instead of a file to open a sidebar file browser:
-
-```bash
-mdv ./docs
+```sh
+mdv serve --open ./docs
+mdv serve --watch --port 0 README.md
+mdv serve --contained-tables ./docs
 ```
 
-This recursively scans for `.md` files and displays them in a navigable sidebar. The following directories are excluded by default: `node_modules`, `.git`, `vendor`, `dist`, `build`, `.next`, `.nuxt`, `__pycache__`, `.venv`, `target`, `.hg`, `.svn`.
+`mdv serve` (also `mdv --serve`) listens on `http://localhost:4280` by
+default. Use `--open` to launch a browser, `--port 0` for a free port, or
+`--host` to change the bind address. Stop the server with Ctrl-c.
+`--watch` refreshes the page on Markdown changes and restores your reading
+position when browser storage is available.
 
-Use `-e`/`--exclude` to add custom exclusions (repeatable).
+**Serve and print only trusted documents.** These views allow raw HTML.
+A file also makes its containing directory available for relative links
+and images. Directory exclusions filter the file list, not HTTP access.
+Keep the default local address unless you intend to share that content.
+Piped Markdown is served from memory without a local file root.
 
-## Serve Mode
+Browser scrolling, selection, Tab and Find work as usual. Optional shortcuts
+include `j` / `k`, `d` / `u`, `f` / `b`, `gg` / `G` and `/`, `n`, `N`.
+A directory adds a collapsible file list. Toggle it with `\` and open a
+file with Enter. On a served page, `yy` copies the text of the block nearest
+the top of the window, not the whole Markdown source.
 
-Use `mdv serve` to read Markdown over HTTP. A file or pipe opens directly
-on the document, without a sidebar, status bar or startup hints. A directory
-adds a collapsible file list labeled with the directory name:
+Wide tables can use the pane and scroll horizontally. Use
+`--contained-tables` to keep them in the reading column.
 
-```bash
-mdv serve ./docs
-```
+### Print or save a PDF
 
-The served reader and standalone HTML share one layout. Prose wraps at
-70ch, and code has a wider column with the same left edge. Wide tables
-and diagrams can use the full pane. Tables and default code blocks show
-subtle edge shadows where there is more to scroll. To keep tables at the
-prose width in the served view, use `--contained-tables`:
-
-```bash
-mdv serve ./docs --contained-tables
-```
-
-The default URL is `http://localhost:4280`. The reader follows the browser's
-light/dark preference, independent of the host running mdv. With `--theme auto`,
-highlighted code follows that preference too. A named theme such as
-`--theme dracula` changes highlighted code, not prose, diagrams or navigation.
-
-The browser owns scrolling, selection, Tab, Find and modified shortcuts.
-For optional Vim motions in served pages, use `j`/`k` for one line,
-`d`/`u` for half a page, `f`/`b` for a page and `gg`/`G` for the start/end.
-Use `/` to search the current pane and `n`/`N` to cycle results. In directory
-mode, toggle the file list with `\`, navigate the list with arrows or `j`/`k`,
-press Enter to open a file, and Esc to return to the document.
-
-### Print view
-
-Use `--print` for a distraction-free, paper-like reading view:
-
-```bash
+```sh
 mdv --print README.md
+mdv --print --paper letter ./docs
 ```
 
-Browser printing from `--html` or `serve` uses the same serif paper styles
-as `--print`. Code wraps, ordinary tables keep their columns and wide Markdown
-tables with labels (six or more columns) print as records. Controls are not
-printed.
+`--print` starts the local server and opens a continuous paper preview.
+Use the browser's print dialog to paginate, print or save a PDF. Choose
+`a4` (default), `a3`, `a5`, `letter`, `legal` or `tabloid` with `--paper`.
 
-`--print` implies `--serve --open`. It also applies the paper styles on screen,
-with a continuous A4 preview rather than simulated page breaks. The shared
-paper layout favors comfortable reading over page count: 11pt serif text,
-1.45 line spacing, 20mm side margins, and 9pt code. The browser determines
-pagination in its print dialog.
+Printing a hosted or saved page uses the same serif typography. Navigation
+disappears, code wraps, and labeled Markdown tables with six or more columns
+and data rows print as records. Smaller tables stay side by side.
 
-Choose another common paper format with `--paper`:
+## Markdown and highlighting
 
-```bash
-mdv --print --paper letter README.md
-mdv --print --paper a5 README.md
-```
+Choose the grammar independently of the view, for example
+`mdv --dialect commonmark README.md` or `mdv --html --dialect gfm README.md`.
 
-Supported sizes are `a3`, `a4`, `a5`, `letter`, `legal`, and `tabloid`.
+- **`extended`** (default) supports tables, tasks, footnotes, frontmatter,
+  math, Mermaid diagrams, alerts, wiki links, definition lists, directives,
+  highlights, subscripts and superscripts. Use `~~text~~` for strikethrough;
+  single tildes mark subscripts.
+- **`gfm`** enables [GitHub Flavored Markdown](https://github.github.com/gfm/)
+  extensions including tables, task lists, strikethrough and automatic links.
+  The GFM tag filter is not HTML sanitization.
+- **`commonmark`** uses [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/)
+  without extension syntax. Mermaid fences remain code.
 
-### Live reload
+The terminal shows equations as source and footnote definitions where they
+occur. For diagrams, install the optional `mermaid-ascii` command. If the
+command is missing or the result is too wide, mdv shows the source.
+Browser diagrams use a bundled renderer. `--no-mermaid` keeps the source in
+every view.
 
-Pass `--watch` and the page refreshes whenever a markdown file in the served tree changes (creates and renames included):
+All [Shiki languages and aliases](https://shiki.style/languages) are
+available offline. Fence labels such as `perl`, `sql`, `tsx` and `c#` are
+case-insensitive. Grammars load on demand. Unknown labels leave code plain.
 
-```bash
-mdv serve ./docs --watch
-```
-
-Scroll position, sidebar cursor, and pane focus are preserved across reloads via `sessionStorage`, so saving a file lands you back at the same place — no manual re-scrolling.
-
-### Mermaid diagrams
-
-Fenced ` ```mermaid ` blocks render client-side from a locally-vendored mermaid bundle. The bundle is lazy-loaded only when a page actually contains a mermaid fence, so docs without diagrams pay zero bytes. Pass `--no-mermaid` to show the syntax-highlighted diagram source instead.
-
-### Serve options
-
-```
-    --serve           Serve over HTTP instead of TUI (or use the `serve` subcommand)
--p, --port <port>     Port to bind (default: 4280)
-    --host <host>     Host to bind (default: localhost)
--o, --open            Open the URL in the default browser
-    --print           Open a paper-like web reading and print view
-    --paper <size>    Paper size: a3, a4, a5, letter, legal, tabloid (default: a4)
-    --contained-tables Keep web tables within the centered text column
--q, --quiet           Suppress startup banner and access log
--w, --watch           Live reload on file changes
-    --no-mermaid      Skip the mermaid adapter
-```
-
-## Themes
-
-Default `--theme=auto` picks `github-light` or `github-dark` based on system appearance. Detection ladder:
-
-1. `MDV_APPEARANCE=light|dark` env var (explicit override)
-2. `COLORFGBG` env var (set by some terminals)
-3. macOS: `defaults read -g AppleInterfaceStyle`
-4. Linux: `gsettings get org.gnome.desktop.interface color-scheme`
-5. Falls back to `dark`
-
-In the terminal reader, body text uses your terminal's foreground and
-background. Headings use bold rather than a different color for each level.
-Links are underlined. Links, inline code, dividers and alert labels use your
-terminal palette. The Shiki theme controls code blocks, the sidebar and
-interaction highlights.
-
-In `mdv serve` and `--html`, the browser picks the appearance. `--theme` controls syntax highlighting only.
-
-```bash
-# Force light/dark for one run regardless of system
-MDV_APPEARANCE=light mdv ./docs
-
-# Pick an explicit theme
-mdv -t dracula README.md
-
-# Browse all available themes
+```sh
 mdv --list-themes
+mdv --theme dracula README.md
+MDV_APPEARANCE=light mdv ./docs
 ```
 
-All [Shiki languages and aliases](https://shiki.style/languages) are available offline.
-Use a fence label such as `perl`, `sql`, `tsx`, `dockerfile` or `c#`. Labels are
-case-insensitive. mdv loads grammars on demand for actual code blocks, including
-those nested in lists and quotes. Unknown labels leave the code unhighlighted.
-Plain stdout never loads a grammar.
-
-## Keybindings
-
-Prose wraps at up to 84 columns in the terminal reader. Tables, code and
-diagrams can use the full pane. They share the same left edge. This reading
-width does not apply to `--stdout`.
-
-The terminal opens in reading mode, without a highlighted line or a permanent
-status bar. Use the arrows or page keys to read. Press `j` or `k` to reveal
-the first visible source line, then move by line. Press `Esc` to go back to
-reading without losing your place.
-
-### Terminal navigation
-
-| Key                                  | Action                                              |
-| ------------------------------------ | --------------------------------------------------- |
-| `↑` / `↓`                            | Scroll one screen row, including within wrapped text |
-| `Space` / `f` / `Ctrl-f` / `PageDown` | Page forward, keeping one row of context             |
-| `b` / `Ctrl-b` / `PageUp`             | Page backward                                       |
-| `d` / `Ctrl-d` · `u` / `Ctrl-u`        | Half page down / up                                 |
-| `gg` / `Home` · `G` / `End`           | Jump to the top / bottom                            |
-| `j` / `k`                            | Reveal the cursor, then move down / up a source line |
-| `=`                                  | Briefly show file and source position               |
-
-The browser retains its own line-based navigation. The pager keys and
-on-demand cursor above describe the terminal.
-
-### Terminal directory mode
-
-| Key      | Action                 |
-| -------- | ---------------------- |
-| `Tab`    | Switch panes           |
-| `Ctrl-h` | Focus sidebar          |
-| `Ctrl-l` | Focus reader           |
-| `\`      | Toggle sidebar         |
-| `Enter`  | Open file from sidebar |
-| `Esc`    | Back to reader pane    |
-
-In the sidebar, use the arrows or `j` / `k` to choose a file and `Enter` to open it.
-In the terminal, `Tab` or `Ctrl-h` brings back a hidden sidebar. A `›` next to
-the directory name shows when the sidebar has keyboard focus.
-
-### Yank (Copy)
-
-In the terminal, press `V` directly to select the first visible line, or use
-`/` to find a passage and `V` to start at the match. Extend with `j` / `k`
-or the arrows. `y` copies the original Markdown, including formatting and
-any blank lines between the endpoints, then hides the cursor. Drag with the
-mouse and press `y` to copy just the selected rendered text instead.
-
-| Key                  | Action                            |
-| -------------------- | --------------------------------- |
-| `yy`                 | Copy entire document to clipboard |
-| `V`                  | Enter visual line mode            |
-| `y` (in visual mode) | Copy selection to clipboard       |
-| `Esc`                | Exit visual mode                  |
-
-### Search
-
-| Key   | Action                      |
-| ----- | --------------------------- |
-| `/`   | Start search                |
-| `n`   | Next match                  |
-| `N`   | Previous match              |
-| `Esc` | Clear search / cancel input |
-
-Search works in both the reader pane and the sidebar file list. Matches are highlighted inline with exact position awareness (accounts for markdown conceal).
-
-### General
-
-| Key            | Action |
-| -------------- | ------ |
-| `q` / `Ctrl-c` | Quit   |
-
-## Features
-
-- Selectable CommonMark, GFM and extended Markdown syntax
-- Built on the `unified` / `remark` / `rehype` ecosystem — same parser the web uses
-- Syntax highlighting for all bundled Shiki languages and aliases
-- Theme support via shiki (auto-detects light/dark from system, 60+ explicit themes available)
-- One binary for interactive reading, text pipelines, HTML export, HTTP serving and print preview
-- Live reload with `--watch` in the terminal reader and served pages; the web mode preserves scroll and cursor across reloads
-- Directory browsing with sidebar file tree
-- Pager-style search (`/`, `n`/`N`) with inline match highlighting (works against the active pane in both modes)
-- Vim-style navigation shared between the TUI and the web UI
-
-### Markdown formats supported
-
-The table describes the default extended dialect.
-
-| Format                                             | TUI render                                     | Web render                                |
-| -------------------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
-| CommonMark basics                                  | styled terminal text                           | HTML                                      |
-| GFM (tables, task lists, strikethrough, autolinks) | terminal layout and task markers               | HTML                                      |
-| Frontmatter (YAML / TOML)                          | hidden                                         | hidden                                    |
-| GitHub-style alerts (`> [!NOTE]` etc)              | colored bar + icon + label                     | styled `<div class=markdown-alert>`       |
-| Footnotes (`[^N]` + definitions)                   | `[N]` refs + numbered defs at bottom           | `<section>` with backrefs                 |
-| Math (`$inline$` and `$$block$$`)                  | LaTeX source preserved                         | KaTeX rendered                            |
-| Wiki links (`[[Page]]`, `[[Page\|Label]]`)         | link to `#/page/slug`                          | `<a class="internal new">`                |
-| Definition lists (`term\n: def`)                   | indented stack                                 | `<dl><dt><dd>`                            |
-| Container directives (`:::name`)                   | alert (if name matches) or labelled blockquote | hast tree via `remark-directive`          |
-| Highlight (`==text==`)                             | yellow bold                                    | `<mark>`                                  |
-| Subscript / superscript (`H~2~O`, `x^2^`)          | unicode `₂` `²`                                | `<sub>` / `<sup>`                         |
-| Mermaid diagrams                                   | pre-rendered ASCII                             | client-side SVG (locally bundled, no CDN) |
-
-## Options
-
-```
-    --dialect <name>  Markdown syntax: commonmark, gfm, extended (default)
--t, --theme <name>    Set syntax highlighting theme (default: auto, follows system light/dark)
--T, --list-themes     List available themes
--w, --watch           Live reload on file changes
--e, --exclude <dir>   Exclude directory from scan (repeatable)
-    --no-mouse        Disable mouse input (TUI only)
-    --no-mermaid      Disable mermaid diagram rendering
-    --html            Write a standalone HTML document to stdout
-    --stdout          Render once to stdout instead of opening the TUI
-    --width <columns> Output width (stdout only; default: terminal columns or 80)
-    --color <mode>    auto, always, never (stdout only; default: auto)
-    --serve           Serve over HTTP instead of TUI
--p, --port <port>     Port for serve mode (default: 4280)
-    --host <host>     Host for serve mode (default: localhost)
--o, --open            Open the served URL in the default browser
-    --print           Open a paper-like web reading and print view
-    --paper <size>    Paper size: a3, a4, a5, letter, legal, tabloid (default: a4)
-    --contained-tables Keep web tables within the centered text column
--q, --quiet           Suppress startup banner and access log (serve mode)
-    --debug           Enable debug logging
--v, --version         Show version
--h, --help            Show help
-```
-
-Run `mdv --help` for the same list grouped by section.
+Terminal prose uses your terminal's colors. Themes control code and
+interaction highlights, and also style prose in colored `--stdout` output.
+The default `auto` checks `MDV_APPEARANCE` (`light` or `dark`), `COLORFGBG`,
+then the system appearance, falling back to dark. HTML follows the browser
+preference; a named theme changes syntax colors only. Print stays light.
 
 ## Development
 
-```bash
-# Run with hot reload
-bun dev
+Use the [Bun](https://bun.sh) version in [`.bun-version`](.bun-version).
 
-# Run directly
-bun run src/index.ts <file.md>
-
-# Run tests / lint
-bun test
+```sh
+git clone https://github.com/pders01/mdv.git
+cd mdv
+bun install --frozen-lockfile
+bun run src/index.ts README.md
+bun run typecheck
 bun run lint
-
-# Performance benches (TestRenderer-backed, no TTY needed)
-bun run bench:scroll        # j-key scroll loop, prints per-frame stats
-bun run bench:keys           # per-action timing for j/k, gg/G, search, etc.
-bun run bench:reload         # construction, replacement and width-only reflow
-bun run bench:gen-fixture    # regenerate src/__tests__/fixtures/big.md
+bun test
+bun run build
+bun scripts/check-assets.ts ./mdv
 ```
 
-Press `Ctrl-G` inside the running TUI to toggle a live fps overlay. Run with `--debug` to print a phase breakdown (shiki create / theme extract / mermaid prerender / markdown construct / etc.) on startup.
+`bun run build` creates a self-contained `./mdv`. Use the project command
+so the executable includes all browser and print assets. See
+[the rendering model](src/render/SPEC.md) for how Markdown becomes a view.
 
-For a worked example of what changes when you edit a table, open the sidebar,
-or move the cursor, see [How terminal rendering works](src/render/SPEC.md).
+The offline HTML checks require all 652 CommonMark and all 28 published GFM
+extension examples to pass. The full GFM comparison reports 665/677 and
+exits nonzero. Tests pin the exact output for the twelve
+[documented differences](src/__tests__/fixtures/gfm/README.md) instead of
+skipping them.
 
-## Built With
+```sh
+bun run bench:commonmark
+bun run bench:gfm --section '(extension)'
+```
 
-- [OpenTUI](https://opentui.com) - Terminal UI framework
-- [shiki](https://shiki.style) - Syntax highlighting
-- [remark](https://remark.js.org/) - Markdown parsing and extensions
-- [Bun](https://bun.sh) - JavaScript runtime
+Run `mdv --help` for all options. See [release notes](CHANGELOG.md) for changes.
 
-## License
-
-MIT
+[MIT license](LICENSE)
