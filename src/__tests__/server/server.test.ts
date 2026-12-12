@@ -48,6 +48,29 @@ afterAll(async () => {
 });
 
 describe("server routes", () => {
+  for (const print of [false, true]) {
+    test(`stdin is an isolated CommonMark snapshot (print=${print})`, async () => {
+      const handle = await startServer(
+        { ...BASE_ARGS, print, dialect: "commonmark", filePath: "-" },
+        { kind: "stdin", content: "---\nFoo\n---\n\n[[Page]]\n\nhttps://example.org" },
+      );
+      try {
+        const page = await (await fetch(handle.url)).text();
+        expect(page).toContain("<h2>Foo</h2>");
+        expect(page).toContain("<p>[[Page]]</p>");
+        expect(page).toContain("<p>https://example.org</p>");
+        expect(page.includes("mdv--print")).toBe(print);
+        expect(page).not.toContain("katex.min.css");
+        expect(await (await fetch(handle.url + "/stdin.md")).text()).toBe(page);
+        expect((await fetch(handle.url + "/_static/app.css")).status).toBe(200);
+        expect((await fetch(handle.url + "/README.md")).status).toBe(404);
+        expect((await fetch(handle.url + "/package.json")).status).toBe(404);
+      } finally {
+        handle.stop();
+      }
+    });
+  }
+
   test("GET / renders the first markdown file in sort order", async () => {
     const res = await fetch(`http://localhost:${port}/`);
     expect(res.status).toBe(200);

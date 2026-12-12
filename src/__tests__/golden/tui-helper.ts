@@ -15,6 +15,7 @@
  * per call, so sharing across snapshots keeps the test suite fast.
  */
 
+import type { Dialect } from "../../dialect.js";
 import { createTestRenderer } from "@opentui/core/testing";
 import type { BundledTheme } from "shiki";
 import { extractThemeColors } from "../../theme/index.js";
@@ -44,7 +45,7 @@ export function getSharedHighlighter(): Promise<HighlighterInstance> {
   return sharedHighlighter;
 }
 
-export async function renderTuiSnapshot(content: string): Promise<string> {
+export async function renderTuiSnapshot(content: string, dialect?: Dialect): Promise<string> {
   const highlighter = await getSharedHighlighter();
   await loadLangsForContent(highlighter, content);
 
@@ -65,6 +66,7 @@ export async function renderTuiSnapshot(content: string): Promise<string> {
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "markdown-content",
     content,
+    dialect,
     conceal: true,
     renderNode,
   });

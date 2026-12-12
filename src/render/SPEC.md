@@ -31,4 +31,4 @@ The ANSI backend owns wrapping, box composition, padding, margins, and local cod
 
 Outer blank rows and trailing spaces in plain output are omitted. Nonempty output ends with a newline. ANSI styles reset at each line boundary, code backgrounds are confined to code rows, and no page-wide terminal background is set. Shorthand and alpha-valued theme colors are supported; translucent code backgrounds are composited over the theme's page background because ANSI has no alpha channel. Document-controlled escape sequences and nonprinting terminal controls are removed rather than executed. The backend emits styling sequences only, never cursor or screen commands.
 
-Mermaid uses the shared ASCII pre-pass with the available code-content width; disabled, missing, failed, or oversized diagram rendering falls back to source. No new hyperlink convention or pager lifecycle is introduced.
+In the extended dialect, Mermaid uses the shared ASCII pre-pass with the available code-content width; disabled, missing, failed, or oversized diagram rendering falls back to source. No new hyperlink convention or pager lifecycle is introduced.

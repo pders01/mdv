@@ -128,7 +128,9 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
   // Order matters: specific-language adapters register first so they win
   // over the default Shiki adapter when a fence claims their lang.
   const registry = new CodeAdapterRegistry();
-  if (!args.noMermaid) {
+  const extended = args.dialect === "extended";
+  const mermaid = extended && !args.noMermaid;
+  if (mermaid) {
     registry.register(
       createMermaidAdapter(
         isDual ? { themeName: primaryThemeName, dual: true } : { themeName: primaryThemeName },
@@ -155,11 +157,14 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
     template,
     appCss,
     clientJs,
-    markdown: createMarkdown(registry),
+    markdown: createMarkdown(registry, args.dialect),
     excludes: args.exclude,
-    headAssets: registry.collectHeadAssets() + "\n" + katexHeadAssets(),
+    headAssets: registry.collectHeadAssets() + (extended ? "\n" + katexHeadAssets() : ""),
     bodyAssets: registry.collectBodyAssets(),
-    staticAssets: { ...registry.collectStaticAssets(), ...collectKatexStaticAssets() },
+    staticAssets: {
+      ...registry.collectStaticAssets(),
+      ...(extended ? collectKatexStaticAssets() : {}),
+    },
     quiet: args.quiet,
     debug: args.debug,
     watch: args.watch,
@@ -230,7 +235,7 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
       rootIsDirectory,
       fileCount: initialFileCount,
       theme: isDual ? `auto (${themeSpec.light} / ${themeSpec.dark})` : primaryThemeName,
-      mermaid: !args.noMermaid,
+      mermaid,
     });
   }
 

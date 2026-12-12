@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { parseCliArgs } from "../cli.js";
+import { parseDocument } from "../markdown.js";
 import { resolveInput } from "../source.js";
+import { renderTuiSnapshot } from "./golden/tui-helper.js";
+import { renderMarkdown } from "../server/html.js";
+import { CodeAdapterRegistry } from "../server/adapters/index.js";
 
 const args = (...flags: string[]) => parseCliArgs(["bun", "mdv", ...flags]);
 
@@ -33,5 +37,41 @@ describe("input selection", () => {
     await expect(resolveInput(args(), { ...pipe, isTTY: true })).rejects.toThrow("--help");
     expect(() => args("serve", "one", "two")).toThrow("one file");
     expect(() => args("--print", "--port", "42oops")).toThrow("--port");
+  });
+});
+
+describe("Markdown dialects", () => {
+  it("keeps the existing default, rejects misspellings and isolates the three parsers", () => {
+    expect(args().dialect).toBe("extended");
+    expect(args("serve", "--dialect", "commonmark", "-").dialect).toBe("commonmark");
+    expect(() => args("--dialect", "common")).toThrow("--dialect");
+    const source = "---\nFoo\n---\n\n| A | B |\n|---|---|\n| X | Y |";
+    for (const dialect of ["commonmark", "extended", "gfm", "commonmark"] as const) {
+      const nodes = parseDocument(source, dialect).children.map((node) => node.type);
+      expect(nodes[0]).toBe(dialect === "extended" ? "yaml" : "thematicBreak");
+      expect(nodes.at(-1)).toBe(dialect === "commonmark" ? "paragraph" : "table");
+    }
+  });
+
+  it("does not interpret extended markup or bare links in CommonMark", () => {
+    const registry = new CodeAdapterRegistry();
+    const source = "[[Page]] and ==mark==\n\nhttps://example.org";
+    const html = (dialect: "commonmark" | "gfm" | "extended") =>
+      renderMarkdown(registry, source, dialect);
+    expect(html("commonmark")).not.toContain("<a ");
+    expect(html("gfm")).toContain('href="https://example.org"');
+    expect(html("gfm")).toContain("[[Page]] and ==mark==");
+    expect(html("extended")).toContain("<mark");
+  });
+
+  it("keeps the selected syntax and document semantics in real TUI frames", async () => {
+    const md = "---\nFoo\n---\n\n0. Zero\n1. One\n\n![Map](x)\n\n> [!NOTE]\n> Hello\n\n[[Page]]";
+    const frame = await renderTuiSnapshot(md, "commonmark");
+    for (const text of ["Foo", "0. Zero", "1. One", "Map", "[!NOTE]", "[[Page]]"]) {
+      expect(frame).toContain(text);
+    }
+    const tasks = await renderTuiSnapshot("- [x] Done\n  - [ ] Nested", "gfm");
+    expect(tasks).toContain("[x] Done");
+    expect(tasks).toContain("[ ] Nested");
   });
 });

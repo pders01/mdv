@@ -1,30 +1,5 @@
-/**
- * mdv's markdown renderable.
- *
- * Forks the surface area of OpenTUI's `MarkdownRenderable` so the TUI can
- * use the unified parser instead of OpenTUI's bundled `marked`. The point
- * of the fork is conformance + plugin reach: `mdv serve` already runs on
- * unified (99.1% spec, plugin ecosystem); this brings the TUI to the same
- * parser without rewriting every renderer in `src/rendering/*`.
- *
- * Strategy:
- *   1. Parse content with the same processor `mdv serve` uses (remark-parse
- *      + remark-gfm, no rehype — we want the mdast tree).
- *   2. `mdast → marked-token-shape` adapter (`util/mdast-to-marked.ts`).
- *   3. Walk top-level tokens, hand each to the user's `renderNode` callback,
- *      mount the returned Renderable as a vertical child.
- *   4. Expose a `_blockStates` array shaped like OpenTUI's so
- *      `src/ui/container.ts` can keep mapping source lines → rendered block
- *      positions for cursor highlighting.
- *
- * Trade-offs vs upstream:
- *   - No tree-sitter integration (we already use Shiki via `renderNode`).
- *   - No incremental token reuse on `set content` — parse is fast enough
- *     (≪5ms on a 1500-line file) that a full rebuild is acceptable. Can
- *     be added later by hashing top-level tokens and reusing children.
- *   - No streaming mode. mdv reads files synchronously; not needed.
- */
-
+/** Mount shared terminal Specs and expose block positions for cursor/selection. */
+import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
 import { BoxRenderable, type Renderable, type RenderContext } from "@opentui/core";
 import type { BoxOptions } from "@opentui/core";
 import { documentToSpecs, type RenderNode, type RenderNodeContext } from "../render/document.js";
@@ -63,11 +38,13 @@ export interface MdvBlockState {
 
 export interface MdvMarkdownOptions extends BoxOptions {
   content?: string;
+  dialect?: Dialect;
   conceal?: boolean;
   renderNode?: MdvRenderNode;
 }
 
 export class MdvMarkdownRenderable extends BoxRenderable {
+  private readonly dialect: Dialect;
   private _content = "";
   private _conceal = true;
   private _renderNode?: MdvRenderNode;
@@ -88,6 +65,7 @@ export class MdvMarkdownRenderable extends BoxRenderable {
       // BoxRenderable defaults to row layout; markdown is a vertical stack.
       flexDirection: "column",
     });
+    this.dialect = options.dialect ?? DEFAULT_DIALECT;
     this._conceal = options.conceal ?? true;
     this._renderNode = options.renderNode;
     if (typeof options.content === "string") {
@@ -140,11 +118,13 @@ export class MdvMarkdownRenderable extends BoxRenderable {
 
     if (!this._content || !this._renderNode) return;
 
-    for (const spec of documentToSpecs(this._content, this._renderNode, this._conceal)) {
+    for (const spec of documentToSpecs(this._content, this._renderNode, {
+      conceal: this._conceal,
+      dialect: this.dialect,
+    })) {
       const renderable = mountSpec(this.ctx, spec);
       this.add(renderable);
       this._blockStates.push({ renderable, spec });
     }
   }
 }
-

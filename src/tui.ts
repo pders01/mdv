@@ -176,7 +176,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   {
     const result = await phase("mermaid:prerender", () =>
       prerenderMermaid(currentContent, {
-        disabled: args.noMermaid,
+        disabled: args.noMermaid || args.dialect !== "extended",
         availableWidth: mermaidAvailableWidth(),
       }),
     );
@@ -197,6 +197,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     "markdown:construct",
     () =>
       new MdvMarkdownRenderable(renderer, {
+        dialect: args.dialect,
         id: "markdown-content",
         content: currentContent,
         conceal: true,
@@ -256,7 +257,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // in place so the renderNode closure stays valid across reloads.
   const refreshMermaidRenders = async (text: string): Promise<void> => {
     const result = await prerenderMermaid(text, {
-      disabled: args.noMermaid,
+      disabled: args.noMermaid || args.dialect !== "extended",
       availableWidth: mermaidAvailableWidth(),
     });
     mermaidRenders.clear();

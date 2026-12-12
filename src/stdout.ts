@@ -34,13 +34,14 @@ export async function renderStdout(
     const colors = extractThemeColors(instance.highlighter, theme as BundledTheme);
     instance.colors = colors;
     await loadLangsForContent(instance, content);
-    const mermaid = await prerenderMermaid(content, {
-      disabled: args.noMermaid,
-      availableWidth: Math.max(1, width - 2),
-    });
+    const diagrams =
+      !args.noMermaid && args.dialect === "extended"
+        ? await prerenderMermaid(content, { availableWidth: Math.max(1, width - 2) })
+        : undefined;
     const specs = documentToSpecs(
       content,
-      createSpecRenderer(colors, instance, width, mermaid.renders),
+      createSpecRenderer(colors, instance, width, diagrams?.renders),
+      { dialect: args.dialect },
     );
     return specsToAnsi(specs, {
       width,

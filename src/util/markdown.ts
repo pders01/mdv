@@ -8,34 +8,13 @@
  * traversal.
  */
 
-import { unified, type Processor } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
-import remarkFrontmatter from "remark-frontmatter";
-import type { Root } from "mdast";
+import { parseDocument } from "../markdown.js";
 
 export interface CodeBlock {
   /** Fence language tag (e.g. "ts", "mermaid"). Empty string when none specified. */
   lang: string;
   /** Raw source between the fence markers. */
   text: string;
-}
-
-let sharedProcessor: Processor<Root, Root, Root, Root, string> | null = null;
-function getProcessor(): Processor<Root, Root, Root, Root, string> {
-  if (!sharedProcessor) {
-    sharedProcessor = unified()
-      .use(remarkParse)
-      .use(remarkFrontmatter, ["yaml", "toml"])
-      .use(remarkGfm, { singleTilde: false }) as unknown as Processor<
-      Root,
-      Root,
-      Root,
-      Root,
-      string
-    >;
-  }
-  return sharedProcessor;
 }
 
 /**
@@ -47,8 +26,7 @@ function getProcessor(): Processor<Root, Root, Root, Root, string> {
  * caches keyed by content (the TUI mermaid pre-pass) want.
  */
 export function walkCodeFences(content: string, callback: (block: CodeBlock) => void): void {
-  const proc = getProcessor();
-  const tree = proc.runSync(proc.parse(content)) as Root;
+  const tree = parseDocument(content, "extended");
   visit(tree as { children?: unknown[] }, callback);
 }
 

@@ -7,6 +7,7 @@
  */
 
 import { parseArgs, type ParseArgsConfig } from "util";
+import { DEFAULT_DIALECT, parseDialect, type Dialect } from "./dialect.js";
 
 // =============================================================================
 // Option metadata (single source of truth)
@@ -42,6 +43,14 @@ const DEFAULT_HOST = "localhost";
 
 const OPTIONS: readonly OptionDef[] = [
   // general
+  {
+    name: "dialect",
+    type: "string",
+    default: DEFAULT_DIALECT,
+    valueDesc: "<name>",
+    description: `Markdown syntax: commonmark, gfm, or extended (default: ${DEFAULT_DIALECT})`,
+    group: "general",
+  },
   {
     name: "theme",
     short: "t",
@@ -183,6 +192,7 @@ const GROUP_TITLES: Record<HelpGroup, string> = {
 // =============================================================================
 
 export interface CliArgs {
+  dialect: Dialect;
   theme: string;
   filePath: string | null;
   showHelp: boolean;
@@ -279,6 +289,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
   }
 
   return {
+    dialect: parseDialect(values.dialect as string),
     theme: values.theme as string,
     filePath,
     showHelp: (values.help as boolean | undefined) ?? false,

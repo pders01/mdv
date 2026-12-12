@@ -102,6 +102,27 @@ git show HEAD:README.md | mdv --print
 git show HEAD:README.md | mdv serve -
 ```
 
+## Markdown dialects
+
+Choose syntax independently of the view:
+
+```sh
+mdv --dialect commonmark guide.md
+mdv --stdout --dialect gfm README.md
+mdv serve --dialect extended docs/
+```
+
+- **commonmark** uses the [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/) grammar.
+  Bare URLs, wiki links, frontmatter delimiters and pipe tables have no special
+  extension syntax. Mermaid fences remain code.
+- **gfm** enables remark-gfm, including tables, task lists, strikethrough and
+  automatic links. This is not a claim of full GitHub renderer parity.
+- **extended** (default) retains the existing grammar, including frontmatter,
+  math, Mermaid diagrams, alerts, wiki links, directives and sub/superscripts.
+
+None of the dialects sanitizes raw HTML for the
+browser; only serve or print documents you trust.
+
 ## Stdout Mode
 
 Use `--stdout` for one-shot terminal output, shell pipelines, or a pager:
@@ -282,7 +303,7 @@ Search works in both the reader pane and the sidebar file list. Matches are high
 
 ## Features
 
-- 98% CommonMark conformance, GFM tables / task lists / strikethrough / autolinks
+- Selectable CommonMark, GFM and extended Markdown syntax
 - Built on the `unified` / `remark` / `rehype` ecosystem — same parser the web uses
 - Syntax highlighting for code blocks (50+ languages) via shiki
 - Theme support via shiki (auto-detects light/dark from system, 60+ explicit themes available)
@@ -294,10 +315,12 @@ Search works in both the reader pane and the sidebar file list. Matches are high
 
 ### Markdown formats supported
 
+The table describes the default extended dialect.
+
 | Format                                             | TUI render                                     | Web render                                |
 | -------------------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
-| CommonMark                                         | full                                           | full                                      |
-| GFM (tables, task lists, strikethrough, autolinks) | full                                           | full                                      |
+| CommonMark basics                                  | styled terminal text                           | HTML                                      |
+| GFM (tables, task lists, strikethrough, autolinks) | terminal layout and task markers               | HTML                                      |
 | Frontmatter (YAML / TOML)                          | hidden                                         | hidden                                    |
 | GitHub-style alerts (`> [!NOTE]` etc)              | colored bar + icon + label                     | styled `<div class=markdown-alert>`       |
 | Footnotes (`[^N]` + definitions)                   | `[N]` refs + numbered defs at bottom           | `<section>` with backrefs                 |
@@ -312,6 +335,7 @@ Search works in both the reader pane and the sidebar file list. Matches are high
 ## Options
 
 ```
+    --dialect <name>  Markdown syntax: commonmark, gfm, extended (default)
 -t, --theme <name>    Set syntax highlighting theme (default: auto, follows system light/dark)
 -T, --list-themes     List available themes
 -w, --watch           Live reload on file changes

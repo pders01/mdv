@@ -1,87 +1,46 @@
-/**
- * Markdown → HTML rendering for `mdv serve`.
- *
- * Built on the unified / remark / rehype pipeline:
- *
- *   markdown
- *     → remark-parse           (mdast tree)
- *     → remark-gfm             (tables, task lists, strikethrough, autolinks)
- *     → remark-rehype          (mdast → hast, with custom code handler)
- *     → rehype-stringify       (hast → HTML, raw nodes pass through)
- *
- * The custom `code` handler is where `CodeAdapterRegistry` plugs in. Each
- * fenced code block routes to the adapter that claims its language (Shiki
- * by default, mermaid for `mermaid` blocks). Adapters return ready-to-emit
- * HTML, which we wrap in a `raw` hast node — `rehype-stringify` with
- * `allowDangerousHtml` writes those out verbatim. Skipping `rehype-raw`
- * (would re-parse them into the tree) preserves CommonMark's "raw HTML
- * passes through unchanged" rule for both code-adapter output and the
- * markdown's own HTML blocks.
- *
- * Migrated from `marked` in 2026-05 — see commit history for the rationale
- * (CommonMark conformance jumped 96.8% → 99.1%, plugin ecosystem unlocked).
- */
-
-import { unified, type Processor } from "unified";
-import remarkParse from "remark-parse";
-import remarkGfm from "remark-gfm";
-import remarkFrontmatter from "remark-frontmatter";
+/** Compile the shared Markdown grammar to HTML for browser and print. */
+import type { Processor } from "unified";
+import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
+import { createParser } from "../markdown.js";
 import remarkAlert from "remark-github-blockquote-alert";
-import remarkMath from "remark-math";
-import wikiLink from "remark-wiki-link";
-import remarkDeflist from "remark-deflist";
-import remarkDirective from "remark-directive";
-import remarkMarkers from "remark-flexible-markers";
-import remarkSupersub from "remark-supersub";
 import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeStringify from "rehype-stringify";
 import type { Code } from "mdast";
 import type { CodeAdapterRegistry } from "./adapters/index.js";
-import { escapeHtml } from "../util/escape.js";
-import { restoreBareDirectives } from "../util/restore-bare-directives.js";
+import { escapeAttr, escapeHtml } from "../util/escape.js";
 
 type MarkdownProcessor = Processor<undefined, undefined, undefined, undefined, string>;
 
-export function createMarkdown(registry: CodeAdapterRegistry): MarkdownProcessor {
-  return (
-    unified()
-      .use(remarkParse)
-      .use(remarkFrontmatter, ["yaml", "toml"])
-      // singleTilde:false reserves `~text~` for remark-supersub (subscript)
-      // — GFM strikethrough still works as `~~text~~`.
-      .use(remarkGfm, { singleTilde: false })
-      .use(remarkMath)
-      .use(wikiLink, { aliasDivider: "|" })
-      .use(remarkDeflist)
-      .use(remarkDirective)
-      .use(restoreBareDirectives)
-      .use(remarkMarkers)
-      .use(remarkSupersub)
-      .use(remarkAlert)
-      .use(remarkRehype, {
-        allowDangerousHtml: true,
-        handlers: {
-          code(_state, node: Code) {
-            const lang = (node.lang ?? "").trim();
-            const adapter = registry.resolve(lang);
-            const html = adapter
-              ? adapter.render(node.value, lang)
-              : `<pre><code>${escapeHtml(node.value)}</code></pre>`;
-            return { type: "raw", value: html };
-          },
-        },
-      })
-      .use(rehypeKatex)
-      .use(rehypeResponsiveTables)
-      .use(rehypeStringify, {
-        allowDangerousHtml: true,
-        // Conventional HTML output uses named refs (`&lt;`, `&gt;`, `&amp;`).
-        // Default hex refs (`&#x3C;`) are equivalent to browsers but break
-        // toContain-style assertions that expect the readable form.
-        characterReferences: { useNamedReferences: true },
-      }) as unknown as MarkdownProcessor
-  );
+export function createMarkdown(
+  registry: CodeAdapterRegistry,
+  dialect: Dialect = DEFAULT_DIALECT,
+): MarkdownProcessor {
+  const parser = createParser(dialect);
+  if (dialect === "extended") parser.use(remarkAlert);
+  const html = parser.use(remarkRehype, {
+    allowDangerousHtml: true,
+    handlers: {
+      code(_state, node: Code) {
+        const lang = (node.lang ?? "").trim();
+        const adapter = registry.resolve(lang);
+        if (adapter) return { type: "raw", value: adapter.render(node.value, lang) };
+        const cls = lang ? ` class="language-${escapeAttr(lang)}"` : "";
+        const body = node.value ? escapeHtml(node.value) + "\n" : "";
+        return { type: "raw", value: `<pre><code${cls}>${body}</code></pre>` };
+      },
+    },
+  });
+  if (dialect === "extended") html.use(rehypeKatex);
+  if (dialect !== "commonmark") html.use(rehypeResponsiveTables);
+  return html.use(rehypeStringify, {
+    allowDangerousHtml: true,
+    closeSelfClosing: dialect === "commonmark",
+    // Conventional HTML output uses named refs (`&lt;`, `&gt;`, `&amp;`).
+    // Default hex refs (`&#x3C;`) are equivalent to browsers but break
+    // toContain-style assertions that expect the readable form.
+    characterReferences: { useNamedReferences: true },
+  }) as unknown as MarkdownProcessor;
 }
 
 type HastNode = {
@@ -143,9 +102,13 @@ function textContent(node: HastNode): string {
   return (node.children ?? []).map(textContent).join("");
 }
 
-export function renderMarkdown(registry: CodeAdapterRegistry, source: string): string {
-  const result = createMarkdown(registry).processSync(source);
-  return collapseRuns(String(result));
+export function renderMarkdown(
+  registry: CodeAdapterRegistry,
+  source: string,
+  dialect: Dialect = DEFAULT_DIALECT,
+): string {
+  const result = String(createMarkdown(registry, dialect).processSync(source));
+  return dialect === "extended" ? collapseRuns(result) : result;
 }
 
 /**

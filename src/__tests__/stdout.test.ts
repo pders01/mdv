@@ -106,6 +106,19 @@ describe("stdout CLI", () => {
     for (const line of result.stdout.split("\n")) expect(cellWidth(line)).toBeLessThanOrEqual(40);
   });
 
+  it("uses the chosen grammar and preserves nonvisual document information", async () => {
+    const source =
+      "7. Seven\n8. Eight\n\n![Map](map.png)\n\nFirst  \nSecond\n\n> [!NOTE]\n> example\n\n[[Page]]";
+    const strict = await cli(["--stdout", "--dialect", "commonmark"], source);
+    expect(strict.code).toBe(0);
+    for (const text of ["7. Seven", "8. Eight", "Map", "First\nSecond", "[!NOTE]", "[[Page]]"]) {
+      expect(strict.stdout).toContain(text);
+    }
+    const tasks = await cli(["--stdout", "--dialect", "gfm", "-"], "- [ ] same\n- [x] same");
+    expect(tasks.stdout).toContain("[ ] same");
+    expect(tasks.stdout).toContain("[x] same");
+  });
+
   it("preserves themes and syntax colors without terminal cursor sequences", async () => {
     const content = "# Heading\n\n```ts\nconst x = 42;\n```";
     const dark = await cli(
@@ -157,6 +170,7 @@ describe("stdout CLI", () => {
 
   it("reports errors only on stderr", async () => {
     for (const values of [
+      ["--stdout", "--dialect", "guess"],
       ["--stdout", import.meta.dir],
       ["--stdout", "/nonexistent/mdv/file.md"],
       ["--stdout", "--width", "0", "-"],
@@ -183,6 +197,9 @@ describe("stdout CLI", () => {
       const disabled = await cli(["--stdout", "--no-mermaid", "-"], content, env);
       expect(disabled.stdout).toContain("graph TD");
       expect(disabled.stdout).not.toContain("ASCII diagram");
+      const strict = await cli(["--stdout", "--dialect", "commonmark"], content, env);
+      expect(strict.stdout).toContain("graph TD");
+      expect(strict.stdout).not.toContain("ASCII diagram");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -50,6 +50,7 @@ import type {
   FootnoteDefinition,
 } from "mdast";
 import type { Token } from "marked";
+import type { Dialect } from "../dialect.js";
 
 interface MarkedListItem {
   type: "list_item";
@@ -71,6 +72,7 @@ type FootnoteMap = Map<string, number>;
 export interface ConvertContext {
   defs: DefMap;
   footnotes: FootnoteMap;
+  dialect: Dialect;
   /**
    * Raw source content; used by renderers that need exact source spans
    * (today: blockquote, so interior blank `>` lines survive the
@@ -80,13 +82,18 @@ export interface ConvertContext {
   source: string;
 }
 
-export function mdastRootToTokens(root: Root, source: string = ""): Token[] {
+export function* documentBlocks(root: Root, source: string, dialect: Dialect) {
   const ctx: ConvertContext = {
     defs: collectDefinitions(root),
     footnotes: collectFootnoteIndex(root),
+    dialect,
     source,
   };
-  return root.children.map((node) => convertBlock(node, ctx)).filter((t): t is Token => t !== null);
+  // Pair positions before dropping hidden nodes (e.g. YAML frontmatter).
+  for (const node of root.children) {
+    const token = convertBlock(node, ctx);
+    if (token) yield { token, position: node.position };
+  }
 }
 
 /**
@@ -269,7 +276,7 @@ function codeToken(node: Code): Token {
 }
 
 function blockquoteToken(node: Blockquote, ctx: ConvertContext): Token {
-  const alertKind = detectAlertKind(node);
+  const alertKind = ctx.dialect === "extended" ? detectAlertKind(node) : null;
   if (alertKind) stripAlertMarker(node);
   const blockStart = (node.position?.start.line ?? 1) - 1;
   const blockEnd = (node.position?.end.line ?? blockStart + 1) - 1;
