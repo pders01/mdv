@@ -106,9 +106,16 @@ soft-wrapped multi-line paragraphs do not have exact per-character maps.
 Only top-level tables use the redirected stdout source-row shortcut:
 a nested source line already includes its enclosing Markdown markers.
 
-`render/inline.ts` still adapts phrasing nodes for the existing inline style
-helpers. The adapter does not build a parallel block tree, call a lexer or
-cache tokens. Rendering tests inspect the same Specs, ANSI output and mounted frames as the reader; there is no separate test lexer or block representation.
+`rendering/inline.ts` walks mdast phrasing directly. For prose it emits
+styled text chunks, including a separate, muted destination after a link.
+A heading, table cell or definition-list row requests just the label, because
+the surrounding block owns typography and alignment. Both use the same
+reference resolution, image alternatives and sub/superscript conversion.
+Nested Markdown styles follow the tree. Inline HTML tags are sibling nodes,
+so their open/close state belongs to this run only, not the next paragraph.
+
+Rendering tests inspect the same Specs, ANSI output and mounted frames as
+the reader. There is no separate test lexer or block representation.
 
 Text chunks carry text, optional foreground and style flags. Reader prose
 uses the terminal default foreground and indexed colors, not RGB values

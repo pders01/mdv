@@ -2,8 +2,6 @@
  * Shared type definitions for mdv
  */
 
-import type { Token } from "marked";
-
 // =============================================================================
 // Highlighting Types
 // =============================================================================
@@ -17,122 +15,6 @@ export interface TextChunk {
   italic?: boolean;
   underline?: boolean;
 }
-
-// =============================================================================
-// Token Types
-// =============================================================================
-
-/**
- * Inline text token
- */
-export interface TextToken {
-  type: "text";
-  text: string;
-}
-
-/**
- * Escape sequence token
- */
-export interface EscapeToken {
-  type: "escape";
-  text: string;
-}
-
-/**
- * Strong (bold) token
- */
-export interface StrongToken {
-  type: "strong";
-  text: string;
-}
-
-/**
- * Emphasis (italic) token
- */
-export interface EmToken {
-  type: "em";
-  text: string;
-}
-
-/**
- * Code span token
- */
-export interface CodespanToken {
-  type: "codespan";
-  text: string;
-}
-
-/**
- * Link token
- */
-export interface LinkToken {
-  type: "link";
-  text: string;
-  href: string;
-  title?: string;
-}
-
-/**
- * Deleted text token
- */
-export interface DelToken {
-  type: "del";
-  text: string;
-}
-
-/**
- * HTML token (inline or block)
- */
-export interface HtmlToken {
-  type: "html";
-  raw: string;
-  text: string;
-  block: boolean;
-  pre: boolean;
-}
-
-/**
- * Paragraph token with inline tokens
- */
-export interface ParagraphToken {
-  text: string;
-  tokens?: Token[];
-}
-
-/**
- * Table token with header and rows
- */
-export interface TableToken {
-  header: Array<{ text: string; tokens?: Token[] }>;
-  rows: Array<Array<{ text: string; tokens?: Token[] }>>;
-  align?: Array<"left" | "center" | "right" | null>;
-}
-
-// =============================================================================
-// Rendering State Types
-// =============================================================================
-
-/**
- * State tracking for inline HTML parsing
- */
-export interface InlineHtmlState {
-  bold: boolean;
-  italic: boolean;
-  code: boolean;
-  subscript: boolean;
-  superscript: boolean;
-  strikethrough: boolean;
-  underline: boolean;
-  highlight: boolean;
-  kbd: boolean;
-  link: boolean;
-  linkHref: string | null;
-}
-
-/**
- * Styled text segment for paragraph rendering
- */
-export type StyledSegment = TextChunk & { fg: string; bold: boolean; italic: boolean };
 
 // =============================================================================
 // Theme Types

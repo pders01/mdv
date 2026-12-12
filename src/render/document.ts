@@ -49,7 +49,7 @@ export function layoutDocument(
 
 /** Resolve references before layout so forward references work. Definition
  * order must not override earlier links or renumber notes in the text. */
-export function collectReferences(root: Root): References {
+function collectReferences(root: Root): References {
   const defs: Map<string, Definition> = new Map();
   const footnotes: Map<string, number> = new Map();
   const notes = new Map<string, FootnoteDefinition>();

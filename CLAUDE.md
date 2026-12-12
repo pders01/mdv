@@ -55,7 +55,7 @@ Markdown block renderers in `src/rendering/`:
 
 - `src/source.ts` resolves file, directory or stdin before selecting a view. Stdin snapshots have no filesystem root.
 - `src/markdown.ts` configures one grammar for all views: CommonMark, remark-gfm, or extended (default). `src/util/markdown.ts` walks code fences for extended Mermaid rendering.
-- `src/render/document.ts` indexes references and lays out original mdast nodes as terminal Specs for TUI and stdout. `src/render/inline.ts` adapts phrasing nodes only; do not flatten containers into text. Hosted pages, print and standalone export use `src/html/markdown.ts`.
+- `src/render/document.ts` indexes references and lays out original mdast nodes as terminal Specs for TUI and stdout. `src/rendering/inline.ts` projects mdast phrasing directly to styled chunks or compact labels; do not flatten containers into text. Hosted pages, print and standalone export use `src/html/markdown.ts`.
 - `bun run bench:commonmark` checks all 652 pinned examples offline using the CommonMark grammar and plain HTML. Test terminal presentation and extensions separately.
 
 ### Syntax Highlighting
@@ -107,7 +107,7 @@ Markdown block renderers in `src/rendering/`:
 
 ### Type Definitions
 
-- `src/types.ts` - Shared types: `ThemeColors`, token types, `TextChunk`, `Mode`
+- `src/types.ts` - Shared types: `ThemeColors`, `TextChunk`, `Mode`
 
 ## Key Implementation Details
 
@@ -153,9 +153,9 @@ Markdown block renderers in `src/rendering/`:
 
 ### Inline Content Rendering
 
-- Paragraphs and list items with mixed-style inline tokens (bold, code, links) use `StyledText` + `TextChunk[]` to render as a single `TextRenderable`
+- Paragraphs and list items with mixed-style inline nodes (bold, code, links) use `StyledText` + `TextChunk[]` to render as a single `TextRenderable`
 - This ensures word-wrapping happens naturally across style boundaries rather than at flex item boundaries
-- Same pattern used by `renderCodeBlock` for syntax-highlighted code
+- Same pattern used by `codeBlockToSpec` for syntax-highlighted code
 - Table rows also use this pattern — each row is a single `StyledText` `TextRenderable` to avoid Yoga flex layout adding extra space between cells
 
 ### Table Rendering
@@ -197,7 +197,7 @@ Markdown block renderers in `src/rendering/`:
 - `shiki` - Syntax highlighting engine
 - `unified` + `remark-parse` + `remark-gfm` + `remark-rehype` + `rehype-stringify` - Markdown pipeline shared between the TUI and `mdv serve`
 - `remark-frontmatter`, `remark-github-blockquote-alert`, `remark-math` + `rehype-katex`, `remark-wiki-link`, `remark-deflist`, `remark-directive`, `remark-flexible-markers`, `remark-supersub` - Plugin set; full coverage matrix in `README.md`
-- `marked` (devDependency) - Temporary inline token types only.
+- The document renderer uses no `marked` APIs. Mermaid has a transitive dependency for its own diagram syntax.
 
 ## HTML rendering and delivery
 

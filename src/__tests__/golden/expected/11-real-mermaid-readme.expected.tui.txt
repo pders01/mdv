@@ -37,4 +37,4 @@
  Thanks to all involved, people committing pull requests, people answering      
  questions! 🙏                                                                  
                                                                                 
- [Banner for ] (https://mermaid.js.org/landing/)                                
+ [Banner for "The Official Guide to Mermaid.js" book] (https://mermaid.js.org/  

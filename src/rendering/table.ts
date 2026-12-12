@@ -2,7 +2,10 @@
  * Markdown table rendering
  */
 
-import type { ThemeColors, TableToken, TextChunk } from "../types.js";
+import type { Table } from "mdast";
+import type { References } from "../render/document.js";
+import type { DocumentColors, TextChunk } from "../types.js";
+import { inlineLabel } from "./inline.js";
 import {
   calculateColumnWidths,
   padCell,
@@ -24,12 +27,17 @@ import type { BoxSpec, Spec } from "../render/spec.js";
  * gaps. `contentWidth` constrains column-width math; supply
  * `renderer.width - 2` when calling from the dispatcher.
  */
-export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth: number): BoxSpec {
-  const headerCells = token.header.map((h) => h.text);
-  const dataCells = token.rows.map((row) => row.map((cell) => cell.text));
-  const allRows = [headerCells, ...dataCells];
-  const colCount = token.header.length;
-
+export function tableToSpec(
+  colors: DocumentColors,
+  node: Table,
+  refs: References,
+  contentWidth: number,
+): BoxSpec {
+  const allRows = node.children.map((row) =>
+    row.children.map((cell) => inlineLabel(colors, cell.children, refs).replace(/\r\n?|\n/g, " ")),
+  );
+  const [headerCells = [], ...dataCells] = allRows;
+  const colCount = headerCells.length;
   const availableWidth = Math.max(20, contentWidth);
   if (shouldUseKeyValueLayout(allRows, availableWidth)) {
     const textSpec = (text: string, label?: string, header = false): Spec => ({
@@ -105,7 +113,7 @@ export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth
       { text: layout.leftBorder, fg: colors.gray, bold: false, italic: false },
     ];
     for (let i = 0; i < colCount; i++) {
-      const align = token.align?.[i] || "left";
+      const align = node.align?.[i] || "left";
       const cell = i < cells.length ? cells[i]! : "";
       const text = padCell(truncateCell(cell, colWidths[i]!), paddedWidths[i]!, align);
       segs.push({
@@ -136,12 +144,8 @@ export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth
     },
   ];
 
-  for (const row of token.rows) {
-    const segs = rowToSegments(
-      row.map((c) => c.text),
-      false,
-    );
-    children.push({ kind: "text", chunks: segs, source: null });
+  for (const cells of dataCells) {
+    children.push({ kind: "text", chunks: rowToSegments(cells, false), source: null });
   }
 
   return {

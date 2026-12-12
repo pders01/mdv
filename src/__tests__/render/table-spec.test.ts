@@ -1,24 +1,7 @@
 import { describe, it, expect } from "bun:test";
-import { tableToSpec } from "../../rendering/table.js";
+import { renderBox } from "../helpers/render-harness.js";
 import type { Spec } from "../../render/spec.js";
 import { calculateColumnWidths, padCell, truncateCell } from "../../rendering/table-utils.js";
-import type { ThemeColors, TableToken } from "../../types.js";
-
-const colors: ThemeColors = {
-  fg: "#fff",
-  bg: "#000",
-  link: "#0af",
-  red: "#f00",
-  orange: "#fa0",
-  yellow: "#ff0",
-  green: "#0f0",
-  cyan: "#0ff",
-  blue: "#00f",
-  purple: "#a0a",
-  gray: "#888",
-  codeBg: "#222",
-};
-
 describe("table-utils cell-width math", () => {
   it("calculateColumnWidths counts CJK as 2 cells per char", () => {
     // "中文" (2 cells × 2) = 4 wide; "abc" = 3 wide.
@@ -50,15 +33,10 @@ describe("table-utils cell-width math", () => {
 });
 
 describe("tableToSpec", () => {
-  function makeTable(): TableToken {
-    return {
-      header: [{ text: "Name" }, { text: "描述" }],
-      rows: [[{ text: "short" }, { text: "简短" }]],
-    };
-  }
+  const source = "| Name | 描述 |\n|---|---|\n| short | 简短 |";
 
   it("emits a column-flex box with header + separator + one row per data line", () => {
-    const spec = tableToSpec(colors, makeTable(), 80);
+    const spec = renderBox(source);
     expect(spec.kind).toBe("box");
     expect(spec.flexDirection).toBe("column");
     expect(spec.children).toHaveLength(3); // header, separator, 1 data row
@@ -69,14 +47,13 @@ describe("tableToSpec", () => {
   });
 
   it("uses labeled record rows at narrow widths", () => {
-    const table = makeTable();
-    table.rows = [
-      [
-        { text: "short" },
-        { text: "a detailed description that makes this table wider than sixty terminal columns" },
-      ],
-    ];
-    const spec = tableToSpec(colors, table, 60);
+    const spec = renderBox(
+      source.replace(
+        "简短",
+        "a detailed description that makes this table wider than sixty terminal columns",
+      ),
+      60,
+    );
     const collectText = (node: Spec): string =>
       node.kind === "text"
         ? node.chunks.map((chunk) => chunk.text).join("")
@@ -101,7 +78,7 @@ describe("tableToSpec", () => {
   it("keeps long headings in a header-only table", () => {
     const first = "Long first heading ".repeat(5).trim();
     const second = "Long second heading ".repeat(5).trim();
-    const spec = tableToSpec(colors, { header: [{ text: first }, { text: second }], rows: [] }, 60);
+    const spec = renderBox(`| ${first} | ${second} |\n|---|---|`, 60);
     expect(spec.children).toHaveLength(2); // source header and delimiter
     const heading = spec.children[0]!;
     expect(heading.kind).toBe("box");
@@ -114,11 +91,7 @@ describe("tableToSpec", () => {
 
   it("wraps a long single-column value without an ellipsis", () => {
     const value = "x".repeat(90);
-    const spec = tableToSpec(
-      colors,
-      { header: [{ text: "Header" }], rows: [[{ text: value }]] },
-      80,
-    );
+    const spec = renderBox(`| Header |\n|---|\n| ${value} |`, 80);
     const record = spec.children[2]!;
     expect(record.kind).toBe("box");
     if (record.kind === "box") {
@@ -132,8 +105,9 @@ describe("tableToSpec", () => {
   });
 
   it("right-pads the header cell with spaces accounting for CJK width", () => {
-    const spec = tableToSpec(colors, makeTable(), 80);
-    const header = spec.children[0] as { chunks: Array<{ text: string }> };
+    const spec = renderBox(source);
+    const header = spec.children[0];
+    if (header?.kind !== "text") throw Error("missing header row");
     // Header chunks: leftBorder, "Name" padded, innerSep, "描述" padded, rightBorder
     const cell2 = header.chunks[3]!.text;
     // "描述" is 4 cells; padded to colWidth + cellPadding(2). With 80-col

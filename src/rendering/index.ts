@@ -1,12 +1,11 @@
 /** Shared terminal presentation. Neither parsing nor mounting belongs here. */
-import type { RootContent, TableRow } from "mdast";
+import type { RootContent } from "mdast";
 import {
   sourceSpan,
   type RenderChild,
   type RenderNode,
   type RenderNodeContext,
 } from "../render/document.js";
-import { inlineContent } from "../render/inline.js";
 import type { DocumentColors, ThemeColors } from "../types.js";
 import type { HighlighterInstance } from "../highlighting/shiki.js";
 import { codeBlockToSpec } from "./code.js";
@@ -48,13 +47,9 @@ export function createSpecRenderer(
     };
     switch (node.type) {
       case "heading":
-        return headingToSpec(colors, {
-          type: "heading",
-          depth: node.depth,
-          text: inlineContent(node.children, refs).text,
-        });
+        return headingToSpec(colors, node, refs);
       case "paragraph":
-        return paragraphToSpec(colors, inlineContent(node.children, refs));
+        return paragraphToSpec(colors, node, refs);
       case "code":
       case "math": {
         const lang = node.type === "math" ? "math" : (node.lang ?? "");
@@ -80,16 +75,8 @@ export function createSpecRenderer(
         const note = prefixedBlocks({ text: `[${label}] `, fg: colors.fg }, node.children, child);
         return { ...note, block: "paragraph", marginBottom: 1 };
       }
-      case "table": {
-        const cells = (row: TableRow) =>
-          row.children.map((cell) => inlineContent(cell.children, refs));
-        const [header, ...rows] = node.children.map(cells);
-        return tableToSpec(
-          colors,
-          { header: header ?? [], rows, align: node.align ?? undefined },
-          width,
-        );
-      }
+      case "table":
+        return tableToSpec(colors, node, refs, width);
       case "descriptionlist":
         return defListToSpec(colors, node, refs);
       case "html":
