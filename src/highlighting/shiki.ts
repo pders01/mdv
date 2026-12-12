@@ -254,6 +254,18 @@ export function shikiToHtmlDual(
       lang: resolved as BundledLanguage,
       themes,
       defaultColor: false,
+      // Both GitHub themes use the same gray for comments. On the reader's
+      // code surfaces that gray, and three light accents, fall below 4.5:1.
+      // Scope replacements to auto HTML, never mutate the loaded themes.
+      colorReplacements: {
+        "github-light": {
+          "#6a737d": "#596573",
+          "#22863a": "#187436",
+          "#d73a49": "#c3263a",
+          "#e36209": "#aa4907",
+        },
+        "github-dark": { "#6a737d": "#9ba8b5" },
+      },
     });
   } catch {
     return plainCodeHtml(code);

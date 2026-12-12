@@ -41,6 +41,34 @@ test("auto token colors are scoped to dual Shiki blocks", async () => {
   expect(css).not.toContain("--mdv-fg");
 });
 
+function luminance(hex: string) {
+  const linear = (index: number) => {
+    const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4);
+}
+
+test("automatic syntax tokens, including comments, contrast with the reader code surface", async () => {
+  const sample = "~~~ts\n// example\ninterface Foo { bar: string }\nconst n = 1;\n~~~";
+  const page = await renderStandalone(sample, options);
+  const css = await Bun.file(readerCssPath).text();
+  const surfaces = Array.from(css.matchAll(/--code: #([\da-f]{6});/gi), (m) => m[1]!);
+  expect(surfaces).toHaveLength(2);
+  for (const [index, scheme] of ["light", "dark"].entries()) {
+    const bg = luminance(surfaces[index]!) + 0.05;
+    const tokens = page.matchAll(new RegExp("--shiki-" + scheme + ":#([a-f0-9]{6})", "gi"));
+    const colors = new Set(Array.from(tokens, (m) => m[1]!));
+    expect(colors.size).toBeGreaterThan(4);
+    for (const color of colors) {
+      const fg = luminance(color) + 0.05;
+      expect(Math.max(bg, fg) / Math.min(bg, fg)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  const named = await renderStandalone(sample, { ...options, theme: "github-dark" });
+  expect(named).toMatch(/color:#6a737d[^>]*>\/\/ example/i);
+});
+
 test("preview and regular print use the same paper rules after reader defaults", async () => {
   const reader = await Bun.file(readerCssPath).text();
   const paper = await Bun.file(printCssPath).text();

@@ -130,19 +130,29 @@ a[href] {
 }
 
 /* Named themes already carry inline styles. Only auto emits both palettes. */
+/* Let pre keep the same surface as plain code. Stop its theme backgrounds
+ * inheriting into every span; a token can still supply its own background. */
+.shiki-themes > code {
+  --shiki-light-bg: transparent;
+  --shiki-dark-bg: transparent;
+}
+.shiki-themes span {
+  background-color: var(--shiki-light-bg);
+}
 .shiki-themes,
 .shiki-themes span {
   color: var(--shiki-light);
-  background-color: var(--shiki-light-bg);
   font-style: var(--shiki-light-font-style);
   font-weight: var(--shiki-light-font-weight);
   text-decoration: var(--shiki-light-text-decoration);
 }
 @media (prefers-color-scheme: dark) {
+  .shiki-themes span {
+    background-color: var(--shiki-dark-bg);
+  }
   .shiki-themes,
   .shiki-themes span {
     color: var(--shiki-dark);
-    background-color: var(--shiki-dark-bg);
     font-style: var(--shiki-dark-font-style);
     font-weight: var(--shiki-dark-font-weight);
     text-decoration: var(--shiki-dark-text-decoration);
