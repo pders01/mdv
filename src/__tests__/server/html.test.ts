@@ -47,7 +47,7 @@ describe("renderMarkdown", () => {
   test("falls back to plain pre on unknown language", () => {
     const md = "```nope\nfoo\n```\n";
     const html = renderMarkdown(registry, md);
-    expect(html).toContain("<pre");
+    expect(html).toContain('<pre class="shiki" tabindex="0">');
     expect(html).toContain("foo");
   });
 
@@ -69,14 +69,14 @@ describe("renderMarkdown", () => {
   test("renders tables", () => {
     const md = "| A | B |\n|---|---|\n| 1 | 2 |\n";
     const html = renderMarkdown(registry, md);
-    expect(html).toContain('<div class="mdv-table-wrap"><table>');
+    expect(html).toContain('<div class="mdv-table-wrap" tabindex="0"><table>');
     expect(html).toContain("<th>A</th>");
     expect(html).toContain('data-label="A"');
   });
 
   test("keeps header-only tables visible for mobile and print layouts", () => {
     const html = renderMarkdown(registry, "| Very long heading | Another heading |\n|---|---|\n");
-    expect(html).toContain('<div class="mdv-table-wrap"><table>');
+    expect(html).toContain('<div class="mdv-table-wrap" tabindex="0"><table>');
     expect(html).toContain("<th>Very long heading</th>");
     expect(html).not.toContain("<tbody>");
   });

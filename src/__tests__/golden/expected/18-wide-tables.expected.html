@@ -1,7 +1,7 @@
 <h1>Wide-table stress fixtures</h1>
 <p>These tables intentionally exceed common desktop widths. Use them to check natural column sizing, horizontal overflow, and readability at viewport widths around 1280, 1920, and 3840 CSS pixels. The TUI fixture should also be tested at 120, 160, and 240 columns.</p>
 <h2>Many moderately wide columns (roughly 220+ terminal cells)</h2>
-<div class="mdv-table-wrap"><table>
+<div class="mdv-table-wrap" tabindex="0"><table>
 <thead>
 <tr>
 <th>Service name</th>
@@ -64,7 +64,7 @@
 </tbody>
 </table></div>
 <h2>Long unbreakable values (should force actual horizontal overflow on web)</h2>
-<div class="mdv-table-wrap"><table>
+<div class="mdv-table-wrap" tabindex="0"><table>
 <thead>
 <tr>
 <th>Artifact</th>
@@ -93,7 +93,7 @@
 </table></div>
 <h2>Mixed short and verbose cells (record layout stress)</h2>
 <p>The Description field is deliberately much longer than the other cells, while IDs, status values, and optional values stay short or empty. Check that record-style layouts keep all of each value readable without wasting the entire row on the longest cell.</p>
-<div class="mdv-table-wrap"><table>
+<div class="mdv-table-wrap" tabindex="0"><table>
 <thead>
 <tr>
 <th>ID</th>

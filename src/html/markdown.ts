@@ -124,7 +124,7 @@ function rehypeResponsiveTables() {
           next.push({
             type: "element",
             tagName: "div",
-            properties: { className: ["mdv-table-wrap"] },
+            properties: { className: ["mdv-table-wrap"], tabIndex: 0 },
             children: [child],
           });
         } else {

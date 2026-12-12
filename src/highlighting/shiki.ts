@@ -200,6 +200,11 @@ export function resolveLanguage(lang: string): string {
   return langAliases[normalized] || normalized;
 }
 
+// Match Shiki’s focusable scroll region for unsupported or unlabelled fences.
+function plainCodeHtml(code: string): string {
+  return `<pre class="shiki" tabindex="0"><code>${escapeHtml(code)}</code></pre>`;
+}
+
 /**
  * Render a code block to themed HTML using the same highlighter the TUI uses.
  * Falls back to a plain <pre><code> on unsupported language or highlighter
@@ -211,13 +216,13 @@ export function shikiToHtml(instance: HighlighterInstance, code: string, lang: s
   const supportedLangs = highlighter.getLoadedLanguages();
 
   if (!resolved || !supportedLangs.includes(resolved as BundledLanguage)) {
-    return `<pre class="shiki"><code>${escapeHtml(code)}</code></pre>`;
+    return plainCodeHtml(code);
   }
 
   try {
     return highlighter.codeToHtml(code, { lang: resolved as BundledLanguage, theme });
   } catch {
-    return `<pre class="shiki"><code>${escapeHtml(code)}</code></pre>`;
+    return plainCodeHtml(code);
   }
 }
 
@@ -241,7 +246,7 @@ export function shikiToHtmlDual(
   const supportedLangs = highlighter.getLoadedLanguages();
 
   if (!resolved || !supportedLangs.includes(resolved as BundledLanguage)) {
-    return `<pre class="shiki"><code>${escapeHtml(code)}</code></pre>`;
+    return plainCodeHtml(code);
   }
 
   try {
@@ -251,6 +256,6 @@ export function shikiToHtmlDual(
       defaultColor: false,
     });
   } catch {
-    return `<pre class="shiki"><code>${escapeHtml(code)}</code></pre>`;
+    return plainCodeHtml(code);
   }
 }
