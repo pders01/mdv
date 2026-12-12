@@ -99,6 +99,7 @@ Markdown block renderers in `src/rendering/`:
 
 - `src/perf/overlay.ts` - In-TUI fps/avg/max overlay, toggled via `Ctrl-G`; calls `renderer.setGatherStats(true)` and polls `getStats()` every 200ms
 - `src/perf/phase.ts` - Lightweight startup phase profiler. `phase("label", fn)`/`phaseSync` wrap hotspots when `--debug` is set; `dumpPhases()` prints aggregated table grouped by label
+- Use `bun run build` for startup measurements. Bun's `--splitting` keeps lazy imports lazy inside one portable executable; source-mode and unsplit builds have different startup costs.
 - `scripts/bench-scroll.ts` - Headless `j`-key scroll bench using `@opentui/core/testing` `TestRenderer`
 - `scripts/bench-keys.ts` - Per-action bench (j/k, ctrl-d/u, gg/G, V, search, n/N) with avg/p50/p95/p99/max
 - `scripts/bench-reload.ts` - Measures construction, document replacement and width-only reflow (before painting)
