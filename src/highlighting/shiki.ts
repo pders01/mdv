@@ -2,12 +2,7 @@
  * Shiki syntax highlighter setup and token conversion
  */
 
-import {
-  createHighlighter,
-  type Highlighter,
-  type BundledLanguage,
-  type BundledTheme,
-} from "shiki";
+import type { Highlighter, BundledLanguage, BundledTheme } from "shiki";
 import type { TextChunk, ThemeColors } from "../types.js";
 import { escapeHtml } from "../util/escape.js";
 
@@ -97,6 +92,8 @@ export async function createHighlighterInstance(
   theme: string | string[],
 ): Promise<HighlighterInstance> {
   const themes = Array.isArray(theme) ? theme : [theme];
+  // Plain stdout uses the Spec factories without loading Shiki or its grammars.
+  const { createHighlighter } = await import("shiki");
   const highlighter = await createHighlighter({
     themes: themes as BundledTheme[],
     langs: [],

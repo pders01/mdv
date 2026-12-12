@@ -67,7 +67,12 @@ Stdout must not start raw input, mouse capture or an alternate screen.
 
 `--stdout` is explicit, never inferred from redirection. It accepts one regular file or stdin. In every projection an explicit path wins, `-` selects stdin, and a missing path reads redirected stdin. A stdin snapshot is not watchable. Directories, watch mode, and server/browser options fail rather than silently changing meaning. Empty input emits nothing. Errors use stderr and a nonzero exit status; an early pipe close is normal shell behavior. Browser `--print` renders a piped snapshot in memory.
 
-Width is a positive integer, chosen from `--width`, terminal columns, or 80 when redirected. `--color auto|always|never` defaults to auto. Auto honors nonempty NO_COLOR before FORCE_COLOR, treats FORCE_COLOR=0 as disabled, and otherwise follows stdout's TTY status. Explicit color modes override the environment. Theme selection uses the TUI's single resolved palette, including system appearance for auto.
+Width is a positive integer, chosen from `--width`, terminal columns, or 80 when redirected. `--color auto|always|never` defaults to auto. Auto honors nonempty NO_COLOR before FORCE_COLOR, treats FORCE_COLOR=0 as disabled, and otherwise follows stdout's TTY status. Explicit color modes override the environment. Colored output uses the TUI's resolved palette, including system appearance for auto.
+
+Plain output uses the same parser, Spec factories and layout without detecting
+system appearance or creating a syntax highlighter. Explicit theme names still
+need validation. With the default theme, plain output need not load Shiki at
+all. Mermaid is independent of color: its ASCII diagrams change the text.
 
 ## Layout and safety
 

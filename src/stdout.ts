@@ -1,9 +1,8 @@
 /** One-shot terminal rendering. No raw input, alternate screen, cursor controls, or UI lifecycle. */
 import { readContent, type DocumentSource } from "./source.js";
-import type { BundledTheme } from "shiki";
 import type { CliArgs } from "./cli.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
-import { extractThemeColors } from "./theme/colors.js";
+import { extractThemeColors, plainColors } from "./theme/colors.js";
 import { resolveTheme } from "./theme/system.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createSpecRenderer } from "./rendering/index.js";
@@ -29,12 +28,23 @@ export async function renderStdout(
   preserveTables = false,
 ): Promise<string> {
   if (!content.trim()) return "";
-  const theme = resolveTheme(args.theme);
-  const instance = await createHighlighterInstance(theme);
+  // An explicit theme is a CLI contract even when its colors won't be emitted.
+  if (!color && args.theme !== "auto") {
+    const { bundledThemes, isSpecialTheme } = await import("shiki");
+    if (!isSpecialTheme(args.theme) && !Object.hasOwn(bundledThemes, args.theme)) {
+      throw new Error(`Theme \`${args.theme}\` is not included in this bundle.`);
+    }
+  }
+
+  const instance = color ? await createHighlighterInstance(resolveTheme(args.theme)) : undefined;
   try {
-    const colors = extractThemeColors(instance.highlighter, theme as BundledTheme);
-    instance.colors = colors;
-    await loadLangsForContent(instance, content);
+    const colors = instance
+      ? extractThemeColors(instance.highlighter, instance.theme)
+      : plainColors;
+    if (instance) {
+      instance.colors = colors;
+      await loadLangsForContent(instance, content);
+    }
     const diagrams =
       !args.noMermaid && args.dialect === "extended"
         ? await prerenderMermaid(content, { availableWidth: Math.max(1, width - 2) })
@@ -53,7 +63,7 @@ export async function renderStdout(
       codeBackground: colors.codeBg,
     });
   } finally {
-    instance.highlighter.dispose();
+    instance?.highlighter.dispose();
   }
 }
 

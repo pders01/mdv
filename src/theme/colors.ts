@@ -2,14 +2,21 @@
  * Theme color extraction from Shiki
  */
 
-import type { Highlighter, BundledTheme } from "shiki";
+import type { Highlighter, BundledTheme, ThemeRegistrationResolved } from "shiki";
 import type { ThemeColors } from "../types.js";
 
 /**
  * Extract theme colors from a Shiki highlighter
  */
 export function extractThemeColors(highlighter: Highlighter, themeName: string): ThemeColors {
-  const themeData = highlighter.getTheme(themeName as BundledTheme);
+  return palette(highlighter.getTheme(themeName as BundledTheme));
+}
+
+// Match Shiki's "none" theme: no foreground, background or token overrides.
+// Layout still uses the same block factories regardless of color policy.
+export const plainColors = palette({ fg: "", bg: "" });
+
+function palette(themeData: Pick<ThemeRegistrationResolved, "fg" | "bg" | "colors">): ThemeColors {
   const colors = themeData.colors || {};
 
   return {

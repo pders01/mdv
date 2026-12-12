@@ -139,7 +139,7 @@ mdv --stdout --color never README.md > rendered.txt
 
 This mode shares the TUI's Markdown rendering rules, theme palette, Shiki syntax highlighting, adaptive tables, and Mermaid ASCII rendering. `--no-mermaid` keeps diagrams as source code; the optional `mermaid-ascii` binary is used otherwise, with source fallback when unavailable or too wide.
 
-Width defaults to the terminal's columns, or **80** when redirected. Override it with `--width <positive integer>`. `--color auto` (the default) enables truecolor ANSI only on a terminal, honors `NO_COLOR` and `FORCE_COLOR` (`0` disables), and emits plain text when redirected. Explicit `always` or `never` overrides those environment variables. `--theme auto` uses the same system-appearance detection as the TUI.
+Width defaults to the terminal's columns, or **80** when redirected. Override it with `--width <positive integer>`. `--color auto` (the default) enables truecolor ANSI only on a terminal, honors `NO_COLOR` and `FORCE_COLOR` (`0` disables), and emits plain text when redirected. Explicit `always` or `never` overrides those environment variables. `--theme auto` detects system appearance only for colored output. Plain output skips syntax highlighting but still validates explicit theme names.
 
 When redirected, top-level Markdown tables keep their source rows, including
 alignment, escaped pipes and inline syntax. These rows may exceed `--width`

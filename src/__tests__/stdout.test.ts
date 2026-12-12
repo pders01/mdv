@@ -136,6 +136,36 @@ describe("stdout CLI", () => {
     expect(tasks.stdout).toContain("[x] same");
   });
 
+  it("renders a recognized code fence without loading Shiki for plain output", () => {
+    // Use a fresh module cache: other tests deliberately initialize Shiki.
+    const probe = `
+      await import("./index.ts");
+      if (require.resolve("shiki") in require.cache) throw new Error("Loaded Shiki");
+    `;
+    const result = Bun.spawnSync(
+      [process.execPath, "-e", probe, "--", "mdv", "--stdout", "--color", "never", "-"],
+      { cwd: join(import.meta.dir, ".."), stdin: Buffer.from("```ts\nconst x = 1;\n```") },
+    );
+    expect(result.stderr.toString()).toBe("");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString()).toBe(" const x = 1;\n");
+  });
+
+  it("validates explicit themes even for uncolored output", async () => {
+    const plain = ["--stdout", "--color", "never", "--theme"];
+    for (const name of ["github-light", "none"]) {
+      expect(await cli([...plain, name, "-"], "Hello")).toEqual({
+        code: 0,
+        stdout: "Hello\n",
+        stderr: "",
+      });
+    }
+    const invalid = await cli([...plain, "not-a-real-theme", "-"], "Hello");
+    expect(invalid.code).toBe(1);
+    expect(invalid.stdout).toBe("");
+    expect(invalid.stderr).toContain("not-a-real-theme");
+  });
+
   it("preserves themes and syntax colors without terminal cursor sequences", async () => {
     const content = "# Heading\n\n```ts\nconst x = 42;\n```";
     const dark = await cli(
@@ -156,6 +186,8 @@ describe("stdout CLI", () => {
     expect(dark.stdout.replace(styling, "")).not.toContain("\x1b");
     const never = await cli(["--stdout", "--color", "never", "-"], content, { FORCE_COLOR: "1" });
     expect(never.stdout).not.toContain("\x1b");
+    // Colored code backgrounds pad the row; plain pipes trim trailing spaces.
+    expect(never.stdout).toBe(terminalText(dark.stdout).replace(/ +$/gm, ""));
     const forced = await cli(["--stdout", "-"], content, { FORCE_COLOR: "1" });
     expect(forced.stdout).toContain("\x1b[");
     const disabled = await cli(["--stdout", "-"], content, { NO_COLOR: "1" });
