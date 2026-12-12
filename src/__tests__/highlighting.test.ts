@@ -109,7 +109,7 @@ describe("shikiToChunks", () => {
     const chunks = shikiToChunks(instance, code, "unsupportedlang");
 
     expect(chunks.length).toBe(1);
-    expect(chunks[0].text).toBe(code);
+    expect(chunks[0]?.text).toBe(code);
   });
 
   test("handles multi-line code", () => {

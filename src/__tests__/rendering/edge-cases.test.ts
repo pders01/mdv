@@ -4,6 +4,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import type { ParagraphToken, ListToken, TableToken } from "../../types.js";
 import { paragraphToSegments } from "../../rendering/paragraph.js";
@@ -22,6 +23,7 @@ import {
   renderToBlocks,
   flattenToText,
   expectSegment,
+  segmentAt,
 } from "../helpers/render-harness.js";
 
 // =============================================================================
@@ -183,7 +185,7 @@ describe("list edge cases", () => {
     const token = getListToken(markdown);
     const blocks = listToBlocks(TEST_COLORS, token);
 
-    const firstItemText = blocks[0].lines.flatMap((l) => l.map((s) => s.text)).join("");
+    const firstItemText = at(blocks, 0).lines.flatMap((l) => l.map((s) => s.text)).join("");
     expect(firstItemText).toContain("First paragraph");
     expect(firstItemText).toContain("Second paragraph");
   });
@@ -193,9 +195,9 @@ describe("list edge cases", () => {
     const blocks = listToBlocks(TEST_COLORS, token);
 
     expect(blocks.length).toBe(2);
-    expect(blocks[0].lines[0][0].text).toContain("\u2022");
+    expect(segmentAt(at(blocks, 0)).text).toContain("\u2022");
     // Minimal text content is preserved
-    const text = blocks[0].lines.flatMap((l) => l.map((s) => s.text)).join("");
+    const text = at(blocks, 0).lines.flatMap((l) => l.map((s) => s.text)).join("");
     expect(text).toContain("x");
   });
 
@@ -222,7 +224,7 @@ describe("list edge cases", () => {
     expect(deepest).toBeDefined();
     if (deepest) {
       // Bullet text should have 8 spaces of indent (4 * 2)
-      expect(deepest.lines[0][0].text).toMatch(/^\s{8}/);
+      expect(segmentAt(deepest).text).toMatch(/^\s{8}/);
     }
   });
 
@@ -231,8 +233,8 @@ describe("list edge cases", () => {
     const blocks = listToBlocks(TEST_COLORS, token);
 
     expect(blocks.length).toBe(1);
-    expect(blocks[0].marginTop).toBe(1);
-    expect(blocks[0].marginBottom).toBe(1);
+    expect(at(blocks, 0).marginTop).toBe(1);
+    expect(at(blocks, 0).marginBottom).toBe(1);
   });
 
   test("ordered list starting from custom number", () => {
@@ -240,16 +242,16 @@ describe("list edge cases", () => {
     const token = getListToken(markdown);
     const blocks = listToBlocks(TEST_COLORS, token);
 
-    expect(blocks[0].lines[0][0].text).toContain("1.");
-    expect(blocks[1].lines[0][0].text).toContain("2.");
-    expect(blocks[2].lines[0][0].text).toContain("3.");
+    expect(segmentAt(at(blocks, 0)).text).toContain("1.");
+    expect(segmentAt(at(blocks, 1)).text).toContain("2.");
+    expect(segmentAt(at(blocks, 2)).text).toContain("3.");
   });
 
   test("list item with only a link", () => {
     const token = getListToken("* [click](http://example.com)");
     const blocks = listToBlocks(TEST_COLORS, token);
 
-    const segments = blocks[0].lines[0];
+    const segments = at(at(blocks, 0).lines, 0);
     const linkSeg = segments.find((s) => s.fg === TEST_COLORS.link);
     expect(linkSeg).toBeDefined();
   });
@@ -262,7 +264,7 @@ describe("list edge cases", () => {
 
     // Should not crash
     expect(blocks.length).toBe(1);
-    const text = blocks[0].lines.flatMap((l) => l.map((s) => s.text)).join("");
+    const text = at(blocks, 0).lines.flatMap((l) => l.map((s) => s.text)).join("");
     // The text around the HTML tags should still be present
     expect(text).toContain("item with");
   });
@@ -300,8 +302,8 @@ describe("table edge cases", () => {
 
     expect(block.lines.length).toBe(3);
     // No column separators needed between columns
-    const headerPipes = block.lines[0].filter(
-      (s) => s.text === "\u2502 " && s !== block.lines[0][0],
+    const headerPipes = at(block.lines, 0).filter(
+      (s) => s.text === "\u2502 " && s !== segmentAt(block),
     );
     // Only leading and trailing pipes, no inter-column pipes
     expect(headerPipes.length).toBe(0);
@@ -324,7 +326,7 @@ describe("table edge cases", () => {
     const block = tableToBlock(TEST_COLORS, token);
 
     // Should not crash, cell should contain the long text
-    const text = block.lines[2].map((s) => s.text).join("");
+    const text = at(block.lines, 2).map((s) => s.text).join("");
     expect(text).toContain(longText);
   });
 
@@ -336,13 +338,13 @@ describe("table edge cases", () => {
     expect(block.lines.length).toBe(3);
 
     // Data row cells
-    const dataLine = block.lines[2];
+    const dataLine = at(block.lines, 2);
     const dataCells = dataLine.filter((s) => s.fg === TEST_COLORS.fg);
 
     // Left-aligned: text then spaces
-    expect(dataCells[0].text).toMatch(/^a\s+/);
+    expect(at(dataCells, 0).text).toMatch(/^a\s+/);
     // Right-aligned: spaces then text
-    expect(dataCells[2].text).toMatch(/^\s+c/);
+    expect(at(dataCells, 2).text).toMatch(/^\s+c/);
   });
 });
 
@@ -361,9 +363,9 @@ describe("blockquote edge cases", () => {
     const block = blockquoteToBlock(TEST_COLORS, token);
 
     expect(block.type).toBe("blockquote");
-    expect(block.lines[0][0].text).toBe("\u2502 ");
+    expect(segmentAt(block).text).toBe("\u2502 ");
     // Text might be empty string
-    expect(block.lines[0][1].text).toBeDefined();
+    expect(segmentAt(block, 0, 1).text).toBeDefined();
   });
 
   test("triple-nested blockquote", () => {
@@ -379,7 +381,7 @@ describe("blockquote edge cases", () => {
     const token = getBlockquoteToken("> Line 1\n> Line 2\n> Line 3");
     const block = blockquoteToBlock(TEST_COLORS, token);
 
-    const content = block.lines[0][1].text;
+    const content = segmentAt(block, 0, 1).text;
     expect(content).toContain("Line 1");
   });
 
@@ -387,7 +389,7 @@ describe("blockquote edge cases", () => {
     const token = getBlockquoteToken("> Styled quote");
     const block = blockquoteToBlock(TEST_COLORS, token);
 
-    const textSeg = block.lines[0][1];
+    const textSeg = segmentAt(block, 0, 1);
     expect(textSeg.italic).toBe(true);
     expect(textSeg.fg).toBe(TEST_COLORS.gray);
   });
@@ -411,14 +413,14 @@ describe("HTML block edge cases", () => {
   test("HTML list with single item", () => {
     const blocks = htmlListToBlocks(TEST_COLORS, "<ul><li>Only</li></ul>");
     expect(blocks.length).toBe(1);
-    expect(blocks[0].marginTop).toBe(1);
-    expect(blocks[0].marginBottom).toBe(1);
+    expect(at(blocks, 0).marginTop).toBe(1);
+    expect(at(blocks, 0).marginBottom).toBe(1);
   });
 
   test("ordered HTML list uses numbers", () => {
     const blocks = htmlListToBlocks(TEST_COLORS, "<ol><li>First</li><li>Second</li></ol>");
-    expect(blocks[0].lines[0][0].text).toContain("1.");
-    expect(blocks[1].lines[0][0].text).toContain("2.");
+    expect(segmentAt(at(blocks, 0)).text).toContain("1.");
+    expect(segmentAt(at(blocks, 1)).text).toContain("2.");
   });
 
   test("HTML heading at each level uses correct color", () => {
@@ -439,8 +441,8 @@ describe("HTML block edge cases", () => {
       );
       expect(block).not.toBeNull();
       if (block) {
-        expect(block.lines[0][0].fg).toBe(expectedColors[level - 1]);
-        expect(block.lines[0][0].bold).toBe(true);
+        expect(segmentAt(block).fg).toBe(at(expectedColors, level - 1));
+        expect(segmentAt(block).bold).toBe(true);
       }
     }
   });
@@ -462,7 +464,7 @@ describe("HTML block edge cases", () => {
   test("HTML with entities is decoded", () => {
     const blocks = htmlBlockToBlocks(TEST_COLORS, "<div>&lt;hello&gt; &amp; world</div>");
     expect(blocks.length).toBe(1);
-    const text = blocks[0].lines[0].map((s) => s.text).join("");
+    const text = at(at(blocks, 0).lines, 0).map((s) => s.text).join("");
     expect(text).toContain("<hello>");
     expect(text).toContain("&");
   });
@@ -476,13 +478,13 @@ describe("HTML block edge cases", () => {
   test("hr width defaults to 76 characters", () => {
     const block = hrToBlock(TEST_COLORS);
     // Default width 80 - 4 = 76
-    expect(block.lines[0][0].text.length).toBe(76);
-    expect(block.lines[0][0].fg).toBe(TEST_COLORS.gray);
+    expect(segmentAt(block).text.length).toBe(76);
+    expect(segmentAt(block).fg).toBe(TEST_COLORS.gray);
   });
 
   test("hr with small width uses minimum of 20", () => {
     const block = hrToBlock(TEST_COLORS, 10);
-    expect(block.lines[0][0].text.length).toBe(20);
+    expect(segmentAt(block).text.length).toBe(20);
   });
 });
 
@@ -504,20 +506,20 @@ describe("pipeline edge cases", () => {
     for (let level = 1; level <= 6; level++) {
       const prefix = "#".repeat(level);
       const blocks = renderToBlocks(`${prefix} Heading ${level}`);
-      expect(blocks[0].type).toBe("heading");
-      expect(blocks[0].lines[0][0].fg).toBe(expectedColors[level - 1]);
+      expect(at(blocks, 0).type).toBe("heading");
+      expect(segmentAt(at(blocks, 0)).fg).toBe(at(expectedColors, level - 1));
     }
   });
 
   test("h1 has marginTop=1, others have marginTop=0", () => {
     const h1 = renderToBlocks("# Title");
-    expect(h1[0].marginTop).toBe(1);
+    expect(at(h1, 0).marginTop).toBe(1);
 
     const h2 = renderToBlocks("## Subtitle");
-    expect(h2[0].marginTop).toBe(0);
+    expect(at(h2, 0).marginTop).toBe(0);
 
     const h3 = renderToBlocks("### Section");
-    expect(h3[0].marginTop).toBe(0);
+    expect(at(h3, 0).marginTop).toBe(0);
   });
 
   test("inline HTML block returns empty for non-block HTML", () => {

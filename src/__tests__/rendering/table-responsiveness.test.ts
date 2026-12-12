@@ -4,6 +4,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { lexer } from "marked";
@@ -25,7 +26,7 @@ function getTableToken(markdown: string): TableToken {
 
 function tableLineWidth(block: ReturnType<typeof tableToBlock>): number {
   // Measure the rendered width of the first line (header row)
-  return block.lines[0].reduce((sum, seg) => sum + seg.text.length, 0);
+  return at(block.lines, 0).reduce((sum, seg) => sum + seg.text.length, 0);
 }
 
 describe("table responsiveness — many columns", () => {
@@ -143,8 +144,8 @@ describe("table responsiveness — mixed column widths", () => {
 
     // Column 0 ("#") is narrow; columns 1 and 2 are wide
     // The "#" column should be smaller than the URL or Description column
-    expect(widths[0]).toBeLessThan(widths[1]);
-    expect(widths[0]).toBeLessThan(widths[2]);
+    expect(at(widths, 0)).toBeLessThan(at(widths, 1));
+    expect(at(widths, 0)).toBeLessThan(at(widths, 2));
   });
 
   test("no data or header row is completely empty after truncation", () => {
@@ -200,7 +201,7 @@ describe("calculateColumnWidths edge cases", () => {
     const rows = [["a".repeat(40), "b".repeat(60)]];
     const widths = calculateColumnWidths(rows, 50);
     // Wider column should still get proportionally more space
-    expect(widths[1]).toBeGreaterThan(widths[0]);
+    expect(at(widths, 1)).toBeGreaterThan(at(widths, 0));
     // Both should be smaller than natural
     expect(widths[0]).toBeLessThan(40);
     expect(widths[1]).toBeLessThan(60);

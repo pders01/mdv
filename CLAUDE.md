@@ -22,6 +22,7 @@ bun test                         # Run all tests
 bun test src/__tests__/rendering/code.test.ts  # Run single test file
 
 # Linting
+bun run typecheck                # Check source, scripts and tests
 bun run lint                     # Run oxlint
 bun run lint:fix                 # Run oxlint with auto-fix
 ```

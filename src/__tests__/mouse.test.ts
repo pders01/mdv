@@ -48,10 +48,7 @@ describe("isCollapsedMouseSelection", () => {
  * Index = line number.  null entries simulate unmapped lines (gaps).
  */
 function makeGetLinePos(positions: (LinePosition | null)[]): GetLinePosition {
-  return (line: number) => {
-    if (line < 0 || line >= positions.length) return null;
-    return positions[line];
-  };
+  return (line) => positions[line] ?? null;
 }
 
 /**

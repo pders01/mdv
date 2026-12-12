@@ -24,6 +24,7 @@
     "bench:commonmark": "bun run scripts/bench-commonmark.ts",
     "regen-golden": "bun run scripts/gen-golden.ts",
     "test": "bun test",
+    "typecheck": "tsc --noEmit",
     "lint": "oxlint --ignore-path .oxlintignore",
     "lint:fix": "oxlint --ignore-path .oxlintignore --fix",
     "format": "oxfmt"

@@ -3,8 +3,13 @@
  */
 
 import { expect } from "bun:test";
+import { at } from "./at.js";
 import type { ThemeColors, RenderBlock, StyledSegment } from "../../types.js";
 import { renderMarkdownToBlocks } from "../../rendering/segments.js";
+
+export function segmentAt(block: RenderBlock, line = 0, column = 0): StyledSegment {
+  return at(at(block.lines, line), column);
+}
 
 /**
  * Deterministic test theme colors (no Shiki dependency)

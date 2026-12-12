@@ -3,6 +3,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import type { ListToken } from "../../types.js";
 
@@ -36,7 +37,7 @@ describe("list token parsing", () => {
     expect(list.items.length).toBe(1);
 
     // Check for nested list in first item
-    const firstItem = list.items[0];
+    const firstItem = at(list.items, 0);
     const nestedList = firstItem.tokens?.find((t) => t.type === "list");
     expect(nestedList).toBeDefined();
   });
@@ -63,9 +64,9 @@ describe("list token parsing", () => {
     expect(list.items.length).toBe(3);
 
     // Check that items have text content
-    expect(list.items[0].text).toContain("bold");
-    expect(list.items[1].text).toContain("italic");
-    expect(list.items[2].text).toContain("code");
+    expect(at(list.items, 0).text).toContain("bold");
+    expect(at(list.items, 1).text).toContain("italic");
+    expect(at(list.items, 2).text).toContain("code");
   });
 
   test("handles list items with links", () => {
@@ -100,7 +101,7 @@ describe("nested list fixture parsing", () => {
   test("first item has nested list", () => {
     const tokens = lexer(nestedListFixture);
     const list = tokens.find((t) => t.type === "list") as ListToken;
-    const firstItem = list.items[0];
+    const firstItem = at(list.items, 0);
 
     const nestedList = firstItem.tokens?.find((t) => t.type === "list") as ListToken;
     expect(nestedList).toBeDefined();

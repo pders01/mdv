@@ -4,10 +4,11 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import { codeToBlock } from "../../rendering/code.js";
 import type { HighlighterInstance } from "../../highlighting/shiki.js";
-import { TEST_COLORS, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
+import { TEST_COLORS, segmentAt, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
 
 interface CodeToken {
   type?: string;
@@ -82,20 +83,20 @@ describe("codeToBlock with mock highlighter", () => {
 
     expect(block.type).toBe("code");
 
-    const segments = block.lines[0];
+    const segments = at(block.lines, 0);
     expect(segments.length).toBe(4);
 
-    expect(segments[0].text).toBe("const");
-    expect(segments[0].fg).toBe("#ff0000");
+    expect(at(segments, 0).text).toBe("const");
+    expect(at(segments, 0).fg).toBe("#ff0000");
 
-    expect(segments[1].text).toBe(" x");
-    expect(segments[1].fg).toBe("#00ff00");
+    expect(at(segments, 1).text).toBe(" x");
+    expect(at(segments, 1).fg).toBe("#00ff00");
 
-    expect(segments[2].text).toBe(" = ");
-    expect(segments[2].fg).toBe("#0000ff");
+    expect(at(segments, 2).text).toBe(" = ");
+    expect(at(segments, 2).fg).toBe("#0000ff");
 
-    expect(segments[3].text).toBe("1");
-    expect(segments[3].fg).toBe("#ff8040");
+    expect(at(segments, 3).text).toBe("1");
+    expect(at(segments, 3).fg).toBe("#ff8040");
   });
 
   test("splits multi-line code into separate lines", () => {
@@ -109,9 +110,9 @@ describe("codeToBlock with mock highlighter", () => {
     const block = codeToBlock(TEST_COLORS, token, mock);
 
     expect(block.lines.length).toBe(3);
-    expect(block.lines[0][0].text).toBe("line 1");
-    expect(block.lines[1][0].text).toBe("line 2");
-    expect(block.lines[2][0].text).toBe("line 3");
+    expect(segmentAt(block).text).toBe("line 1");
+    expect(segmentAt(block, 1, 0).text).toBe("line 2");
+    expect(segmentAt(block, 2, 0).text).toBe("line 3");
   });
 
   test("handles font styles (italic and bold)", () => {
@@ -127,18 +128,18 @@ describe("codeToBlock with mock highlighter", () => {
     const token = getCodeToken("```javascript\nnormalbothitalicbold\n```");
     const block = codeToBlock(TEST_COLORS, token, mock);
 
-    const segments = block.lines[0];
-    expect(segments[0].bold).toBe(false);
-    expect(segments[0].italic).toBe(false);
+    const segments = at(block.lines, 0);
+    expect(at(segments, 0).bold).toBe(false);
+    expect(at(segments, 0).italic).toBe(false);
 
-    expect(segments[1].italic).toBe(true);
-    expect(segments[1].bold).toBe(false);
+    expect(at(segments, 1).italic).toBe(true);
+    expect(at(segments, 1).bold).toBe(false);
 
-    expect(segments[2].bold).toBe(true);
-    expect(segments[2].italic).toBe(false);
+    expect(at(segments, 2).bold).toBe(true);
+    expect(at(segments, 2).italic).toBe(false);
 
-    expect(segments[3].bold).toBe(true);
-    expect(segments[3].italic).toBe(true);
+    expect(at(segments, 3).bold).toBe(true);
+    expect(at(segments, 3).italic).toBe(true);
   });
 
   test("falls back to fg color when token has no color", () => {
@@ -148,8 +149,8 @@ describe("codeToBlock with mock highlighter", () => {
     const block = codeToBlock(TEST_COLORS, token, mock);
 
     // shikiToChunks defaults to #E1E4E8 when no color is provided
-    expect(block.lines[0][0].fg).toBeDefined();
-    expect(block.lines[0][0].fg.startsWith("#")).toBe(true);
+    expect(segmentAt(block).fg).toBeDefined();
+    expect(segmentAt(block).fg.startsWith("#")).toBe(true);
   });
 
   test("handles empty code block", () => {

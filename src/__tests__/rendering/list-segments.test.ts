@@ -3,10 +3,11 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import type { ListToken } from "../../types.js";
 import { listToBlocks, inlineTokensToSegments } from "../../rendering/list.js";
-import { TEST_COLORS, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
+import { TEST_COLORS, segmentAt, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
 
 function getListToken(markdown: string): ListToken {
   const tokens = lexer(markdown);
@@ -25,8 +26,8 @@ describe("listToBlocks", () => {
       // Each block has one line with bullet + content
       expect(block.lines.length).toBe(1);
       // First segment is the bullet
-      expect(block.lines[0][0].text).toContain("\u2022");
-      expect(block.lines[0][0].fg).toBe(TEST_COLORS.cyan);
+      expect(segmentAt(block).text).toContain("\u2022");
+      expect(segmentAt(block).fg).toBe(TEST_COLORS.cyan);
     }
   });
 
@@ -35,21 +36,21 @@ describe("listToBlocks", () => {
     const blocks = listToBlocks(TEST_COLORS, token);
 
     expect(blocks.length).toBe(3);
-    expect(blocks[0].lines[0][0].text).toContain("1.");
-    expect(blocks[1].lines[0][0].text).toContain("2.");
-    expect(blocks[2].lines[0][0].text).toContain("3.");
+    expect(segmentAt(at(blocks, 0)).text).toContain("1.");
+    expect(segmentAt(at(blocks, 1)).text).toContain("2.");
+    expect(segmentAt(at(blocks, 2)).text).toContain("3.");
   });
 
   test("sets margins on first and last items at depth 0", () => {
     const token = getListToken("* A\n* B\n* C");
     const blocks = listToBlocks(TEST_COLORS, token);
 
-    expect(blocks[0].marginTop).toBe(1);
-    expect(blocks[0].marginBottom).toBe(0);
-    expect(blocks[1].marginTop).toBe(0);
-    expect(blocks[1].marginBottom).toBe(0);
-    expect(blocks[2].marginTop).toBe(0);
-    expect(blocks[2].marginBottom).toBe(1);
+    expect(at(blocks, 0).marginTop).toBe(1);
+    expect(at(blocks, 0).marginBottom).toBe(0);
+    expect(at(blocks, 1).marginTop).toBe(0);
+    expect(at(blocks, 1).marginBottom).toBe(0);
+    expect(at(blocks, 2).marginTop).toBe(0);
+    expect(at(blocks, 2).marginBottom).toBe(1);
   });
 
   test("renders nested lists with increased depth", () => {
@@ -73,7 +74,7 @@ describe("listToBlocks", () => {
     expect(depth1Block).toBeDefined();
     if (depth1Block) {
       // Bullet text should have "  " prefix for depth 1
-      expect(depth1Block.lines[0][0].text).toMatch(/^\s+/);
+      expect(segmentAt(depth1Block).text).toMatch(/^\s+/);
     }
   });
 
@@ -85,17 +86,17 @@ describe("listToBlocks", () => {
     expect(blocks.length).toBe(3);
 
     // Check bold in first item
-    const boldSegments = blocks[0].lines[0];
+    const boldSegments = at(at(blocks, 0).lines, 0);
     const boldSeg = boldSegments.find((s) => s.bold);
     expect(boldSeg).toBeDefined();
 
     // Check italic in second item
-    const italicSegments = blocks[1].lines[0];
+    const italicSegments = at(at(blocks, 1).lines, 0);
     const italicSeg = italicSegments.find((s) => s.italic);
     expect(italicSeg).toBeDefined();
 
     // Check code in third item
-    const codeSegments = blocks[2].lines[0];
+    const codeSegments = at(at(blocks, 2).lines, 0);
     const codeSeg = codeSegments.find((s) => s.fg === TEST_COLORS.cyan);
     expect(codeSeg).toBeDefined();
   });
@@ -108,11 +109,11 @@ describe("listToBlocks", () => {
     expect(blocks.length).toBe(2);
 
     // First item should have link-colored segment
-    const linkSeg = blocks[0].lines[0].find((s) => s.fg === TEST_COLORS.link);
+    const linkSeg = at(at(blocks, 0).lines, 0).find((s) => s.fg === TEST_COLORS.link);
     expect(linkSeg).toBeDefined();
 
     // And a gray URL segment
-    const urlSeg = blocks[0].lines[0].find(
+    const urlSeg = at(at(blocks, 0).lines, 0).find(
       (s) => s.fg === TEST_COLORS.gray && s.text.includes("http"),
     );
     expect(urlSeg).toBeDefined();
@@ -124,12 +125,12 @@ describe("listToBlocks", () => {
     const blocks = listToBlocks(TEST_COLORS, token);
 
     // First block should be numbered
-    expect(blocks[0].lines[0][0].text).toContain("1.");
+    expect(segmentAt(at(blocks, 0)).text).toContain("1.");
     // Nested blocks should have bullets
     const nested = blocks.filter((b) => b.indent === 1);
     expect(nested.length).toBe(2);
     for (const n of nested) {
-      expect(n.lines[0][0].text).toContain("\u2022");
+      expect(segmentAt(n).text).toContain("\u2022");
     }
   });
 });

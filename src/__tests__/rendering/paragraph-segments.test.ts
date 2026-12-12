@@ -3,6 +3,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import type { ParagraphToken } from "../../types.js";
 import { paragraphToSegments } from "../../rendering/paragraph.js";
@@ -218,11 +219,11 @@ describe("paragraph via full pipeline", () => {
   test("renders paragraph block with correct type", () => {
     const blocks = renderToBlocks("Hello world");
     expect(blocks.length).toBeGreaterThan(0);
-    expect(blocks[0].type).toBe("paragraph");
+    expect(at(blocks, 0).type).toBe("paragraph");
   });
 
   test("paragraph has marginBottom of 1", () => {
     const blocks = renderToBlocks("Hello world");
-    expect(blocks[0].marginBottom).toBe(1);
+    expect(at(blocks, 0).marginBottom).toBe(1);
   });
 });

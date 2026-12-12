@@ -176,11 +176,11 @@ export function* markdownPermutations(
 
   // Combined block permutations: pairs of block elements
   if (blockElements) {
-    for (let i = 0; i < BLOCK_ELEMENTS.length; i++) {
-      for (let j = i + 1; j < BLOCK_ELEMENTS.length; j++) {
+    for (const [i, first] of BLOCK_ELEMENTS.entries()) {
+      for (const second of BLOCK_ELEMENTS.slice(i + 1)) {
         yield {
-          markdown: `${BLOCK_ELEMENTS[i].markdown}\n\n${BLOCK_ELEMENTS[j].markdown}`,
-          description: `${BLOCK_ELEMENTS[i].description} + ${BLOCK_ELEMENTS[j].description}`,
+          markdown: `${first.markdown}\n\n${second.markdown}`,
+          description: `${first.description} + ${second.description}`,
         };
       }
     }

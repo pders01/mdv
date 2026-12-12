@@ -3,6 +3,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import type { TableToken } from "../../types.js";
 
@@ -30,9 +31,9 @@ describe("table token parsing", () => {
     const table = tokens.find((t) => t.type === "table") as TableToken;
 
     expect(table).toBeDefined();
-    expect(table.header[0].text).toBe("Column A");
-    expect(table.header[1].text).toBe("Column B");
-    expect(table.header[2].text).toBe("Column C");
+    expect(at(table.header, 0).text).toBe("Column A");
+    expect(at(table.header, 1).text).toBe("Column B");
+    expect(at(table.header, 2).text).toBe("Column C");
   });
 
   test("parses table rows correctly", () => {
@@ -45,10 +46,10 @@ describe("table token parsing", () => {
     const table = tokens.find((t) => t.type === "table") as TableToken;
 
     expect(table).toBeDefined();
-    expect(table.rows[0][0].text).toBe("John");
-    expect(table.rows[0][1].text).toBe("25");
-    expect(table.rows[1][0].text).toBe("Jane");
-    expect(table.rows[1][1].text).toBe("30");
+    expect(at(at(table.rows, 0), 0).text).toBe("John");
+    expect(at(at(table.rows, 0), 1).text).toBe("25");
+    expect(at(at(table.rows, 1), 0).text).toBe("Jane");
+    expect(at(at(table.rows, 1), 1).text).toBe("30");
   });
 
   test("parses table alignment", () => {

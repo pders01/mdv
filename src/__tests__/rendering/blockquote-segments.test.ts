@@ -6,7 +6,7 @@ import { describe, test, expect } from "bun:test";
 import { lexer } from "marked";
 import type { Token } from "marked";
 import { blockquoteToBlock } from "../../rendering/blockquote.js";
-import { TEST_COLORS, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
+import { TEST_COLORS, segmentAt, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
 
 function getBlockquoteToken(markdown: string): Token {
   const tokens = lexer(markdown);
@@ -24,21 +24,21 @@ describe("blockquoteToBlock", () => {
     expect(block.lines.length).toBe(1);
 
     // First segment is the quote bar
-    expect(block.lines[0][0].text).toBe("\u2502 ");
-    expect(block.lines[0][0].fg).toBe(TEST_COLORS.purple);
+    expect(segmentAt(block).text).toBe("\u2502 ");
+    expect(segmentAt(block).fg).toBe(TEST_COLORS.purple);
 
     // Second segment is the text
-    expect(block.lines[0][1].text).toContain("Hello world");
-    expect(block.lines[0][1].fg).toBe(TEST_COLORS.gray);
-    expect(block.lines[0][1].italic).toBe(true);
+    expect(segmentAt(block, 0, 1).text).toContain("Hello world");
+    expect(segmentAt(block, 0, 1).fg).toBe(TEST_COLORS.gray);
+    expect(segmentAt(block, 0, 1).italic).toBe(true);
   });
 
   test("renders nested blockquote with > prefix", () => {
     const token = getBlockquoteToken("> Outer\n> > Inner");
     const block = blockquoteToBlock(TEST_COLORS, token as any);
 
-    expect(block.lines[0][1].text).toContain(">");
-    expect(block.lines[0][1].text).toContain("Inner");
+    expect(segmentAt(block, 0, 1).text).toContain(">");
+    expect(segmentAt(block, 0, 1).text).toContain("Inner");
   });
 
   test("renders blockquote with formatting in text", () => {
@@ -46,7 +46,7 @@ describe("blockquoteToBlock", () => {
     const block = blockquoteToBlock(TEST_COLORS, token as any);
 
     // extractBlockquoteText returns raw text, so bold markers may be stripped
-    expect(block.lines[0][1].text.length).toBeGreaterThan(0);
+    expect(segmentAt(block, 0, 1).text.length).toBeGreaterThan(0);
   });
 });
 
@@ -68,7 +68,7 @@ describe("blockquote via full pipeline", () => {
     const bqBlock = blocks.find((b) => b.type === "blockquote");
     expect(bqBlock).toBeDefined();
     if (bqBlock) {
-      const barSegment = bqBlock.lines[0][0];
+      const barSegment = segmentAt(bqBlock);
       expect(barSegment.fg).toBe(TEST_COLORS.purple);
     }
   });

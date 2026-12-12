@@ -3,6 +3,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import {
   TEST_COLORS,
   renderToBlocks,
@@ -10,6 +11,7 @@ import {
   flattenToSegments,
   serializeBlocks,
   expectText,
+  segmentAt,
 } from "../helpers/render-harness.js";
 
 describe("renderMarkdownToBlocks", () => {
@@ -21,13 +23,13 @@ describe("renderMarkdownToBlocks", () => {
   test("renders single paragraph", () => {
     const blocks = renderToBlocks("Hello world");
     expect(blocks.length).toBe(1);
-    expect(blocks[0].type).toBe("paragraph");
+    expect(at(blocks, 0).type).toBe("paragraph");
   });
 
   test("renders heading", () => {
     const blocks = renderToBlocks("# Title");
     expect(blocks.length).toBe(1);
-    expect(blocks[0].type).toBe("heading");
+    expect(at(blocks, 0).type).toBe("heading");
     expectText(blocks, "Title");
   });
 
@@ -36,21 +38,21 @@ describe("renderMarkdownToBlocks", () => {
     const h2 = renderToBlocks("## H2");
     const h3 = renderToBlocks("### H3");
 
-    expect(h1[0].lines[0][0].fg).toBe(TEST_COLORS.red);
-    expect(h2[0].lines[0][0].fg).toBe(TEST_COLORS.orange);
-    expect(h3[0].lines[0][0].fg).toBe(TEST_COLORS.yellow);
+    expect(segmentAt(at(h1, 0)).fg).toBe(TEST_COLORS.red);
+    expect(segmentAt(at(h2, 0)).fg).toBe(TEST_COLORS.orange);
+    expect(segmentAt(at(h3, 0)).fg).toBe(TEST_COLORS.yellow);
   });
 
   test("headings are bold", () => {
     const blocks = renderToBlocks("## Heading");
-    expect(blocks[0].lines[0][0].bold).toBe(true);
+    expect(segmentAt(at(blocks, 0)).bold).toBe(true);
   });
 
   test("renders horizontal rule", () => {
     const blocks = renderToBlocks("---");
     expect(blocks.length).toBe(1);
-    expect(blocks[0].type).toBe("hr");
-    expect(blocks[0].lines[0][0].text).toContain("\u2500");
+    expect(at(blocks, 0).type).toBe("hr");
+    expect(segmentAt(at(blocks, 0)).text).toContain("\u2500");
   });
 
   test("renders code block", () => {

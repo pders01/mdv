@@ -3,6 +3,7 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import type { TableToken } from "../../types.js";
 import { tableToBlock } from "../../rendering/table.js";
@@ -31,7 +32,7 @@ describe("tableToBlock", () => {
     const token = getTableToken(markdown);
     const block = tableToBlock(TEST_COLORS, token);
 
-    const headerLine = block.lines[0];
+    const headerLine = at(block.lines, 0);
     const headerCells = headerLine.filter((s) => s.fg === TEST_COLORS.cyan);
     expect(headerCells.length).toBeGreaterThan(0);
     for (const cell of headerCells) {
@@ -44,7 +45,7 @@ describe("tableToBlock", () => {
     const token = getTableToken(markdown);
     const block = tableToBlock(TEST_COLORS, token);
 
-    const separatorLine = block.lines[1];
+    const separatorLine = at(block.lines, 1);
     const sepText = separatorLine.map((s) => s.text).join("");
     expect(sepText).toContain("|"); // borders and column separators
     expect(sepText).toContain("-"); // horizontal fill
@@ -55,7 +56,7 @@ describe("tableToBlock", () => {
     const token = getTableToken(markdown);
     const block = tableToBlock(TEST_COLORS, token);
 
-    const dataLine = block.lines[2];
+    const dataLine = at(block.lines, 2);
     const dataCells = dataLine.filter((s) => s.fg === TEST_COLORS.fg);
     expect(dataCells.length).toBeGreaterThan(0);
   });
@@ -65,7 +66,7 @@ describe("tableToBlock", () => {
     const token = getTableToken(markdown);
     const block = tableToBlock(TEST_COLORS, token);
 
-    const headerLine = block.lines[0];
+    const headerLine = at(block.lines, 0);
     const pipes = headerLine.filter((s) => s.text.includes("|") && s.fg === TEST_COLORS.gray);
     expect(pipes.length).toBeGreaterThan(0);
   });
@@ -76,7 +77,7 @@ describe("tableToBlock", () => {
     const block = tableToBlock(TEST_COLORS, token);
 
     // The right-aligned cell should have padding on the left
-    const dataLine = block.lines[2];
+    const dataLine = at(block.lines, 2);
     const rightCell = dataLine.find((s) => s.text.includes("123"));
     expect(rightCell).toBeDefined();
     if (rightCell) {
@@ -99,7 +100,7 @@ describe("tableToBlock", () => {
     const block = tableToBlock(TEST_COLORS, token);
 
     expect(block.lines.length).toBe(3);
-    const text = block.lines[2].map((s) => s.text).join("");
+    const text = at(block.lines, 2).map((s) => s.text).join("");
     expect(text).toContain("filled");
   });
 
