@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.1
+
+- Fix the Linux x86-64 release build. It now bundles OpenTUI's glibc
+  library without requiring the optional musl package.
+- Build the Linux executable in regular CI as well as on release tags.
+
 ## 0.32.0
 
 mdv opens as a pager. Scroll through a document without a cursor, then

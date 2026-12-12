@@ -1,6 +1,6 @@
 {
   "name": "mdv",
-  "version": "0.32.0",
+  "version": "0.32.1",
   "description": "A Markdown reader for the terminal, pipelines, standalone HTML, browser and print",
   "bin": {
     "mdv": "src/index.ts"
