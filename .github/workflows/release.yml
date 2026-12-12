@@ -54,7 +54,7 @@ jobs:
 
       - name: Smoke-test standalone binary
         run: |
-          ./${{ matrix.artifact }} --version
+          test "$(./${{ matrix.artifact }} --version)" = "mdv ${GITHUB_REF_NAME#v}"
           bun scripts/check-assets.ts ./${{ matrix.artifact }}
           test "$(printf '# Hello\n' | ./${{ matrix.artifact }} --stdout --dialect commonmark)" = "Hello"
           printf '# Hello\n\n```mermaid\ngraph LR\nA --> B\n```\n' | ./${{ matrix.artifact }} --html > smoke.html
@@ -98,4 +98,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: release/*
+          body: |
+            [Release notes and upgrade instructions](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)
           generate_release_notes: true

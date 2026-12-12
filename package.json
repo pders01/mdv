@@ -1,7 +1,7 @@
 {
   "name": "mdv",
-  "version": "0.31.0",
-  "description": "A terminal markdown viewer with vim keybindings",
+  "version": "0.32.0",
+  "description": "A Markdown reader for the terminal, pipelines, standalone HTML, browser and print",
   "bin": {
     "mdv": "src/index.ts"
   },
