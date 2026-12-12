@@ -200,9 +200,10 @@ mdv serve ./docs
 ```
 
 The served reader and standalone HTML share one layout. Prose wraps at
-about 70 characters. Code, diagrams and tables can use a wider measure
-(88ch) from the same left edge. To keep tables at the prose width, use
-`--contained-tables`:
+70ch, and code has a wider column with the same left edge. Wide tables
+and diagrams can use the full pane. Tables and default code blocks show
+subtle edge shadows where there is more to scroll. To keep tables at the
+prose width in the served view, use `--contained-tables`:
 
 ```bash
 mdv serve ./docs --contained-tables

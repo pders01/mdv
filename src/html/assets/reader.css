@@ -36,7 +36,6 @@ body {
 .mdv-prose {
   box-sizing: border-box;
   width: 100%;
-  max-width: calc(88ch + 2 * var(--gutter));
   margin-inline: auto;
   padding: var(--gutter);
 }
@@ -168,6 +167,65 @@ a[href] {
 }
 .mdv-prose th:not([align]) {
   text-align: start;
+}
+
+/* Center an ordinary reading column inside the available pane. Measure it
+ * in rem so a heading and a code block with different fonts share an edge.
+ * Let the table wrapper grow from that column to its intrinsic width, but
+ * never beyond the pane. Nested blocks stay inside their parent. */
+@media screen {
+  :where(body:not(.mdv--print)) .mdv-prose {
+    --column: 59rem;
+  }
+  :where(body:not(.mdv--print)) .mdv-prose > * {
+    margin-inline: max(0px, (100% - var(--column)) / 2);
+  }
+  :where(body:not(.mdv--print)) .mdv-prose > :is(img, video) {
+    max-width: min(100%, var(--column));
+  }
+  :where(body:not(.mdv--print, .mdv--contained-tables)) .mdv-prose > .mdv-table-wrap {
+    width: fit-content;
+    min-width: min(100%, var(--column));
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  :where(body:not(.mdv--print)) .mdv-prose > pre.mermaid {
+    margin-inline: 0;
+  }
+  .mermaid > svg {
+    display: block;
+    margin-inline: auto;
+  }
+}
+
+/* The last two gradients stay at the scrollport edges. Opaque covers
+ * scroll with the content and hide each shadow at its corresponding end.
+ * Keep native scrollbars and skip named themes with their own backgrounds. */
+@media screen and (forced-colors: none) {
+  .mdv-table-wrap {
+    --surface: var(--paper);
+  }
+  .mdv-prose pre {
+    --surface: var(--code);
+  }
+  :where(body:not(.mdv--print))
+    .mdv-prose
+    :is(.mdv-table-wrap, pre.shiki-themes, pre:not([style])) {
+    --shadow: color-mix(in srgb, var(--ink) 18%, transparent);
+    background-image:
+      linear-gradient(to right, var(--surface) 50%, transparent),
+      linear-gradient(to left, var(--surface) 50%, transparent),
+      linear-gradient(to right, var(--shadow), transparent),
+      linear-gradient(to left, var(--shadow), transparent);
+    background-attachment: local, local, scroll, scroll;
+    background-position: left, right, left, right;
+    background-size:
+      2rem 100%,
+      2rem 100%,
+      0.85rem 100%,
+      0.85rem 100%;
+    background-repeat: no-repeat;
+  }
 }
 
 /* Named themes already carry inline styles. Only auto emits both palettes. */

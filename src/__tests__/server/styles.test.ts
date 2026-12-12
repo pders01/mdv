@@ -23,6 +23,19 @@ test("served CSS starts with exactly the document styles embedded in an export",
   }
 });
 
+test("wide tables keep a local keyboard scroller without adding a script to exports", async () => {
+  const page = await renderStandalone(
+    "| Service | Identifier |\n| --- | --- |\n| namespace | " + "a".repeat(240) + " |",
+    options,
+  );
+  expect(page).toContain('<div class="mdv-table-wrap" tabindex="0"><table>');
+  expect(page).toContain("a".repeat(240));
+  expect(page).toContain("width: fit-content");
+  expect(page).toContain("overflow-x: auto");
+  expect(page).toContain("background-attachment: local, local, scroll, scroll");
+  expect(page).not.toContain("<script");
+});
+
 test("named themes change syntax, never document styles", async () => {
   const light = await renderStandalone(source, { ...options, theme: "github-light" });
   const dark = await renderStandalone(source, { ...options, theme: "dracula" });
