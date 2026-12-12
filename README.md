@@ -120,7 +120,10 @@ mdv serve --dialect extended docs/
 - **extended** (default) retains the existing grammar, including frontmatter,
   math, Mermaid diagrams, alerts, wiki links, directives and sub/superscripts.
 
-None of the dialects sanitizes raw HTML for the
+The offline `bun run bench:commonmark` check requires all 652 official examples
+to match plain HTML in CommonMark mode, allowing equivalent text escapes and
+a final newline. The terminal views share the parser but present the document
+as terminal text, not HTML. None of the dialects sanitizes raw HTML for the
 browser; only serve or print documents you trust.
 
 ## Stdout Mode

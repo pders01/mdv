@@ -2,13 +2,8 @@
 /**
  * Bench mdv's markdown parser against the CommonMark 0.31.2 spec.
  *
- * Renders each spec example with the same `marked` config the rest of the
- * codebase uses (`createMarkedOptions`) and compares to the expected HTML
- * after a tolerant normalization pass. Prints a per-section pass rate and
- * lists the first few failures per section for triage.
- *
- * Engine logic lives in `scripts/lib/commonmark-bench.ts` so the same code
- * can back the regression-gate test in `__tests__/golden/spec-threshold`.
+ * Uses the CommonMark grammar and plain code output, without reader decorations.
+ * Runs offline against the same pinned corpus as the regression suite.
  *
  * Usage:
  *   bun run scripts/bench-commonmark.ts                   # summary
@@ -28,6 +23,7 @@ async function main() {
   const showFailures = Number(readFlag(args, "--show-failures") ?? "3");
 
   const summary = await runBench({ section, limit });
+  if (summary.total === 0 || summary.pass !== summary.total) process.exitCode = 1;
   const pct = summary.total ? ((summary.pass / summary.total) * 100).toFixed(1) : "0.0";
 
   console.log(`CommonMark 0.31.2 — ${summary.pass}/${summary.total} (${pct}%)`);

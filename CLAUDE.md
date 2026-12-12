@@ -48,9 +48,10 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### Parser Pipeline
 
-- `src/util/markdown.ts` - Shared `unified` processor used by the TUI and the mermaid pre-pass. `walkCodeFences()` walks mdast for code blocks (replaces the older `marked.lexer()` walk).
-- `src/util/mdast-to-marked.ts` - `mdastRootToTokens(root)` converts the parsed mdast tree into the marked-shaped tokens existing renderers in `src/rendering/*` consume. Covers every token type the renderers handle (heading, paragraph, list with GFM tasks, code, blockquote with alert detection, table, html, definition, footnotes, mark, sub/sup, wiki links, deflist, directives).
-- Both `mdv serve` and the TUI use the same plugin order: `remark-frontmatter` → `remark-gfm({singleTilde:false})` → `remark-math` → `remark-wiki-link` → `remark-deflist` → `remark-directive` → `remark-flexible-markers` → `remark-supersub` → `remark-github-blockquote-alert`. Server then runs `remark-rehype` + `rehype-katex` + `rehype-stringify` for HTML; the TUI runs the mdast-to-marked translation instead.
+- `src/source.ts` resolves file, directory or stdin before selecting a view. Stdin snapshots have no filesystem root.
+- `src/markdown.ts` configures one grammar for all views: CommonMark, remark-gfm, or extended (default). `src/util/markdown.ts` walks code fences for extended Mermaid rendering.
+- `src/util/mdast-to-marked.ts` pairs converted tokens with their original node positions in `documentBlocks`. `src/render/document.ts` makes terminal Specs for TUI and stdout. Browser and print use `src/server/html.ts`.
+- `bun run bench:commonmark` checks all 652 pinned examples offline using the CommonMark grammar and plain HTML. Test terminal presentation and extensions separately.
 
 ### Syntax Highlighting
 
@@ -79,7 +80,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### UI Components
 
-- `src/ui/markdown.ts` - `MdvMarkdownRenderable extends BoxRenderable`. Forks OpenTUI's `MarkdownRenderable` so the TUI can use the `unified` parser (same one as `mdv serve`). Parses content with remark + plugins, runs `mdastRootToTokens` to translate the mdast tree into the marked-shaped tokens existing renderers consume, exposes `_blockStates` in the same shape `container.ts` reads.
+- `src/ui/markdown.ts` - `MdvMarkdownRenderable` mounts the shared terminal Specs and exposes `blockStates` for line mapping. Content changes rebuild its children.
 - `src/ui/container.ts` - Main scrollable container, cursor/selection highlighting, code block backgrounds; exposes `reloadContent` (mutates `MdvMarkdownRenderable.content` for cheap re-parses) and `isLineCursorable` (predicate for `CursorManager`)
 - Cursor highlight is a pre-blended row tint (theme accent over theme bg) so the active row reads on every theme without a full-color band overlapping syntax colors
 - `src/ui/statusbar.ts` - Status bar with NORMAL / SEARCH / VISUAL mode pill (cyan / orange / yellow bg, mirrors web's `.mdv-statusbar__mode`), notifications, and dynamic filename/line count updates
@@ -173,7 +174,7 @@ Custom markdown token renderers in `src/rendering/`:
 - Activated when a directory path is passed instead of a file
 - Two-pane layout: sidebar (30 cols, file tree) + content (markdown viewer)
 - `FocusManager` tracks active pane; single `keypress` listener dispatches to sidebar or content handler
-- File switch via sidebar `Enter`: mutates `markdown.content` (via `container.reloadContent`) instead of constructing a new `MarkdownRenderable` — reload cost drops from ~250ms to <1ms on a 1500-line file because OpenTUI's incremental parser reuses unchanged tokens
+- File switch via sidebar `Enter`: replaces `markdown.content` via `container.reloadContent` and resets cursor and selection.
 - Pane switching: `Tab`, `Ctrl-h` (sidebar), `Ctrl-l` (content), `Esc` (back to content)
 - `\` toggles sidebar visibility
 - Zero-cost for single-file mode — all sidebar code behind `isDirectory` branch
@@ -205,7 +206,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/server/adapters/mermaid.ts` - Lazy mermaid loader; in dual mode it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
 - Per request the server calls `loadLangsForContent(ctx.highlighter, source)` so any new fence languages are loaded before the unified processor runs
 - KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); resolved from `node_modules/katex/dist/` at server startup so the binary stays self-contained
-- `singleTilde: false` is set on `remark-gfm` everywhere it's used so `~text~` is owned by `remark-supersub` (subscript). `~~text~~` still parses as strikethrough.
+- Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough; CommonMark treats tildes as text.
 
 ## Performance Notes
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { RGBA } from "@opentui/core";
+import { loadSpec } from "../../../scripts/lib/commonmark-bench.js";
 import { specsToAnsi, terminalText } from "../../render/ansi.js";
 import { documentToSpecs } from "../../render/document.js";
 import { createSpecRenderer } from "../../rendering/index.js";
@@ -20,6 +21,17 @@ function markdown(content: string, width = 20): Spec[] {
 }
 
 describe("ANSI backend", () => {
+  it("renders the CommonMark corpus as control-free plain text", async () => {
+    // The spec defines HTML, not terminal layout. Exercise the real terminal
+    // renderer for every input; semantic assertions live in the focused cases.
+    const renderer = createSpecRenderer(TEST_COLORS, highlighter, 80);
+    for (const { markdown, example } of await loadSpec()) {
+      const specs = documentToSpecs(markdown, renderer, { dialect: "commonmark" });
+      const output = plain(specs, 80);
+      expect(terminalText(output), `CommonMark example ${example}`).toBe(output);
+    }
+  });
+
   it("produces no output for empty or hidden documents", () => {
     expect(plain([])).toBe("");
     expect(plain(markdown("---\ntitle: Hidden\n---\n"))).toBe("");

@@ -1,2 +1,4 @@
+# Conformance checks verify the upstream bytes, independent of core.autocrlf.
+src/__tests__/fixtures/commonmark/*.json -text
 # An 80-column character frame includes its right-hand padding.
 src/__tests__/golden/expected/*.expected.tui.txt whitespace=-blank-at-eol
