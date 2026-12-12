@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
+import { measureBlockLine } from "../../render/measure-block.js";
 import { parseDocument } from "../../markdown.js";
 import { createReaderRenderer, PROSE_COLUMNS } from "../../rendering/reader.js";
 import { createMainContainer } from "../../ui/container.js";
@@ -46,6 +47,60 @@ test("the terminal owns prose color while code still follows the chosen theme", 
       }
       expect(span("code")?.fg.intent).toBe("rgb");
       expect(span("code")?.fg.r).toBe(fg === "#ff0000" ? 1 : 0);
+    }
+  } finally {
+    ctx.renderer.destroy();
+  }
+});
+
+test("source lines track nested blocks after wrapping and reflow", async () => {
+  const source = [
+    "- lead " + "wrapped ".repeat(11),
+    "",
+    "  - [x] done",
+    "",
+    "  > quoted",
+    "  >",
+    "  > | Key | Value |",
+    "  > | --- | --- |",
+    "  > | apple | pear |",
+    "",
+    "  ~~~",
+    "  codeLine",
+    "  ~~~",
+    "",
+    "  tail",
+    "- sibling",
+  ].join("\n");
+  const ctx = await createTestRenderer({ width: 90, height: 50 });
+  try {
+    const view = (width: number) => createReaderRenderer(colors, undefined, width);
+    const md = new MdvMarkdownRenderable(ctx.renderer, {
+      document: parseDocument(source),
+      renderNode: view(90),
+    });
+    ctx.renderer.root.add(md);
+    for (const width of [90, 42, 90]) {
+      ctx.resize(width, 50);
+      md.setRenderNode(view(width));
+      await ctx.renderOnce();
+      await ctx.renderOnce();
+      const state = md.blockStates[0];
+      if (!state) throw Error("missing list");
+      const lines = ctx.captureCharFrame().split("\n");
+      for (const [line, word] of [
+        [0, "lead"],
+        [2, "done"],
+        [4, "quoted"],
+        [6, "Key"],
+        [8, "apple"],
+        [11, "codeLine"],
+        [14, "tail"],
+        [15, "sibling"],
+      ] as const) {
+        const row = measureBlockLine(state, line);
+        expect(lines[row.y], `source line ${line} at width ${width}`).toContain(word);
+      }
     }
   } finally {
     ctx.renderer.destroy();

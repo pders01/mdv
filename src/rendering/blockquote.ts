@@ -1,13 +1,8 @@
-/**
- * Blockquote rendering — including GitHub-flavored alerts.
- *
- * Plain blockquotes render with a purple `│` bar and italic gray text. When
- * the source matched the GFM alert syntax (`> [!NOTE]`, etc.), the mdast →
- * marked converter sets `alertKind` on the token; we surface that here as a
- * coloured bar plus a labelled header so the alert reads at a glance.
- */
-
-import type { DocumentColors, ThemeColors, RenderBlock, TextChunk } from "../types.js";
+/** Quotes, alerts and block directives share the same rail and nested flow. */
+import type { Blockquote, RootContent } from "mdast";
+import type { Dialect } from "../dialect.js";
+import { sourceSpan, type RenderChild } from "../render/document.js";
+import type { DocumentColors, ThemeColors, RenderBlock } from "../types.js";
 import type { BoxSpec, Spec } from "../render/spec.js";
 
 /**
@@ -19,18 +14,7 @@ interface ContentToken {
   tokens?: ContentToken[];
   text?: string;
   raw?: string;
-  /** GitHub alert kind set by `mdast-to-marked` when the blockquote begins with `[!KIND]`. */
-  alertKind?: "note" | "tip" | "important" | "warning" | "caution";
-  /**
-   * Per-child source line ranges set by `mdast-to-marked` for blockquote
-   * tokens. Used to pad blank `>` rows between consecutive children so
-   * the rendered row count matches the source-line span (cursor row math
-   * depends on the 1:1 mapping; missing rows fall back to fractional
-   * uniform-divide which paints the highlight on the wrong row).
-   */
-  tokenLines?: Array<{ start: number; end: number }>;
-  blockStartLine?: number;
-  blockEndLine?: number;
+  alertKind?: AlertKind;
 }
 
 interface AlertStyle {
@@ -110,127 +94,98 @@ export function blockquoteToBlock(colors: ThemeColors, token: ContentToken): Ren
   };
 }
 
-/** One-row rendering of a single non-blockquote child token. */
-function childTextChunks(colors: DocumentColors, child: ContentToken): TextChunk[] {
-  let text: string;
-  if (child.type === "paragraph" || child.type === "text") {
-    text = child.text || child.raw || "";
-  } else {
-    text = extractBlockquoteText(child);
-  }
-  return [
-    {
-      text,
-      fg: colors.quote ?? colors.gray,
-      italic: true,
-    },
-  ];
-}
+/** Recognized GitHub alert kinds. Lower-case for renderer dispatch. */
+export type AlertKind = "note" | "tip" | "important" | "warning" | "caution";
 
 /**
- * Build a pure Spec for a blockquote. Wrapper applies left padding so the
- * bar sits inside the indent. Each child token (paragraph / nested
- * blockquote / etc.) renders as one row; consecutive children separated
- * by blank `>` lines in source pick up bar-only rows in between so the
- * rendered child count matches the source-line span. Alert variants
- * replace the `[!KIND]` source line with an icon + label header.
- *
- * This lets line measurement match a source row to a rendered child.
- * Style individual chunks so a prefix and its text can differ.
+ * The marker is presentation syntax. Copy only the affected paragraph and
+ * text node so a later layout still sees the marker in the original tree.
  */
-export function blockquoteToSpec(colors: DocumentColors, token: ContentToken): BoxSpec {
-  const alert = token.alertKind ? ALERT_STYLES[token.alertKind] : null;
+function readAlert(node: Blockquote) {
+  const first = node.children[0];
+  if (first?.type !== "paragraph") return null;
+  const marker = first.children[0];
+  if (marker?.type !== "text") return null;
+  const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?=\s|$)(?:\r?\n)?/.exec(marker.value);
+  if (!match) return null;
+
+  const value = marker.value.slice(match[0].length);
+  const children = first.children.slice(1);
+  if (value) children.unshift({ ...marker, value });
+  return {
+    kind: match[1]!.toLowerCase() as AlertKind,
+    children: [{ ...first, children }, ...node.children.slice(1)],
+  };
+}
+
+type Quote = Blockquote | Extract<RootContent, { type: "containerDirective" | "leafDirective" }>;
+
+export function blockquoteToSpec(
+  colors: DocumentColors,
+  node: Quote,
+  render: RenderChild,
+  dialect: Dialect,
+): BoxSpec {
+  const marker = node.type === "blockquote" && dialect === "extended" ? readAlert(node) : null;
+  const name = node.type === "blockquote" ? marker?.kind : node.name;
+  const kind = name
+    ? (Object.keys(ALERT_STYLES) as AlertKind[]).find((k) => k === name.toLowerCase())
+    : undefined;
+  const alert = kind ? ALERT_STYLES[kind] : null;
   const barColor = colors.rail ?? (alert ? colors[alert.color] : colors.purple);
-
-  const barTextSpec = (): Spec => ({
-    kind: "text",
-    chunks: [{ text: "│ ", fg: barColor }],
-    source: null,
-  });
-
-  // Two TextSpec siblings inside a row-flex box so the body wraps within
-  // its own flex item (continuation indents past the bar). Merging bar
-  // and body into a single TextSpec would wrap continuation lines back
-  // to the bar's column, losing the visual hang.
-  const rowSpec = (bodyChunks: TextChunk[]): BoxSpec => ({
-    kind: "box",
-    flexDirection: "row",
-    source: null,
-    children: [barTextSpec(), { kind: "text", chunks: bodyChunks, source: null }],
-  });
-
-  const blankBarRow = (): BoxSpec => ({
-    kind: "box",
-    flexDirection: "row",
-    source: null,
-    children: [barTextSpec()],
-  });
-
   const children: Spec[] = [];
-  const tokens = token.tokens ?? [];
-  const lineRanges = token.tokenLines ?? [];
-  const blockStart = token.blockStartLine ?? 0;
-  const blockEnd = token.blockEndLine ?? blockStart;
+  const span = sourceSpan(node);
+  let cursor = span.start;
 
-  // Cursor walks source lines as we emit rows; gaps fill with blank-bar.
-  let cursor = blockStart;
-
-  if (alert) {
-    children.push(
-      rowSpec([
-        {
-          text: `${alert.icon} ${alert.label}`,
-          fg: colors[alert.color],
-          bold: true,
-        },
-      ]),
-    );
-    // Alert header occupies the `[!KIND]` source line; advance past it.
-    // The first child's mdast position usually starts on `blockStart + 1`
-    // (the line after the marker) thanks to readAlert, so the
-    // Math.max(range.start, cursor) clamp below collapses to a no-op for
-    // it. If a future parser change leaves the first child anchored at
-    // blockStart, the clamp silently skips its blank-row padding — the
-    // row itself still emits, but its visual position may shift by one.
-    cursor = blockStart + 1;
+  function row(body?: Spec, source = { start: cursor, end: cursor }) {
+    const rail: Spec = { kind: "text", chunks: [{ text: "│ ", fg: barColor }], source: null };
+    children.push({
+      kind: "box",
+      flexDirection: "row",
+      source,
+      children: body ? [rail, body] : [rail],
+    });
   }
-
-  // Fallback when position metadata is unavailable: one body row joining
-  // all child text (preserves original behavior for callers that bypass
-  // the mdast→marked converter, e.g. legacy tests).
-  if (lineRanges.length === 0 || tokens.length === 0) {
-    children.push(
-      rowSpec([
-        {
-          text: extractBlockquoteText(token),
-          fg: colors.quote ?? colors.gray,
-          italic: true,
-        },
-      ]),
-    );
-  } else {
-    for (let i = 0; i < tokens.length; i++) {
-      const child = tokens[i]! as ContentToken;
-      const range = lineRanges[i]!;
-      const effectiveStart = Math.max(range.start, cursor);
-      for (let j = cursor; j < effectiveStart; j++) {
-        children.push(blankBarRow());
-      }
-      if (child.type === "blockquote") {
-        // Nested blockquote — recurse. Its own rows account for its source
-        // span; we treat it as one outer child occupying lines from
-        // effectiveStart through range.end.
-        children.push(blockquoteToSpec(colors, child));
-      } else {
-        children.push(rowSpec(childTextChunks(colors, child)));
-      }
-      cursor = range.end + 1;
-    }
-    for (let j = cursor; j <= blockEnd; j++) {
-      children.push(blankBarRow());
-    }
+  if (name) {
+    const header = alert
+      ? { text: alert.icon + " " + alert.label, fg: colors[alert.color] }
+      : { text: name, fg: colors.fg };
+    row({ kind: "text", chunks: [{ ...header, bold: true }], source: null });
+    cursor++;
   }
-
+  const blocks: RootContent[] =
+    node.type === "leafDirective"
+      ? [{ type: "paragraph", children: node.children, position: node.position }]
+      : (marker?.children ?? node.children);
+  for (const block of blocks) {
+    const range = sourceSpan(block);
+    while (cursor < range.start) {
+      row();
+      cursor++;
+    }
+    const spec = render(block, block.type === "blockquote" ? 2 : 4);
+    if (!spec) continue;
+    // The marker occupied the first line of the original paragraph.
+    range.start = Math.min(range.end, Math.max(cursor, range.start));
+    const text = spec.children[0];
+    if (block.type === "paragraph" && text?.kind === "text") {
+      for (const chunk of text.chunks) {
+        chunk.italic = true;
+        if (chunk.fg === colors.fg) chunk.fg = colors.quote ?? colors.gray;
+      }
+      row(text, range);
+    } else if (block.type === "blockquote") {
+      children.push(spec);
+    } else {
+      row(spec, range);
+    }
+    cursor = range.end + 1;
+  }
+  // A directive closing fence is syntax, not an empty quoted line.
+  while (node.type === "blockquote" && cursor <= span.end) {
+    row();
+    cursor++;
+  }
   return {
     kind: "box",
     block: "blockquote",

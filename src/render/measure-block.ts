@@ -6,7 +6,8 @@
  *    `measureCodeLines` wrap math. Each source line maps to N visible
  *    rows = `ceil(displayWidth / contentWidth)`; the inner Y area is
  *    `padding` rows past the block top.
- *  - Everything else walks the renderable subtree: a direct-child match
+ *  - Containers descend through source spans on mounted children. For
+ *    blocks without child spans, try a direct-child match
  *    if `getChildren().length === linesInBlock`, otherwise a DFS leaf
  *    walk over the block's renderable tree. Falls back to uniform divide
  *    when neither shape lines up with the source-line count (single-
@@ -83,10 +84,14 @@ export function codeRowMapFor(
   if (!textSpec) return null;
   const span = state.spec.source;
   if (!span) return null;
-  // TextLine.sourceLine values are already absolute — the dispatcher
-  // threads the real `sourceLineStart` from MdvRenderNodeContext into
-  // codeBlockToSpec, so each line knows its source position at emission.
-  const measurement = measureCodeLines(textSpec.lines!, state.renderable.width, codeBlockPadding);
+  // A code block inside a list has additional indentation on the left.
+  const box = asTopBox(state.spec);
+  const indent = (box?.paddingLeft ?? codeBlockPadding) - codeBlockPadding;
+  const measurement = measureCodeLines(
+    textSpec.lines!,
+    state.renderable.width - indent,
+    codeBlockPadding,
+  );
   return buildCodeRowMap(measurement, span.start, span.end, codeBlockPadding);
 }
 
@@ -126,6 +131,22 @@ export function measureBlockLine(
     const exact = codeMap.rows.get(line);
     if (exact) {
       return { x: r.x, y: r.y + codeMap.innerYStart + exact.innerY, height: exact.height };
+    }
+  }
+
+  // mountSpec creates exactly one renderable per child, in order. Prefer
+  // explicit spans to dividing a loose list or quoted table into equal rows.
+  if (state.spec.kind === "box" && r.getChildren) {
+    const index = state.spec.children.findIndex(
+      ({ source }) => source && source.start <= line && line <= source.end,
+    );
+    if (index >= 0) {
+      const renderable = r.getChildren()[index];
+      const spec = state.spec.children[index];
+      if (renderable && spec) {
+        const row = measureBlockLine({ renderable, spec }, line, codeBlockPadding);
+        return { x: r.x, y: row.y, height: row.height };
+      }
     }
   }
 

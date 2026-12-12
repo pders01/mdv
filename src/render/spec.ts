@@ -29,9 +29,9 @@ export interface SourceSpan {
 }
 
 /**
- * Block-kind tag on top-level specs. Lets downstream code (measurement,
+ * Block-kind tag on document blocks, including nested blocks. Lets downstream code (measurement,
  * cursor overlays) dispatch without reaching back into the source token.
- * Top-level *ToSpec factories set this; inner / decorative boxes leave
+ * Block factories set this; purely decorative boxes leave
  * it unset.
  */
 export type BlockTag =
@@ -50,7 +50,7 @@ export interface BoxSpec {
   kind: "box";
   /** Optional OpenTUI renderable id, not a key for diffing Specs. */
   id?: string;
-  /** Block-kind tag (top-level only). */
+  /** Block-kind tag, including for blocks inside containers. */
   block?: BlockTag;
   /** Optional upper bound on this box, not a requested minimum width. */
   maxWidth?: number;

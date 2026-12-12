@@ -30,6 +30,66 @@ async function project(source: string) {
   };
 }
 
+test("loose lists retain intervening paragraphs, multiple sublists and task states in order", async () => {
+  const { terminals, pages } = await project(
+    "0. root\n   - [x] before\n\n   after\n\n   4. next\n\n1. sibling",
+  );
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toMatch(/0\. root\s+• \[x\] before\s+after\s+4\. next\s+1\. sibling/);
+  }
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toMatch(
+      /<ol start="0">[\s\S]*?root[\s\S]*?checked disabled> before[\s\S]*?after[\s\S]*?<ol start="4">[\s\S]*?next[\s\S]*?sibling/,
+    );
+  }
+});
+
+test("nested quotes, tables, code and hard breaks survive in all projections", async () => {
+  const source = [
+    "- intro",
+    "",
+    "  > - [ ] Stage",
+    "  >   - [x] Build",
+    "  >",
+    "  > | Path | Key |",
+    "  > | --- | --- |",
+    "  > | 海 | map |",
+    "  >",
+    "  > **Next**  ",
+    "  > line",
+    "",
+    "  ~~~",
+    "  nestedCode",
+    "  ~~~",
+    "",
+    "  final",
+  ].join("\n");
+  const { terminals, pages } = await project(source);
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toMatch(
+      /intro[\s\S]*?\[ \] Stage[\s\S]*?\[x\] Build[\s\S]*?Path[\s\S]*?Key[\s\S]*?海[\s\S]*?map[\s\S]*?Next\s*\n\s*line[\s\S]*?nestedCode[\s\S]*?final/,
+    );
+    expect(text.split("nestedCode"), view).toHaveLength(2);
+  }
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toMatch(
+      /intro[\s\S]*?<blockquote>[\s\S]*?Stage[\s\S]*?checked disabled> Build[\s\S]*?<table>[\s\S]*?海[\s\S]*?map[\s\S]*?Next<\/strong><br>\nline[\s\S]*?<\/blockquote>[\s\S]*?<pre[\s\S]*?nestedCode[\s\S]*?final/,
+    );
+  }
+});
+
+test("a footnote can contain several paragraphs and a list", async () => {
+  const { terminals, pages } = await project("Ref[^n]\n\n[^n]: first\n\n    more\n\n    - nested");
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toMatch(/Ref\[1\]\s+\[1\] first\s+more\s+• nested/);
+  }
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toMatch(
+      /data-footnotes[\s\S]*?<p>first<\/p>\s+<p>more<\/p>\s+<ul>\s+<li>nested<\/li>/,
+    );
+  }
+});
+
 test("reference labels resolve to the first definition; image alternatives and graphemes survive", async () => {
   const { terminals, pages } = await project(
     "[Guide][id] ![Map][ID] 👩‍💻 e\u0301 日本\n\n[ID]: /first\n[id]: /last",

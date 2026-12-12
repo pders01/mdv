@@ -10,11 +10,7 @@ import { shikiToChunks, resolveLanguage, type HighlighterInstance } from "../hig
 import type { BoxSpec, TextLine } from "../render/spec.js";
 import { cellWidth } from "../util/width.js";
 
-/**
- * Code token shape (structural — marked's Token is a union and can't be
- * used as an interface base). Callers assert onto this after checking
- * `token.type === "code"` so narrowing is handled at the call site.
- */
+/** The same presentation can show source or a prerendered diagram. */
 interface CodeToken {
   text: string;
   lang?: string;
@@ -67,17 +63,7 @@ export function codeToBlock(
   };
 }
 
-/**
- * Build a pure Spec for a code block. Stage 4 of the pipeline; no
- * Renderables are created here. `renderCodeBlock` below is the legacy
- * adapter that funnels callers through `codeBlockToSpec` + `mountSpec`,
- * so existing call sites keep working while we port further.
- *
- * `sourceLineStart` is the index of the opening fence line in the source
- * content. Used by stage 4 to populate `lines[i].sourceLine` so per-row
- * cursor / selection / search highlights map back to source positions
- * without the reverse-engineered string indexOf we use today.
- */
+/** The opening fence line anchors the code row map, even in a container. */
 export function codeBlockToSpec(
   colors: ThemeColors,
   highlighterInstance: HighlighterInstance | undefined,

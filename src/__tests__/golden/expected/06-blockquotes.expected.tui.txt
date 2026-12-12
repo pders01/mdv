@@ -20,21 +20,21 @@
                                                                                █
    │ Outer quote                                                               █
    │                                                                           █
-                                                                               █
      │ Inner quote                                                             █
      │                                                                         █
-                                                                               █
        │ Deeply nested                                                         █
                                                                                █
+ Quote with content:                                                           █
                                                                                █
-                                                                               █
- Quote with content:                                                            
+   │ A quote with bold, code, and a link (https://example.com).                █
+   │                                                                           █
+   │                                                                           ▀
+      const inside = "block";                                                   
                                                                                 
-   │ A quote with bold, code, and a link.                                       
    │                                                                            
-   │ const inside = "block";                                                    
-   │                                                                            
-   │                                                                            
+   │ • List                                                                     
+     • In quote                                                                 
                                                                                 
  Lazy continuation:                                                             
                                                                                 
+   │ Lazy continuation                                                          

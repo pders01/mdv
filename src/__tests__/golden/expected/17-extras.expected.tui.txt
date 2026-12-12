@@ -31,7 +31,7 @@
      matches.                                                                   
                                                                                 
    │ custom-block                                                               
-     This one uses the labeled-blockquote fallback because custom-block isn't   
+   │ This one uses the labeled-blockquote fallback because custom-block isn't   
      an alert kind.                                                             
                                                                                 
                                                                                 

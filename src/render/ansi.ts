@@ -151,13 +151,19 @@ function naturalWidth(spec: Spec, inherited: Style): number {
   );
 }
 
-function layout(spec: Spec, width: number, inherited: Style, options: AnsiOptions): Row[] {
+function layout(
+  spec: Spec,
+  width: number,
+  inherited: Style,
+  options: AnsiOptions,
+  topLevel = false,
+): Row[] {
   if (spec.kind === "text") {
     return chunkLines(spec.chunks, inherited).flatMap((row) =>
       wrapLine(row, width, spec.wrapMode ?? "word"),
     );
   }
-  if (spec.block === "table" && spec.source && options.tableSourceLines) {
+  if (topLevel && spec.block === "table" && spec.source && options.tableSourceLines) {
     // Structured rows can exceed the display width. Never bypass control filtering.
     const { start, end } = spec.source;
     const rows = options.tableSourceLines.slice(start, end + 1).map((line) => {
@@ -247,7 +253,7 @@ export function specsToAnsi(specs: Spec[], options: AnsiOptions): string {
   if (!Number.isSafeInteger(options.width) || options.width < 1)
     throw new Error("width must be a positive integer");
   const rows = specs.flatMap((spec) =>
-    layout(spec, options.width, { fg: options.foreground }, options),
+    layout(spec, options.width, { fg: options.foreground }, options, true),
   );
   const isBlank = (row: Row) => row.every((cell) => !cell.text.trim());
   while (rows.length && isBlank(rows[0]!)) rows.shift();

@@ -39,9 +39,9 @@ bun run lint:fix                 # Run oxlint with auto-fix
 Read [the terminal rendering model](src/render/SPEC.md) before changing layout
 or update behavior. Specs describe a view; callers explicitly rebuild or repaint.
 
-Custom markdown token renderers in `src/rendering/`:
+Markdown block renderers in `src/rendering/`:
 
-- `index.ts` - Main dispatcher that routes tokens to specialized renderers
+- `index.ts` - Dispatch mdast blocks directly. Containers reuse the dispatcher for every child, with an inset for nested layout.
 - `reader.ts` - Interactive presentation: cap prose at 84 cells, let tables, code and diagrams use the pane. Stdout uses the dispatcher directly.
 - `code.ts` - Syntax-highlighted code blocks via Shiki
 - `paragraph.ts` - Paragraphs with inline HTML/escapes/links
@@ -55,7 +55,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 - `src/source.ts` resolves file, directory or stdin before selecting a view. Stdin snapshots have no filesystem root.
 - `src/markdown.ts` configures one grammar for all views: CommonMark, remark-gfm, or extended (default). `src/util/markdown.ts` walks code fences for extended Mermaid rendering.
-- `src/util/mdast-to-marked.ts` pairs converted tokens with their original node positions in `documentBlocks`. `src/render/document.ts` makes terminal Specs for TUI and stdout. Hosted pages, print and standalone export use `src/html/markdown.ts`.
+- `src/render/document.ts` indexes references and lays out original mdast nodes as terminal Specs for TUI and stdout. `src/render/inline.ts` adapts phrasing nodes only; do not flatten containers into text. Hosted pages, print and standalone export use `src/html/markdown.ts`.
 - `bun run bench:commonmark` checks all 652 pinned examples offline using the CommonMark grammar and plain HTML. Test terminal presentation and extensions separately.
 
 ### Syntax Highlighting
@@ -197,7 +197,6 @@ Custom markdown token renderers in `src/rendering/`:
 - `shiki` - Syntax highlighting engine
 - `unified` + `remark-parse` + `remark-gfm` + `remark-rehype` + `rehype-stringify` - Markdown pipeline shared between the TUI and `mdv serve`
 - `remark-frontmatter`, `remark-github-blockquote-alert`, `remark-math` + `rehype-katex`, `remark-wiki-link`, `remark-deflist`, `remark-directive`, `remark-flexible-markers`, `remark-supersub` - Plugin set; full coverage matrix in `README.md`
-- `entities` - HTML entity decode for token text fields
 - `marked` (devDependency) - Token type imports + a few test fixtures using `lexer()`. No longer in the runtime path.
 
 ## HTML rendering and delivery

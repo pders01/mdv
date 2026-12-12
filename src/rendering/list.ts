@@ -2,6 +2,8 @@
  * List rendering with nesting support
  */
 
+import type { List, RootContent } from "mdast";
+import { sourceSpan, type RenderChild } from "../render/document.js";
 import type { Token } from "marked";
 import type {
   ThemeColors,
@@ -107,68 +109,50 @@ export function listToBlocks(
   return blocks;
 }
 
-/**
- * Build a pure Spec for a list. One child BoxSpec per item (column-flex
- * so a nested sub-list stacks under its parent item). Each item carries a
- * TextSpec for the bullet + inline content; nested lists recurse.
- *
- * The Spec carries no source-line info today \u2014 that requires the parser
- * to emit per-item source positions, which mdv currently reconstructs
- * post-hoc via `tokenRaw.indexOf`. When the dispatcher port lands, the
- * source positions will flow in from the same place and we can populate
- * `SourceSpan` here instead of leaving it null.
- */
-export function listToSpec(colors: DocumentColors, token: ListToken, depth: number = 0): BoxSpec {
-  const indent = "  ".repeat(depth);
-
-  const itemSpecs: BoxSpec[] = token.items.map((item, index) => {
-    let nestedList: ListToken | null = null;
-    const paragraphTokens: Token[] = [];
-
-    if (item.tokens) {
-      for (const t of item.tokens) {
-        if (t.type === "paragraph" || t.type === "text") {
-          paragraphTokens.push(t);
-        } else if (t.type === "list") {
-          nestedList = t as ListToken;
-        }
-      }
+/** A list item or footnote has a marker, then arbitrary blocks, not one
+ * paragraph plus an optional sublist. Keep every child in source order. */
+export function prefixedBlocks(
+  marker: TextChunk,
+  blocks: RootContent[],
+  render: RenderChild,
+): BoxSpec {
+  const first: Spec = { kind: "text", chunks: [marker], source: null };
+  const children: Spec[] = [first];
+  let previousEnd: number | undefined;
+  for (const block of blocks) {
+    const spec = render(block, 2);
+    if (!spec) continue;
+    const span = sourceSpan(block);
+    const body = spec.children[0];
+    if (previousEnd === undefined && block.type === "paragraph" && body?.kind === "text") {
+      first.chunks.push(...body.chunks);
+      first.source = span;
+    } else {
+      spec.paddingLeft = (spec.paddingLeft ?? spec.padding ?? 0) + 2;
+      if (previousEnd !== undefined && span.start > previousEnd + 1) spec.marginTop = 1;
+      children.push(spec);
     }
+    previousEnd = span.end;
+  }
+  return { kind: "box", flexDirection: "column", source: null, children };
+}
 
-    const bulletText = itemMarker(token, index);
-    const chunks: TextChunk[] = [{ text: indent + bulletText + " ", fg: colors.cyan }];
-
-    let hasContent = false;
-    for (const pt of paragraphTokens) {
-      const paraTokens = (pt as ParagraphToken)?.tokens;
-      if (paraTokens) {
-        chunks.push(...inlineTokensToSegments(colors, paraTokens));
-        hasContent = true;
-      }
-    }
-    if (!hasContent) {
-      const itemText = item.text?.split("\n")[0] || "";
-      chunks.push({ text: itemText, fg: colors.fg });
-    }
-
-    const children: Spec[] = [{ kind: "text", chunks, source: null }];
-    if (nestedList) children.push(listToSpec(colors, nestedList, depth + 1));
-
-    return {
-      kind: "box",
-      flexDirection: "column",
-      source: null,
-      children,
-    };
+export function listToSpec(colors: DocumentColors, node: List, render: RenderChild): BoxSpec {
+  const children = node.children.map((item, index) => {
+    const bullet = node.ordered ? `${(node.start ?? 1) + index}.` : "•";
+    const task = item.checked == null ? "" : item.checked ? "[x] " : "[ ] ";
+    const marker = { text: bullet + " " + task, fg: colors.cyan };
+    const box = prefixedBlocks(marker, item.children, render);
+    box.source = sourceSpan(item);
+    return box;
   });
-
   return {
     kind: "box",
-    ...(depth === 0 ? { block: "list" as const } : {}),
+    block: "list",
     flexDirection: "column",
-    marginTop: depth === 0 ? 1 : 0,
-    marginBottom: depth === 0 ? 1 : 0,
+    marginTop: 1,
+    marginBottom: 1,
     source: null,
-    children: itemSpecs,
+    children,
   };
 }

@@ -21,10 +21,10 @@
                                                                                █
  Nested:                                                                       █
                                                                                █
- • Top                                                                         █
-   • Mid                                                                       █
-     • Deep                                                                    █
-   • Mid 2                                                                     ▀
+ • Top                                                                         ▀
+   • Mid                                                                        
+     • Deep                                                                     
+   • Mid 2                                                                      
  • Top 2                                                                        
                                                                                 
  Mixed nesting:                                                                 

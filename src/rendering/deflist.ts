@@ -10,10 +10,9 @@ import type { ThemeColors, TextChunk } from "../types.js";
 import type { BoxSpec, TextSpec } from "../render/spec.js";
 import { convertInlineToken } from "./text.js";
 
-interface DefListToken {
-  type: "deflist";
-  items: Array<{ term: Token[]; defs: Token[][] }>;
-}
+import type { DescriptionList } from "../util/mdast-extensions.js";
+import type { References } from "../render/document.js";
+import { inlineContent } from "../render/inline.js";
 
 function inlineRowSpec(
   colors: ThemeColors,
@@ -30,20 +29,24 @@ function inlineRowSpec(
   return { kind: "text", chunks: [chunk], source: null };
 }
 
-export function defListToSpec(colors: ThemeColors, token: Token): BoxSpec {
-  const t = token as unknown as DefListToken;
+export function defListToSpec(
+  colors: ThemeColors,
+  node: DescriptionList,
+  refs: References,
+): BoxSpec {
   const children: BoxSpec["children"] = [];
-  for (const item of t.items) {
-    children.push(inlineRowSpec(colors, item.term, colors.fg, true));
-    for (const def of item.defs) {
+  for (const item of node.children) {
+    const { tokens } = inlineContent(item.children, refs);
+    if (item.type === "descriptionterm")
+      children.push(inlineRowSpec(colors, tokens, colors.fg, true));
+    else
       children.push({
         kind: "box",
         paddingLeft: 4,
         flexDirection: "row",
         source: null,
-        children: [inlineRowSpec(colors, def, colors.gray, false)],
+        children: [inlineRowSpec(colors, tokens, colors.gray, false)],
       });
-    }
   }
   return {
     kind: "box",

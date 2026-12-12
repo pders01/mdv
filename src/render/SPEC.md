@@ -20,9 +20,9 @@ arrangement, not the final screen coordinates or the commands to draw it.
 
 ```text
 Markdown → remark → mdast
-                      ├─ terminal → block tokens → Specs ┬─ mount.ts → OpenTUI
-                      │                                  └─ ansi.ts  → stdout
-                      └─ browser / print → rehype → HTML
+                      ├─ terminal → Specs ┬─ mount.ts → OpenTUI
+                      │                   └─ ansi.ts  → stdout
+                      └─ hosted / standalone / print → rehype → HTML
 ```
 
 The resemblance to React or Vue is the separation between describing a view
@@ -91,10 +91,25 @@ resulting mounted rows, not a division by the pane width. Stdout uses
 
 ## Backend boundary
 
-`documentBlocks` pairs each emitted token with its source position before
-hidden blocks are dropped. It reshapes mdast nodes into the format expected
-by the block renderers without parsing again or caching the tokens. The
-legacy `marked` lexer in `src/rendering/segments.ts` serves tests, not stdout.
+`layoutDocument` indexes link definitions and footnotes once per layout and
+passes the original mdast blocks to the renderer. Lists, blockquotes,
+directives and footnotes own their markers, indentation and gaps. They
+render child blocks **in order through the same dispatcher**, subtracting
+the inset from the available width. A list item can contain two lists with
+a paragraph between them, a quote can contain a table, and a footnote can
+contain code. Don't reconstruct these from a flattened text field.
+
+Nested Specs carry source spans. For a line in a container, measurement
+descends into the matching mounted child, then applies the usual code,
+row or wrapping rules. Missing spans still use the shape-based fallback;
+soft-wrapped multi-line paragraphs do not have exact per-character maps.
+Only top-level tables use the redirected stdout source-row shortcut:
+a nested source line already includes its enclosing Markdown markers.
+
+`render/inline.ts` still adapts phrasing nodes for the existing inline style
+helpers. The adapter does not build a parallel block tree, call a lexer or
+cache tokens. The legacy `marked` lexer in `src/rendering/segments.ts` serves
+tests, not stdout or the TUI.
 
 Text chunks carry text, optional foreground and style flags. Reader prose
 uses the terminal default foreground and indexed colors, not RGB values
