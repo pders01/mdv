@@ -277,13 +277,12 @@ function codeToken(node: Code): Token {
 }
 
 function blockquoteToken(node: Blockquote, ctx: ConvertContext): Token {
-  const alertKind = ctx.dialect === "extended" ? detectAlertKind(node) : null;
-  if (alertKind) stripAlertMarker(node);
+  const alert = ctx.dialect === "extended" ? readAlert(node) : null;
   const blockStart = (node.position?.start.line ?? 1) - 1;
   const blockEnd = (node.position?.end.line ?? blockStart + 1) - 1;
   const tokens: Token[] = [];
   const tokenLines: Array<{ start: number; end: number }> = [];
-  for (const c of node.children) {
+  for (const c of alert?.children ?? node.children) {
     const converted = convertBlock(c, ctx);
     if (!converted) continue;
     tokens.push(converted);
@@ -300,7 +299,7 @@ function blockquoteToken(node: Blockquote, ctx: ConvertContext): Token {
     tokenLines,
     blockStartLine: blockStart,
     blockEndLine: blockEnd,
-    ...(alertKind ? { alertKind } : {}),
+    ...(alert ? { alertKind: alert.kind } : {}),
   } as unknown as Token;
 }
 
@@ -308,40 +307,24 @@ function blockquoteToken(node: Blockquote, ctx: ConvertContext): Token {
 export type AlertKind = "note" | "tip" | "important" | "warning" | "caution";
 
 /**
- * GitHub-flavored alert syntax: a blockquote whose first child paragraph
- * starts with `[!KIND]` (and optionally a newline before the body). Detect
- * here so the renderer can ditch the literal `[!NOTE]` line and pick a
- * color/icon by kind.
+ * The marker is presentation syntax. Copy only the affected paragraph and
+ * text node so a later layout still sees the marker in the original tree.
  */
-function detectAlertKind(node: Blockquote): AlertKind | null {
-  const firstBlock = node.children[0];
-  if (!firstBlock || firstBlock.type !== "paragraph") return null;
-  const firstInline = firstBlock.children[0];
-  if (!firstInline || firstInline.type !== "text") return null;
-  const m = (firstInline.value ?? "").match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\s|$)/);
-  if (!m) return null;
-  return m[1]!.toLowerCase() as AlertKind;
-}
+function readAlert(node: Blockquote) {
+  const first = node.children[0];
+  if (first?.type !== "paragraph") return null;
+  const marker = first.children[0];
+  if (marker?.type !== "text") return null;
+  const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?=\s|$)(?:\r?\n)?/.exec(marker.value);
+  if (!match) return null;
 
-/**
- * Removes the `[!KIND]` marker (and the immediately following newline) from
- * the blockquote's first text node. If the resulting text is empty, drop
- * the text node entirely so the renderer doesn't emit a leading blank line.
- */
-function stripAlertMarker(node: Blockquote): void {
-  const firstBlock = node.children[0];
-  if (!firstBlock || firstBlock.type !== "paragraph") return;
-  const firstInline = firstBlock.children[0];
-  if (!firstInline || firstInline.type !== "text") return;
-  const stripped = firstInline.value.replace(
-    /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\r?\n)?/,
-    "",
-  );
-  if (stripped === "") {
-    firstBlock.children.shift();
-  } else {
-    firstInline.value = stripped;
-  }
+  const value = marker.value.slice(match[0].length);
+  const children = first.children.slice(1);
+  if (value) children.unshift({ ...marker, value });
+  return {
+    kind: match[1]!.toLowerCase() as AlertKind,
+    children: [{ ...first, children }, ...node.children.slice(1)],
+  };
 }
 
 function tableToken(node: Table, ctx: ConvertContext): Token {
