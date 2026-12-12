@@ -30,6 +30,18 @@ export function setupPaneKeyboardHandler(options: PaneKeyboardOptions): void {
     options;
   const state: KeyboardState = { lastKey: "", lastKeyTime: 0 };
 
+  const showSidebar = (visible: boolean) => {
+    if (sidebar.sidebarBox.visible === visible) return;
+    sidebar.sidebarBox.visible = visible;
+    onSidebarToggle?.(visible);
+  };
+
+  focusManager.onFocusChange((pane) => {
+    state.lastKey = "";
+    if (pane === "sidebar") showSidebar(true);
+    sidebar.setFocused(pane === "sidebar");
+  });
+
   renderer.keyInput.on("keypress", (event: KeyEvent) => {
     const contentSearch = contentOptions.search;
 
@@ -61,11 +73,9 @@ export function setupPaneKeyboardHandler(options: PaneKeyboardOptions): void {
 
     // Backslash toggles sidebar visibility
     if (event.name === "\\") {
-      const nowVisible = sidebar.toggleVisible();
-      if (!nowVisible && focusManager.activePane === "sidebar") {
-        focusManager.switchTo("content");
-      }
-      onSidebarToggle?.(nowVisible);
+      const visible = !sidebar.sidebarBox.visible;
+      if (!visible) focusManager.switchTo("content");
+      showSidebar(visible);
       return;
     }
 

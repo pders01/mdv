@@ -23,6 +23,8 @@ import { createSidebar } from "../ui/sidebar.js";
 import { TEST_COLORS } from "./helpers/render-harness.js";
 import { parseDocument } from "../markdown.js";
 import { MdvMarkdownRenderable } from "../ui/markdown.js";
+import { createFocusManager } from "../input/focus.js";
+import { setupPaneKeyboardHandler } from "../input/pane-keyboard.js";
 import { createCursorManager } from "../input/cursor.js";
 import { SearchManager } from "../input/search.js";
 import { handleContentKey, type KeyboardState } from "../input/keyboard.js";
@@ -79,6 +81,21 @@ async function setup(content: string) {
   cursor.setCursorablePredicate(isLineCursorable);
   const state: KeyboardState = { lastKey: "", lastKeyTime: 0 };
   const copies: string[] = [];
+  const contentOptions = {
+    renderer: r.renderer,
+    scrollBox,
+    cursor,
+    content,
+    contentLines,
+    search,
+    showNotification: feedback.showNotification,
+    copy: async (text: string) => {
+      copies.push(text);
+    },
+    onSearchUpdate: () => feedback.setSearchInput(search.isInputActive ? search.inputBuffer : null),
+    getContentLineY,
+    getVisibleLine,
+  };
   const fire = (name: string, ctrl = false) =>
     handleContentKey(
       {
@@ -89,22 +106,7 @@ async function setup(content: string) {
         meta: false,
         raw: name,
       } as unknown as KeyEvent,
-      {
-        renderer: r.renderer,
-        scrollBox,
-        cursor,
-        content,
-        contentLines,
-        showNotification: feedback.showNotification,
-        copy: async (text) => {
-          copies.push(text);
-        },
-        search,
-        onSearchUpdate: () =>
-          feedback.setSearchInput(search.isInputActive ? search.inputBuffer : null),
-        getContentLineY,
-        getVisibleLine,
-      },
+      contentOptions,
       state,
     );
 
@@ -120,6 +122,7 @@ async function setup(content: string) {
     reloadContent,
     copies,
     feedback,
+    contentOptions,
   };
 }
 
@@ -351,6 +354,59 @@ describe("cursor row highlight", () => {
       expect(second).toBeGreaterThan(0);
       expect(rowBg(updated, second)).toBe(tint);
       expect(ctx.scrollBox.scrollTop).toBe(0);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("restores a hidden sidebar before dispatching keys to it", async () => {
+    const ctx = await setup("First\n\nSecond");
+    try {
+      const { renderer, mockInput, contentOptions } = ctx;
+      const entries = ["first.md", "second.md"].map((relativePath) => ({
+        relativePath,
+        path: "/docs/" + relativePath,
+        depth: 0,
+      }));
+      let opened = "";
+      const sidebar = createSidebar(
+        renderer,
+        { rootDir: "/docs", entries },
+        TEST_COLORS,
+        (path) => {
+          opened = path;
+        },
+      );
+      const focusManager = createFocusManager();
+      const toggles: boolean[] = [];
+      renderer.root.flexDirection = "row";
+      renderer.root.add(sidebar.sidebarBox);
+      setupPaneKeyboardHandler({
+        renderer,
+        sidebar,
+        contentOptions,
+        focusManager,
+        sidebarSearch: sidebar.search,
+        onSidebarToggle: (visible) => toggles.push(visible),
+      });
+      await ctx.renderOnce();
+      const width = ctx.scrollBox.width;
+      mockInput.pressKey("\\");
+      await ctx.renderOnce();
+      expect(ctx.scrollBox.width).toBeGreaterThan(width);
+      mockInput.pressTab();
+      await ctx.renderOnce();
+      expect(ctx.captureCharFrame()).toContain("› DOCS");
+      expect(ctx.scrollBox.width).toBe(width);
+      mockInput.pressKey("j");
+      mockInput.pressEnter();
+      expect(opened).toBe("/docs/second.md");
+      expect(focusManager.activePane).toBe("content");
+      expect(ctx.cursor.mode).toBe("reading");
+      mockInput.pressTab();
+      mockInput.pressKey("\\");
+      expect(focusManager.activePane).toBe("content");
+      expect(toggles).toEqual([false, true, false]);
     } finally {
       ctx.renderer.destroy();
     }

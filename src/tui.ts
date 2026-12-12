@@ -25,7 +25,7 @@ import { setupKeyboardHandler } from "./input/keyboard.js";
 import { SearchManager } from "./input/search.js";
 import { setupMouseHandler, mouseYToLine, isCollapsedMouseSelection } from "./input/mouse.js";
 import { scanDirectory } from "./fs/tree.js";
-import { createSidebar } from "./ui/sidebar.js";
+import { createSidebar, SIDEBAR_WIDTH } from "./ui/sidebar.js";
 import { createFocusManager } from "./input/focus.js";
 import { setupPaneKeyboardHandler } from "./input/pane-keyboard.js";
 import { createPerfOverlay } from "./perf/overlay.js";
@@ -163,7 +163,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // Scrollbox padding (1 on each side) is accounted for internally.
   let sidebarVisible = isDirectory;
   const computeContentWidth = () =>
-    isDirectory && sidebarVisible ? renderer.width - 30 - 2 : renderer.width - 2;
+    isDirectory && sidebarVisible ? renderer.width - SIDEBAR_WIDTH - 2 : renderer.width - 2;
   let contentWidth = computeContentWidth();
 
   // Mermaid pre-pass: render all mermaid code blocks to ASCII before the first
@@ -406,13 +406,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     appRow.add(sidebar.sidebarBox);
     appRow.add(container);
     renderer.root.add(appRow);
-
-    // Update status bar help text based on pane focus
-    focusManager.onFocusChange((pane) => {
-      if (pane === "sidebar") {
-        showNotification("SIDEBAR: j/k navigate, Enter open, Tab/Esc back", 1500);
-      }
-    });
 
     const onSidebarToggle = (visible: boolean) => {
       sidebarVisible = visible;

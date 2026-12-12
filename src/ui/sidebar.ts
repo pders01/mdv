@@ -31,8 +31,7 @@ import { SearchManager } from "../input/search.js";
 export interface SidebarSetup {
   sidebarBox: BoxRenderable;
   handleKey: (event: KeyEvent) => boolean;
-  setVisible: (visible: boolean) => void;
-  toggleVisible: () => boolean;
+  setFocused: (focused: boolean) => void;
   highlightEntry: (filePath: string) => void;
   markChanged: (filePath: string) => void;
   clearChanged: (filePath: string) => void;
@@ -41,7 +40,7 @@ export interface SidebarSetup {
   readonly search: SearchManager;
 }
 
-const SIDEBAR_WIDTH = 30;
+export const SIDEBAR_WIDTH = 30;
 const INDENT = "  ";
 
 /** Available char columns for the sidebar header text (paddingLeft eats one). */
@@ -103,7 +102,6 @@ export function createSidebar(
   const getCursorRow = () => leafToRow[cursorIndex] ?? 0;
 
   let cursorIndex = 0;
-  let visible = true;
   const changedFiles = new Set<string>();
 
   // Sidebar search state — labels are the file relative paths so the
@@ -189,7 +187,7 @@ export function createSidebar(
   // OpenTUI paints the text leaf natively. The scroll box runs paint hooks,
   // but its hook is outside the viewport clip, so bound the tint explicitly.
   scrollBox.renderAfter = (buffer) => {
-    if (!visible || entries.length === 0) return;
+    if (entries.length === 0) return;
     const { viewport } = scrollBox;
     const y = listText.y + getCursorRow();
     if (y < viewport.y || y >= viewport.y + viewport.height) return;
@@ -362,20 +360,13 @@ export function createSidebar(
     }
   };
 
-  const setVisible = (show: boolean) => {
-    if (visible === show) return;
-    visible = show;
-    if (show) {
-      sidebarBox.width = SIDEBAR_WIDTH;
-      sidebarBox.flexShrink = 0;
-      header.content = "FILES";
-      refreshList();
-    } else {
-      sidebarBox.width = 0;
-      sidebarBox.flexShrink = 1;
-      header.content = "";
-      listText.content = "";
-    }
+  // Keep the directory name and list intact while hidden. Focus has a
+  // persistent non-color cue, without a notification over the document.
+  const setFocused = (focused: boolean) => {
+    header.content = focused
+      ? "› " + truncateEnd(headerLabel, HEADER_INNER_WIDTH - 2)
+      : headerLabel;
+    header.fg = focused ? colors.cyan : colors.gray;
   };
 
   const highlightEntry = (filePath: string) => {
@@ -396,11 +387,6 @@ export function createSidebar(
     refreshList();
   };
 
-  const toggleVisible = (): boolean => {
-    setVisible(!visible);
-    return visible;
-  };
-
   const showSearchInput = (buffer: string) => {
     searchText.content = `/${buffer}_`;
     searchText.height = 1;
@@ -414,8 +400,7 @@ export function createSidebar(
   return {
     sidebarBox,
     handleKey,
-    setVisible,
-    toggleVisible,
+    setFocused,
     highlightEntry,
     markChanged,
     clearChanged,

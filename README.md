@@ -285,6 +285,8 @@ on-demand cursor above describe the terminal.
 | `Esc`    | Back to reader pane    |
 
 In the sidebar, use the arrows or `j` / `k` to choose a file and `Enter` to open it.
+In the terminal, `Tab` or `Ctrl-h` brings back a hidden sidebar. A `›` next to
+the directory name shows when the sidebar has keyboard focus.
 
 ### Yank (Copy)
 

@@ -177,7 +177,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `FocusManager` tracks active pane; single `keypress` listener dispatches to sidebar or content handler
 - File switch via sidebar `Enter`: replaces `markdown.document` via `container.reloadContent` and resets cursor and selection.
 - Pane switching: `Tab`, `Ctrl-h` (sidebar), `Ctrl-l` (content), `Esc` (back to content)
-- `\` toggles sidebar visibility
+- `\` toggles the sidebar. Hiding it transfers focus to the reader; focusing it makes it visible before routing keys.
 - Zero-cost for single-file mode — all sidebar code behind `isDirectory` branch
 
 ### Watch Mode (`--watch`)
@@ -186,7 +186,7 @@ Custom markdown token renderers in `src/rendering/`:
 - Directory mode: recursive `fs.watch` on root dir, filtered to known `.md` paths from initial scan
 - Debounced at 150ms to collapse rapid editor write events
 - Content-diffing guard skips reload if file was touched but not changed
-- Currently viewed file: reloads with "Reloading..." / "File reloaded" notification
+- Currently viewed file: reloads with a "File reloaded" notification
 - Other files: marked with `●` in sidebar, cleared when opened
 
 ## Key Dependencies
