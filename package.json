@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@opentui/core": "0.9.17",
+    "katex": "0.19.1",
     "mermaid": "^11.17.2",
     "rehype-katex": "^7.0.1",
     "rehype-stringify": "^10.0.1",
@@ -62,6 +63,7 @@
   },
   "overrides": {
     "dompurify": "3.5.1",
+    "katex": "0.19.1",
     "typescript": "^7.0.2"
   }
 }
