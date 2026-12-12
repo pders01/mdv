@@ -6,5 +6,5 @@ licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 official JSON corpus, not covered by mdv's source code license.
 
 Run `bun run bench:commonmark` offline. When upgrading the spec, review changes
-to the examples, attribution, SHA-256 in `scripts/lib/commonmark-bench.ts` and
+to the examples, attribution, SHA-256 in `scripts/lib/spec-bench.ts` and
 the example count in the regression test together. Keep the upstream bytes intact.

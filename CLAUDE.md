@@ -102,7 +102,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `scripts/bench-scroll.ts` - Headless `j`-key scroll bench using `@opentui/core/testing` `TestRenderer`
 - `scripts/bench-keys.ts` - Per-action bench (j/k, ctrl-d/u, gg/G, V, search, n/N) with avg/p50/p95/p99/max
 - `scripts/bench-reload.ts` - Measures construction, document replacement and width-only reflow (before painting)
-- `scripts/bench-commonmark.ts` - Runs the CommonMark 0.31.2 spec corpus against the plain HTML pipeline; engine in `scripts/lib/commonmark-bench.ts` is shared with the regression-gate test
+- `scripts/bench-spec.ts` and `scripts/lib/spec-bench.ts` - Shared offline HTML comparison for `bun run bench:commonmark` and `bun run bench:gfm`. Use the published GFM page, not a cmark-gfm implementation fixture. Report all mismatches; keep the exact set under test.
 - `scripts/gen-bench-fixture.ts` - Deterministic markdown generator (seeded mulberry32)
 
 ### Type Definitions

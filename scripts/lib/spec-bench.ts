@@ -1,10 +1,21 @@
-/** CommonMark 0.31.2: shared by the CLI benchmark and the offline conformance gate. */
+/** Offline examples shared by the spec CLI and the regression suite. */
 import { createHash } from "node:crypto";
 import { CodeAdapterRegistry } from "../../src/html/adapters/index.js";
 import { createMarkdown } from "../../src/html/markdown.js";
 
-const SPEC = new URL("../../src/__tests__/fixtures/commonmark/0.31.2.json", import.meta.url);
-const SHA256 = "d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20";
+const corpora = {
+  commonmark: {
+    name: "CommonMark 0.31.2",
+    file: "commonmark/0.31.2.json",
+    sha256: "d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20",
+  },
+  gfm: {
+    name: "GFM 0.29-gfm",
+    file: "gfm/0.29-gfm.json",
+    sha256: "d00c198d6ffb27c6154d722e99024ed4137eb49e7b7fb6e04babdad17034f2be",
+  },
+};
+export type Corpus = keyof typeof corpora;
 
 export interface SpecExample {
   markdown: string;
@@ -23,16 +34,19 @@ export interface ExampleResult {
 }
 
 export interface BenchSummary {
+  name: string;
   total: number;
   pass: number;
   results: ExampleResult[];
   bySection: Map<string, { pass: number; total: number; failures: ExampleResult[] }>;
 }
 
-export async function loadSpec(): Promise<SpecExample[]> {
-  const bytes = await Bun.file(SPEC).arrayBuffer();
-  if (createHash("sha256").update(new Uint8Array(bytes)).digest("hex") !== SHA256) {
-    throw new Error("CommonMark fixture differs from the official 0.31.2 corpus");
+export async function loadSpec(dialect: Corpus = "commonmark"): Promise<SpecExample[]> {
+  const { name, file, sha256 } = corpora[dialect];
+  const spec = new URL("../../src/__tests__/fixtures/" + file, import.meta.url);
+  const bytes = await Bun.file(spec).arrayBuffer();
+  if (createHash("sha256").update(new Uint8Array(bytes)).digest("hex") !== sha256) {
+    throw new Error(name + " fixture checksum mismatch");
   }
   return JSON.parse(new TextDecoder().decode(bytes));
 }
@@ -47,7 +61,32 @@ export function normalizeHtml(html: string): string {
   });
 }
 
+/** Compare real reader output, not a second, spec-only renderer. Reconcile
+ * only the serializer and decorations present in these GFM sections. */
+export function comparableHtml(html: string, dialect: Corpus, section: string): string {
+  let result = normalizeHtml(html);
+  if (dialect === "commonmark") return result;
+  result = result.replace(/<(hr|br|img [^>]*) \/>/g, "<$1>");
+  if (section === "Tables (extension)") {
+    return result
+      .replace(/<div class="mdv-table-wrap" tabindex="0">(<table>[\s\S]*?<\/table>)<\/div>/g, "$1")
+      .replace(/(<td(?: align="(?:left|center|right)")?) data-label="[^"]*">/g, "$1>");
+  }
+  if (section === "Task list items (extension)") {
+    return result
+      .replaceAll('<ul class="contains-task-list">', "<ul>")
+      .replaceAll('<li class="task-list-item">', "<li>")
+      .replaceAll(
+        '<input type="checkbox" checked disabled>',
+        '<input checked="" disabled="" type="checkbox">',
+      )
+      .replaceAll('<input type="checkbox" disabled>', '<input disabled="" type="checkbox">');
+  }
+  return result;
+}
+
 export interface RunOptions {
+  dialect?: Corpus;
   /** Filter by section name (case-insensitive substring match). */
   section?: string;
   /** Cap the number of examples processed (default: all). */
@@ -55,14 +94,15 @@ export interface RunOptions {
 }
 
 export async function runBench(opts: RunOptions = {}): Promise<BenchSummary> {
-  const spec = await loadSpec();
+  const dialect = opts.dialect ?? "commonmark";
+  const spec = await loadSpec(dialect);
   const filtered = opts.section
     ? spec.filter((e) => e.section.toLowerCase().includes(opts.section!.toLowerCase()))
     : spec;
   const subset = filtered.slice(0, opts.limit ?? filtered.length);
 
   // No syntax highlighting: exercise the reader’s own plain HTML output.
-  const processor = createMarkdown(new CodeAdapterRegistry(), "commonmark");
+  const processor = createMarkdown(new CodeAdapterRegistry(), dialect);
   const results: ExampleResult[] = [];
 
   for (const ex of subset) {
@@ -73,7 +113,9 @@ export async function runBench(opts: RunOptions = {}): Promise<BenchSummary> {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
-    const pass = !error && normalizeHtml(actual) === normalizeHtml(ex.html);
+    const pass =
+      error === undefined &&
+      comparableHtml(actual, dialect, ex.section) === comparableHtml(ex.html, dialect, ex.section);
     results.push({ example: ex, pass, actual, error });
   }
 
@@ -87,6 +129,7 @@ export async function runBench(opts: RunOptions = {}): Promise<BenchSummary> {
   }
 
   return {
+    name: corpora[dialect].name,
     total: results.length,
     pass: results.filter((r) => r.pass).length,
     results,

@@ -1,5 +1,6 @@
 # Conformance checks verify the upstream bytes, independent of core.autocrlf.
 src/__tests__/fixtures/commonmark/*.json -text
+src/__tests__/fixtures/gfm/*.json -text
 # An 80×40 character frame includes right and bottom padding.
 src/__tests__/golden/expected/*.expected.tui.txt whitespace=-blank-at-eol,-blank-at-eof
 # Minified browser assets contain significant spaces inside template strings.

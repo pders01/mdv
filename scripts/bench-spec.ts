@@ -1,32 +1,22 @@
 #!/usr/bin/env bun
-/**
- * Bench mdv's markdown parser against the CommonMark 0.31.2 spec.
- *
- * Uses the CommonMark grammar and plain code output, without reader decorations.
- * Runs offline against the same pinned corpus as the regression suite.
- *
- * Usage:
- *   bun run scripts/bench-commonmark.ts                   # summary
- *   bun run scripts/bench-commonmark.ts --section Lists   # filter
- *   bun run scripts/bench-commonmark.ts --verbose         # full diffs
- *   bun run scripts/bench-commonmark.ts --json out.json   # machine output
- */
-
-import { normalizeHtml, runBench } from "./lib/commonmark-bench.js";
+/** Offline plain HTML comparison. Use bun run bench:commonmark or
+ * bun run bench:gfm with --section, --verbose, --limit or --json FILE. */
+import { comparableHtml, runBench } from "./lib/spec-bench.js";
 
 async function main() {
   const args = Bun.argv.slice(2);
+  const dialect = args.includes("--gfm") ? "gfm" : "commonmark";
   const section = readFlag(args, "--section");
   const jsonOut = readFlag(args, "--json");
   const verbose = args.includes("--verbose");
   const limit = Number(readFlag(args, "--limit") ?? "0") || undefined;
   const showFailures = Number(readFlag(args, "--show-failures") ?? "3");
 
-  const summary = await runBench({ section, limit });
+  const summary = await runBench({ dialect, section, limit });
   if (summary.total === 0 || summary.pass !== summary.total) process.exitCode = 1;
   const pct = summary.total ? ((summary.pass / summary.total) * 100).toFixed(1) : "0.0";
 
-  console.log(`CommonMark 0.31.2 — ${summary.pass}/${summary.total} (${pct}%)`);
+  console.log(`${summary.name} — ${summary.pass}/${summary.total} (${pct}%)`);
   console.log("─".repeat(60));
 
   const sorted = [...summary.bySection.entries()].sort((a, b) => {
@@ -43,8 +33,12 @@ async function main() {
         console.log(`    ex ${f.example.example} (line ${f.example.start_line})`);
         if (verbose) {
           console.log("    md:       " + JSON.stringify(f.example.markdown));
-          console.log("    expected: " + JSON.stringify(normalizeHtml(f.example.html)));
-          console.log("    actual:   " + JSON.stringify(normalizeHtml(f.actual)));
+          console.log(
+            "    expected: " + JSON.stringify(comparableHtml(f.example.html, dialect, section)),
+          );
+          console.log(
+            "    actual:   " + JSON.stringify(comparableHtml(f.actual, dialect, section)),
+          );
           if (f.error) console.log("    error:    " + f.error);
         }
       }
@@ -56,6 +50,7 @@ async function main() {
       jsonOut,
       JSON.stringify(
         {
+          name: summary.name,
           total: summary.total,
           pass: summary.pass,
           sections: Object.fromEntries(

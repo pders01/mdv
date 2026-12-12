@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { loadSpec } from "../../../scripts/lib/commonmark-bench.js";
+import { loadSpec } from "../../../scripts/lib/spec-bench.js";
 import { specsToAnsi, terminalText } from "../../render/ansi.js";
 import { parseDocument } from "../../markdown.js";
 import { layoutDocument } from "../../render/document.js";
@@ -24,16 +24,19 @@ function markdown(content: string, width = 20): Spec[] {
 }
 
 describe("ANSI backend", () => {
-  it("renders the CommonMark corpus as control-free plain text", async () => {
-    // The spec defines HTML, not terminal layout. Exercise the real terminal
-    // renderer for every input; semantic assertions live in the focused cases.
-    const renderer = createSpecRenderer(TEST_COLORS, highlighter, 80);
-    for (const { markdown, example } of await loadSpec()) {
-      const specs = layoutDocument(parseDocument(markdown, "commonmark"), renderer);
-      const output = plain(specs, 80);
-      expect(terminalText(output), `CommonMark example ${example}`).toBe(output);
-    }
-  });
+  it.each(["commonmark", "gfm"] as const)(
+    "renders the %s corpus as control-free plain text",
+    async (dialect) => {
+      // The spec defines HTML, not terminal layout. Exercise the real terminal
+      // renderer for every input; semantic assertions live in the focused cases.
+      const renderer = createSpecRenderer(TEST_COLORS, highlighter, 80);
+      for (const { markdown, example } of await loadSpec(dialect)) {
+        const specs = layoutDocument(parseDocument(markdown, dialect), renderer);
+        const output = plain(specs, 80);
+        expect(terminalText(output), `${dialect} example ${example}`).toBe(output);
+      }
+    },
+  );
 
   it("produces no output for empty or hidden documents", () => {
     expect(plain([])).toBe("");
