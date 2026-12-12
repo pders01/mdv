@@ -15,7 +15,7 @@
  * Bun resolve the path in dev and embed the file in compiled binaries.
  */
 
-import bundlePath from "../assets/vendor/mermaid.bundle.mjs" with { type: "file" };
+import { bundlePath } from "../assets/paths.js";
 import type { CodeAdapter } from "./index.js";
 import { escapeHtml } from "../../util/escape.js";
 

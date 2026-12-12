@@ -49,6 +49,7 @@ import type {
   FootnoteReference,
   FootnoteDefinition,
 } from "mdast";
+import type { DescriptionList } from "./mdast-extensions.js";
 import type { Token } from "marked";
 import type { Dialect } from "../dialect.js";
 
@@ -175,7 +176,7 @@ function convertBlock(node: RootContent, ctx: ConvertContext): Token | null {
     case "footnoteDefinition":
       return footnoteDefinitionToken(node as FootnoteDefinition, ctx);
     case "descriptionlist":
-      return descriptionListToken(node as { children: unknown[] }, ctx);
+      return descriptionListToken(node, ctx);
     case "containerDirective":
     case "leafDirective":
       return directiveToken(node as DirectiveNode, ctx);
@@ -511,23 +512,12 @@ function convertInline(node: PhrasingContent, ctx: ConvertContext): Token {
       const text = `$${im.value}$`;
       return { type: "codespan", raw: "", text } as unknown as Token;
     }
-    case "mark": {
-      const m = node as { type: "mark"; children: PhrasingContent[] };
-      const tokens = m.children.map((c) => convertInline(c, ctx));
-      const text = tokens.map(extractText).join("");
-      return { type: "mark", raw: "", text, tokens } as unknown as Token;
-    }
-    case "subscript": {
-      const s = node as { type: "subscript"; children: PhrasingContent[] };
-      const tokens = s.children.map((c) => convertInline(c, ctx));
-      const text = tokens.map(extractText).join("");
-      return { type: "subscript", raw: "", text, tokens } as unknown as Token;
-    }
+    case "mark":
+    case "subscript":
     case "superscript": {
-      const s = node as { type: "superscript"; children: PhrasingContent[] };
-      const tokens = s.children.map((c) => convertInline(c, ctx));
+      const tokens = node.children.map((c) => convertInline(c, ctx));
       const text = tokens.map(extractText).join("");
-      return { type: "superscript", raw: "", text, tokens } as unknown as Token;
+      return { type: node.type, raw: "", text, tokens };
     }
     case "textDirective": {
       // Inline directive `:name[content]` — render content as plain text.
@@ -543,13 +533,8 @@ function convertInline(node: PhrasingContent, ctx: ConvertContext): Token {
       // `value` (target) and `data.alias` (display label, defaults to value
       // when no `|` divider). For the TUI we render it as a link to the
       // permalink slug — same behavior as the server's hast output.
-      const wl = node as {
-        type: "wikiLink";
-        value: string;
-        data?: { alias?: string; permalink?: string };
-      };
-      const text = wl.data?.alias ?? wl.value;
-      const slug = wl.data?.permalink ?? wl.value;
+      const text = node.data?.alias ?? node.value;
+      const slug = node.data?.permalink ?? node.value;
       return {
         type: "link",
         raw: "",
@@ -615,19 +600,16 @@ interface DirectiveNode {
  *     Definition 2
  * without needing a new mdast walker.
  */
-function descriptionListToken(node: { children: unknown[] }, ctx: ConvertContext): Token {
+function descriptionListToken(node: DescriptionList, ctx: ConvertContext): Token {
   const items: Array<{ term: Token[]; defs: Token[][] }> = [];
   let current: { term: Token[]; defs: Token[][] } | null = null;
   for (const child of node.children) {
-    const c = child as { type: string; children?: PhrasingContent[] };
-    if (c.type === "descriptionterm") {
-      current = {
-        term: (c.children ?? []).map((cc) => convertInline(cc, ctx)),
-        defs: [],
-      };
+    const tokens = (child.children ?? []).map((c) => convertInline(c, ctx));
+    if (child.type === "descriptionterm") {
+      current = { term: tokens, defs: [] };
       items.push(current);
-    } else if (c.type === "descriptiondetails" && current) {
-      current.defs.push((c.children ?? []).map((cc) => convertInline(cc, ctx)));
+    } else if (current) {
+      current.defs.push(tokens);
     }
   }
   return {

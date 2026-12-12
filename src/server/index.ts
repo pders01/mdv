@@ -57,13 +57,7 @@ function resolvePaperSize(name: string): PaperSize {
  */
 const MAX_WS_CLIENTS = 50;
 
-// Page assets are imported as files so Bun embeds them in `--compile`
-// binaries. Resolving via import.meta.dir works in dev but yields empty
-// strings in compiled mode because the source tree isn't on disk.
-import templatePath from "./assets/template.html" with { type: "file" };
-import appCssPath from "./assets/app.css" with { type: "file" };
-import clientJsPath from "./assets/client.js" with { type: "file" };
-import faviconPath from "./assets/favicon.svg" with { type: "file" };
+import { templatePath, appCssPath, clientJsPath, faviconPath } from "./assets/paths.js";
 import { collectKatexStaticAssets, katexHeadAssets } from "./assets/katex.js";
 
 interface ServerContext {
@@ -483,7 +477,7 @@ function singleFileTree(filePath: string): FileTree {
   };
 }
 
-function textResponseHeaders(contentType: string, body: string): HeadersInit {
+function textResponseHeaders(contentType: string, body: string): Record<string, string> {
   return {
     "Content-Type": contentType,
     "Content-Length": String(Buffer.byteLength(body)),

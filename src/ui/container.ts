@@ -3,7 +3,7 @@
  */
 
 import { BoxRenderable, ScrollBoxRenderable, RGBA, type CliRenderer } from "@opentui/core";
-import type { MdvMarkdownRenderable } from "./markdown.js";
+import type { MdvBlockState, MdvMarkdownRenderable } from "./markdown.js";
 import type { Mode } from "../types.js";
 import type { SearchMatch } from "../input/search.js";
 import { measureBlockLine } from "../render/measure-block.js";
@@ -26,27 +26,6 @@ function blendOver(
     fg.b * alpha + bg.b * (1 - alpha),
     1,
   );
-}
-
-/**
- * BlockState shape MdvMarkdownRenderable.blockStates returns. Source
- * span lives on `spec.source` (mutated to a non-null range during
- * mount, see ui/markdown.ts); block-kind dispatch reads `spec.block`.
- */
-interface BlockState {
-  renderable: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    getChildren?: () => unknown;
-  };
-  spec: {
-    source: { start: number; end: number } | null;
-    block?: string;
-    kind: string;
-    children?: unknown;
-  };
 }
 
 /**
@@ -172,18 +151,18 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
   // resize takes effect immediately.
   let cachedLineToBlock: Map<number, number> | null = null;
 
-  const getBlockStates = (): BlockState[] | null => {
+  const getBlockStates = (): readonly MdvBlockState[] | null => {
     if (!currentMarkdown) return null;
     const blockStates = currentMarkdown.blockStates;
     if (blockStates.length === 0) return null;
-    return blockStates as unknown as BlockState[];
+    return blockStates;
   };
 
   const invalidateLineMappings = () => {
     cachedLineToBlock = null;
   };
 
-  const ensureLineMappings = (blockStates: BlockState[]): void => {
+  const ensureLineMappings = (blockStates: readonly MdvBlockState[]): void => {
     if (cachedLineToBlock !== null) return;
     cachedLineToBlock = new Map<number, number>();
 
@@ -238,7 +217,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
    */
   const contentLineYForBlock = (
     line: number,
-    blockStates: BlockState[],
+    blockStates: readonly MdvBlockState[],
     blockIdx: number,
   ): number => {
     const state = blockStates[blockIdx]!;
@@ -298,8 +277,8 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       if (!cachedLineToBlock) return false;
       const blockIdx = cachedLineToBlock.get(line);
       if (blockIdx === undefined) return false;
-      const blockStates = getBlockStates();
-      return blockStates?.[blockIdx]?.spec.block === "code";
+      const spec = getBlockStates()?.[blockIdx]?.spec;
+      return spec?.kind === "box" && spec.block === "code";
     };
 
     content.renderBefore = (buffer) => {
@@ -309,7 +288,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       if (!blockStates) return;
 
       for (const blockState of blockStates) {
-        if (blockState.spec.block === "code") {
+        if (blockState.spec.kind === "box" && blockState.spec.block === "code") {
           const r = blockState.renderable;
           let drawY = r.y;
           let drawHeight = r.height;

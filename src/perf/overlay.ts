@@ -69,7 +69,7 @@ export function createPerfOverlay(renderer: CliRenderer, colors: ThemeColors): P
       clearInterval(pollTimer);
       pollTimer = null;
     }
-    renderer.root.remove("perf-overlay");
+    renderer.root.remove(box);
     renderer.setGatherStats(false);
   };
 
