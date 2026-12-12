@@ -11,6 +11,7 @@ import { describe, test, expect, beforeEach, afterAll } from "bun:test";
 import { writeFileSync, chmodSync, unlinkSync, existsSync, mkdtempSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
+import { parseDocument } from "../../markdown.js";
 import { prerenderMermaid, detectMermaidBin, _resetMermaidState } from "../../rendering/mermaid.js";
 
 // A hermetic disk cache per test case — avoids polluting `~/.cache/mdv/mermaid`
@@ -46,22 +47,22 @@ cat > /dev/null
 printf '%*s\\n' "$width" '' | tr ' ' X
 `;
 
-const SIMPLE_MERMAID = `# doc
+const SIMPLE_MERMAID = parseDocument(`# doc
 
 \`\`\`mermaid
 flowchart TD
   A --> B
 \`\`\`
-`;
+`);
 
-const NO_MERMAID = `# doc
+const NO_MERMAID = parseDocument(`# doc
 
 \`\`\`js
 console.log("no mermaid here");
 \`\`\`
-`;
+`);
 
-const DUPLICATE_MERMAID = `
+const DUPLICATE_MERMAID = parseDocument(`
 \`\`\`mermaid
 flowchart TD
   A --> B
@@ -73,7 +74,7 @@ prose between
 flowchart TD
   A --> B
 \`\`\`
-`;
+`);
 
 function installFakeBin(): void {
   writeFileSync(FAKE_BIN, FAKE_SCRIPT);
@@ -145,21 +146,21 @@ describe("prerenderMermaid — no mermaid blocks", () => {
   });
 
   test("empty content is a no-op", async () => {
-    const result = await prerenderMermaid("");
+    const result = await prerenderMermaid(parseDocument(""));
     expect(result.hadBlocks).toBe(false);
   });
 
-  test("candidate check preserves nested blockquote fences", async () => {
+  test("finds nested blockquote fences", async () => {
     const result = await prerenderMermaid(
-      `> \`\`\`mermaid\n> flowchart TD\n>   A --> B\n> \`\`\`\n`,
+      parseDocument(`> \`\`\`mermaid\n> flowchart TD\n>   A --> B\n> \`\`\`\n`),
       { disabled: true },
     );
     expect(result.hadBlocks).toBe(true);
   });
 
-  test("candidate false positives still go through the exact parser", async () => {
+  test("ignores apparent fences inside Markdown examples", async () => {
     const result = await prerenderMermaid(
-      `\`\`\`\`markdown\n\`\`\`mermaid\nflowchart TD\n  A --> B\n\`\`\`\n\`\`\`\`\n`,
+      parseDocument(`\`\`\`\`markdown\n\`\`\`mermaid\nflowchart TD\n  A --> B\n\`\`\`\n\`\`\`\`\n`),
     );
     expect(result.hadBlocks).toBe(false);
   });
@@ -270,7 +271,7 @@ flowchart TD
   B --> C["DB<BR>(SQLite)"]
 \`\`\`
 `;
-    const result = await prerenderMermaid(withBrTags);
+    const result = await prerenderMermaid(parseDocument(withBrTags));
     expect(result.renders.size).toBe(1);
 
     // The fake binary echoes stdin, so the rendered output contains what

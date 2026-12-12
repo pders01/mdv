@@ -20,6 +20,7 @@ import { createSpecRenderer } from "../rendering/index.js";
 import { createMainContainer } from "../ui/container.js";
 import { createSidebar } from "../ui/sidebar.js";
 import { TEST_COLORS } from "./helpers/render-harness.js";
+import { parseDocument } from "../markdown.js";
 import { MdvMarkdownRenderable } from "../ui/markdown.js";
 import { createCursorManager } from "../input/cursor.js";
 import { SearchManager } from "../input/search.js";
@@ -46,7 +47,7 @@ async function setup(content: string) {
   const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
   const markdown = new MdvMarkdownRenderable(r.renderer, {
     id: "md",
-    content,
+    document: parseDocument(content),
     conceal: true,
     renderNode,
   });
@@ -169,7 +170,7 @@ describe("cursor row highlight", () => {
       expect(tint).not.toBe(rowBg(frame, y - 1));
 
       const next = "First\n\nSecond";
-      ctx.reloadContent(next, next.split("\n"));
+      ctx.reloadContent(parseDocument(next), next.split("\n"));
       ctx.cursor.reset(3, 2);
       await ctx.renderOnce();
       const updated = ctx.captureSpans();

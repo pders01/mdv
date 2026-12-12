@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
+import { layoutDocument } from "../../render/document.js";
 import { createSpecRenderer } from "../../rendering/index.js";
 import { TEST_COLORS } from "../helpers/render-harness.js";
+import { parseDocument } from "../../markdown.js";
 import type { MdvRenderNode } from "../../ui/markdown.js";
 import { MdvMarkdownRenderable } from "../../ui/markdown.js";
 
@@ -21,7 +23,7 @@ describe("MdvMarkdownRenderable", () => {
     try {
       renderer.root.add(
         new MdvMarkdownRenderable(renderer, {
-          content: "plain **bold** *italic* ***both***",
+          document: parseDocument("plain **bold** *italic* ***both***"),
           renderNode: createSpecRenderer(TEST_COLORS, undefined, 48),
         }),
       );
@@ -37,10 +39,64 @@ describe("MdvMarkdownRenderable", () => {
     }
   });
 
+  test("reflows the displayed document and replaces it on a dialect change", async () => {
+    const { renderer } = await createTestRenderer({ width: 100, height: 24 });
+    try {
+      const source = [
+        "---",
+        "title: Test",
+        "---",
+        "",
+        "> [!TIP]",
+        "> **Keep** this marker",
+        "",
+        "| First column | Second column |",
+        "| --- | --- |",
+        "| a | b |",
+        "",
+        "```mermaid",
+        "A --> B",
+        "```",
+      ].join("\n");
+      const document = parseDocument(source);
+      const diagrams = new Map<string, string>();
+      const view = (width: number) => createSpecRenderer(TEST_COLORS, undefined, width, diagrams);
+      const markdown = new MdvMarkdownRenderable(renderer, { document, renderNode: view(100) });
+      renderer.root.add(markdown);
+      const specs = () => markdown.blockStates.map((block) => block.spec);
+      const wide = specs();
+      expect(wide[0]?.source).toEqual({ start: 4, end: 5 });
+
+      markdown.setRenderNode(view(18));
+      expect(markdown.document).toBe(document);
+      expect(specs()).not.toEqual(wide);
+      expect(specs()).toEqual(layoutDocument(parseDocument(source), view(18)));
+
+      // Diagram completion can change the view without changing the width.
+      const narrow = specs();
+      diagrams.set("A --> B", "diagram");
+      markdown.setRenderNode(view(18));
+      expect(markdown.document).toBe(document);
+      expect(specs()).not.toEqual(narrow);
+      expect(specs()).toEqual(layoutDocument(parseDocument(source), view(18)));
+
+      diagrams.clear();
+      markdown.setRenderNode(view(100));
+      expect(specs()).toEqual(wide);
+      const strict = parseDocument(source, "commonmark");
+      markdown.document = strict;
+      expect(markdown.document).toBe(strict);
+      expect(specs()).not.toEqual(wide);
+      expect(specs()).toEqual(layoutDocument(strict, view(100)));
+    } finally {
+      renderer.destroy();
+    }
+  });
+
   test("rebuild replaces and destroys existing renderable children", async () => {
     const { renderer } = await createTestRenderer({ width: 80, height: 24 });
     const markdown = new MdvMarkdownRenderable(renderer, {
-      content: "# Heading\n\nParagraph",
+      document: parseDocument("# Heading\n\nParagraph"),
       renderNode,
     });
     const previousChildren = markdown.blockStates.map((state) => state.renderable);

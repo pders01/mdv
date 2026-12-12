@@ -15,6 +15,7 @@
  * per call, so sharing across snapshots keeps the test suite fast.
  */
 
+import { parseDocument } from "../../markdown.js";
 import type { Dialect } from "../../dialect.js";
 import { createTestRenderer } from "@opentui/core/testing";
 import type { BundledTheme } from "shiki";
@@ -64,8 +65,7 @@ export async function renderTuiSnapshot(content: string, dialect?: Dialect): Pro
   );
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "markdown-content",
-    content,
-    dialect,
+    document: parseDocument(content, dialect),
     conceal: true,
     renderNode,
   });

@@ -7,6 +7,7 @@ import { basename, resolve } from "path";
 import { openSync, watch } from "fs";
 import { ReadStream } from "tty";
 import { createCliRenderer, BoxRenderable } from "@opentui/core";
+import { parseDocument, type ParsedDocument } from "./markdown.js";
 import { MdvMarkdownRenderable } from "./ui/markdown.js";
 import type { BundledTheme } from "shiki";
 
@@ -126,8 +127,9 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // Cursor Manager Setup
   // =============================================================================
 
-  // Mutable content state (for directory mode reloads)
-  let currentContent = content;
+  // Latest requested revision. During a reload, markdown.document continues
+  // to describe the displayed revision until its replacement is ready.
+  let currentDocument = phaseSync("markdown:parse", () => parseDocument(content, args.dialect));
   let currentContentLines = contentLines;
 
   // Create cursor manager (will get status bar update function later)
@@ -174,7 +176,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   let mermaidInitialOverflow = 0;
   if (diagramsEnabled) {
     const result = await phase("mermaid:prerender", () =>
-      prerenderMermaid(currentContent, {
+      prerenderMermaid(currentDocument, {
         availableWidth: mermaidAvailableWidth(),
       }),
     );
@@ -188,17 +190,13 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     createSpecRenderer(themeColors, highlighterInstance, contentWidth, mermaidRenders),
   );
 
-  // Create markdown renderable. Reload paths mutate `markdown.content` rather
-  // than rebuilding this instance — see container.reloadContent. Construction
-  // runs unified once over the source and converts the mdast tree to the
-  // marked-shaped tokens the renderers in `src/rendering/*` consume.
+  // Width changes replace the view, not its parsed source.
   const markdown = phaseSync(
     "markdown:construct",
     () =>
       new MdvMarkdownRenderable(renderer, {
-        dialect: args.dialect,
         id: "markdown-content",
-        content: currentContent,
+        document: currentDocument,
         conceal: true,
         renderNode,
       }),
@@ -254,10 +252,10 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // Refresh mermaidRenders for a new content buffer. Mutates the shared map
   // in place so the renderNode closure stays valid across reloads.
   let diagramRequest = 0;
-  const refreshMermaidRenders = async (text: string): Promise<boolean> => {
+  const refreshMermaidRenders = async (document: ParsedDocument): Promise<boolean> => {
     if (!diagramsEnabled) return false;
     const request = ++diagramRequest;
-    const result = await prerenderMermaid(text, { availableWidth: mermaidAvailableWidth() });
+    const result = await prerenderMermaid(document, { availableWidth: mermaidAvailableWidth() });
     if (request !== diagramRequest) return false;
     hasDiagrams = result.hadBlocks;
     const changed =
@@ -272,6 +270,19 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       showNotification(`${n} mermaid diagram${n > 1 ? "s" : ""} too wide — showing source`, 3000);
     }
     return changed;
+  };
+
+  // Only edits and file switches replace the parsed document. Keep input
+  // handlers on the displayed revision until its replacement is ready.
+  const replaceDocument = async (source: string) => {
+    const next = parseDocument(source, args.dialect);
+    currentDocument = next;
+    await refreshMermaidRenders(next);
+    await loadLangsForContent(highlighterInstance, source);
+    if (currentDocument !== next) return false;
+    currentContentLines = source.split("\n");
+    ({ getLinePosition, getContentLineY } = reloadContent(next, currentContentLines));
+    return true;
   };
 
   // Initial notifications: tool missing or oversized diagrams.
@@ -299,9 +310,11 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       markdown.setRenderNode(renderNode);
     };
     rebuild();
-    if (hasDiagrams) {
-      void refreshMermaidRenders(currentContent).then((changed) => {
-        if (changed) rebuild();
+    // A replacement may still be discovering its diagrams at the old width.
+    const document = currentDocument;
+    if (hasDiagrams || document !== markdown.document) {
+      void refreshMermaidRenders(document).then((changed) => {
+        if (changed && document === markdown.document) rebuild();
       });
     }
   };
@@ -331,15 +344,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     const onOpenFile = async (filePath: string) => {
       try {
         const newContent = await readContent(filePath);
-        currentContent = newContent;
-        currentContentLines = newContent.split("\n");
         currentFilePath = filePath;
-
-        // Refresh mermaid pre-pass and load any new fence langs before swapping.
-        await refreshMermaidRenders(newContent);
-        await loadLangsForContent(highlighterInstance, newContent);
-
-        ({ getLinePosition, getContentLineY } = reloadContent(currentContent, currentContentLines));
+        if (!(await replaceDocument(newContent))) return;
 
         // Reset cursor and search for new content
         cursor.reset(currentContentLines.length);
@@ -400,19 +406,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
           // Reload the currently viewed file
           try {
             const newContent = await readContent(fullPath);
-            if (newContent === currentContent) return;
-
-            currentContent = newContent;
-            currentContentLines = newContent.split("\n");
-
-            // Refresh mermaid pre-pass and load any new fence langs.
-            await refreshMermaidRenders(newContent);
-            await loadLangsForContent(highlighterInstance, newContent);
-
-            ({ getLinePosition, getContentLineY } = reloadContent(
-              currentContent,
-              currentContentLines,
-            ));
+            if (newContent === currentDocument.source) return;
+            if (!(await replaceDocument(newContent))) return;
 
             cursor.reset(
               currentContentLines.length,
@@ -467,13 +462,9 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
         renderer,
         scrollBox,
         cursor,
-        // Use getters so directory-mode file switches (which mutate
-        // currentContent / currentContentLines via onOpenFile) are
-        // visible to the next keypress instead of pinning the values
-        // captured at handler-setup time. Same reason `getContentLineY`
-        // is exposed as a getter.
+        // Read the displayed document, not the one open at handler setup.
         get content() {
-          return currentContent;
+          return markdown.document.source;
         },
         get contentLines() {
           return currentContentLines;
@@ -499,7 +490,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       // single-file --watch mode mutates these via reloadFile, and a
       // value capture would freeze them to the pre-reload snapshot.
       get content() {
-        return currentContent;
+        return markdown.document.source;
       },
       get contentLines() {
         return currentContentLines;
@@ -587,17 +578,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       try {
         const newContent = await readContent(watchPath);
 
-        // Skip reload if content hasn't actually changed
-        if (newContent === currentContent) return;
-
-        currentContent = newContent;
-        currentContentLines = newContent.split("\n");
-
-        // Refresh mermaid pre-pass and load any new fence langs.
-        await refreshMermaidRenders(newContent);
-        await loadLangsForContent(highlighterInstance, newContent);
-
-        ({ getLinePosition, getContentLineY } = reloadContent(currentContent, currentContentLines));
+        if (newContent === currentDocument.source) return;
+        if (!(await replaceDocument(newContent))) return;
 
         // Clamp cursor to new content bounds (don't reset to top)
         cursor.reset(

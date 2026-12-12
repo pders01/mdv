@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { loadSpec } from "../../../scripts/lib/commonmark-bench.js";
 import { specsToAnsi, terminalText } from "../../render/ansi.js";
-import { documentToSpecs } from "../../render/document.js";
+import { parseDocument } from "../../markdown.js";
+import { layoutDocument } from "../../render/document.js";
 import { createSpecRenderer } from "../../rendering/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../../highlighting/shiki.js";
 import { TEST_COLORS } from "../helpers/render-harness.js";
@@ -16,7 +17,10 @@ function plain(specs: Spec[], width = 20): string {
 }
 const highlighter = await createHighlighterInstance("github-dark");
 function markdown(content: string, width = 20): Spec[] {
-  return documentToSpecs(content, createSpecRenderer(TEST_COLORS, highlighter, width));
+  return layoutDocument(
+    parseDocument(content),
+    createSpecRenderer(TEST_COLORS, highlighter, width),
+  );
 }
 
 describe("ANSI backend", () => {
@@ -25,7 +29,7 @@ describe("ANSI backend", () => {
     // renderer for every input; semantic assertions live in the focused cases.
     const renderer = createSpecRenderer(TEST_COLORS, highlighter, 80);
     for (const { markdown, example } of await loadSpec()) {
-      const specs = documentToSpecs(markdown, renderer, { dialect: "commonmark" });
+      const specs = layoutDocument(parseDocument(markdown, "commonmark"), renderer);
       const output = plain(specs, 80);
       expect(terminalText(output), `CommonMark example ${example}`).toBe(output);
     }

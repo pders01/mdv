@@ -47,7 +47,7 @@ describe("Markdown dialects", () => {
     expect(() => args("--dialect", "common")).toThrow("--dialect");
     const source = "---\nFoo\n---\n\n| A | B |\n|---|---|\n| X | Y |";
     for (const dialect of ["commonmark", "extended", "gfm", "commonmark"] as const) {
-      const nodes = parseDocument(source, dialect).children.map((node) => node.type);
+      const nodes = parseDocument(source, dialect).tree.children.map((node) => node.type);
       expect(nodes[0]).toBe(dialect === "extended" ? "yaml" : "thematicBreak");
       expect(nodes.at(-1)).toBe(dialect === "commonmark" ? "paragraph" : "table");
     }

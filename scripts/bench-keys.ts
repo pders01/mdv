@@ -15,6 +15,7 @@ import { readFileSync, existsSync } from "fs";
 import { resolve } from "path";
 import type { BundledTheme } from "shiki";
 import { type KeyEvent } from "@opentui/core";
+import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createTestRenderer } from "@opentui/core/testing";
 
@@ -95,7 +96,7 @@ async function main(): Promise<void> {
   const renderNode = createSpecRenderer(themeColors, highlighter, 118, new Map());
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "md",
-    content,
+    document: parseDocument(content),
     conceal: true,
     renderNode,
   });

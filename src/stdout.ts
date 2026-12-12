@@ -6,7 +6,8 @@ import { extractThemeColors, plainColors } from "./theme/colors.js";
 import { resolveTheme } from "./theme/system.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createSpecRenderer } from "./rendering/index.js";
-import { documentToSpecs } from "./render/document.js";
+import { parseDocument } from "./markdown.js";
+import { layoutDocument } from "./render/document.js";
 import { specsToAnsi } from "./render/ansi.js";
 
 export function stdoutColorEnabled(
@@ -45,14 +46,14 @@ export async function renderStdout(
       instance.colors = colors;
       await loadLangsForContent(instance, content);
     }
+    const document = parseDocument(content, args.dialect);
     const diagrams =
       !args.noMermaid && args.dialect === "extended"
-        ? await prerenderMermaid(content, { availableWidth: Math.max(1, width - 2) })
+        ? await prerenderMermaid(document, { availableWidth: Math.max(1, width - 2) })
         : undefined;
-    const specs = documentToSpecs(
-      content,
+    const specs = layoutDocument(
+      document,
       createSpecRenderer(colors, instance, width, diagrams?.renders),
-      { dialect: args.dialect },
     );
     return specsToAnsi(specs, {
       width,

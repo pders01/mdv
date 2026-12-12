@@ -24,6 +24,7 @@ import { createHighlighterInstance, loadLangsForContent } from "../src/highlight
 import { createSpecRenderer } from "../src/rendering/index.js";
 import { prerenderMermaid } from "../src/rendering/mermaid.js";
 import { createMainContainer } from "../src/ui/container.js";
+import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createCursorManager } from "../src/input/cursor.js";
 import { SearchManager } from "../src/input/search.js";
@@ -100,8 +101,9 @@ async function main(): Promise<void> {
   const { container, scrollBox, setupHighlighting } = phaseSync("container:create", () =>
     createMainContainer(renderer, contentLines),
   );
+  const document = phaseSync("markdown:parse", () => parseDocument(content));
   const mermaid = await phase("mermaid:prerender", () =>
-    prerenderMermaid(content, { availableWidth: Math.max(20, flags.width - 4) }),
+    prerenderMermaid(document, { availableWidth: Math.max(20, flags.width - 4) }),
   );
   const renderNode = phaseSync("render-node:create", () =>
     createSpecRenderer(themeColors, highlighter, flags.width - 2, mermaid.renders),
@@ -111,7 +113,7 @@ async function main(): Promise<void> {
     () =>
       new MdvMarkdownRenderable(renderer, {
         id: "markdown-content",
-        content,
+        document,
         conceal: true,
         renderNode,
       }),

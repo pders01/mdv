@@ -83,8 +83,8 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### UI Components
 
-- `src/ui/markdown.ts` - `MdvMarkdownRenderable` mounts the shared terminal Specs and exposes `blockStates` for line mapping. Content changes rebuild its children.
-- `src/ui/container.ts` - Main scrollable container, cursor/selection highlighting, code block backgrounds; exposes `reloadContent` (mutates `MdvMarkdownRenderable.content` for cheap re-parses) and `isLineCursorable` (predicate for `CursorManager`)
+- `src/ui/markdown.ts` - `MdvMarkdownRenderable` mounts the shared terminal Specs and exposes `blockStates` for line mapping. Reflows rebuild its children from the same parsed document.
+- `src/ui/container.ts` - Main scrollable container, cursor/selection highlighting, code block backgrounds; exposes `reloadContent` (replaces `MdvMarkdownRenderable.document` and resets line mappings) and `isLineCursorable` (predicate for `CursorManager`)
 - Cursor highlight is a pre-blended row tint (theme accent over theme bg) so the active row reads on every theme without a full-color band overlapping syntax colors
 - `src/ui/statusbar.ts` - Status bar with NORMAL / SEARCH / VISUAL mode pill (cyan / orange / yellow bg, mirrors web's `.mdv-statusbar__mode`), notifications, and dynamic filename/line count updates
 - `src/ui/sidebar.ts` - File tree sidebar for directory browsing mode (vim j/k navigation, Enter to open, `/` search, change markers for `--watch`). Header shows the rootDir basename uppercased + truncated, matching the web sidebar.
@@ -99,7 +99,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/perf/phase.ts` - Lightweight startup phase profiler. `phase("label", fn)`/`phaseSync` wrap hotspots when `--debug` is set; `dumpPhases()` prints aggregated table grouped by label
 - `scripts/bench-scroll.ts` - Headless `j`-key scroll bench using `@opentui/core/testing` `TestRenderer`
 - `scripts/bench-keys.ts` - Per-action bench (j/k, ctrl-d/u, gg/G, V, search, n/N) with avg/p50/p95/p99/max
-- `scripts/bench-reload.ts` - Compares full `MdvMarkdownRenderable` rebuild vs `.content` mutation on reload
+- `scripts/bench-reload.ts` - Measures construction, document replacement and width-only reflow (before painting)
 - `scripts/bench-commonmark.ts` - Runs the CommonMark 0.31.2 spec corpus against the server pipeline; engine in `scripts/lib/commonmark-bench.ts` is shared with the regression-gate test
 - `scripts/gen-bench-fixture.ts` - Deterministic markdown generator (seeded mulberry32)
 
@@ -175,7 +175,7 @@ Custom markdown token renderers in `src/rendering/`:
 - Activated when a directory path is passed instead of a file
 - Two-pane layout: sidebar (30 cols, file tree) + content (markdown viewer)
 - `FocusManager` tracks active pane; single `keypress` listener dispatches to sidebar or content handler
-- File switch via sidebar `Enter`: replaces `markdown.content` via `container.reloadContent` and resets cursor and selection.
+- File switch via sidebar `Enter`: replaces `markdown.document` via `container.reloadContent` and resets cursor and selection.
 - Pane switching: `Tab`, `Ctrl-h` (sidebar), `Ctrl-l` (content), `Esc` (back to content)
 - `\` toggles sidebar visibility
 - Zero-cost for single-file mode — all sidebar code behind `isDirectory` branch
@@ -211,7 +211,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 ## Performance Notes
 
-- First-paint cost is dominated by `MdvMarkdownRenderable.rebuild` (one unified parse + mdast→token convert + child mount) plus Shiki language loading. ~250 ms total on a 1500-line file; reloads via `set content` re-run the parse but the mount is cheap.
+- Terminal views call `parseDocument` once per source revision and dialect. Reuse the tree for Mermaid and `layoutDocument`. Width changes rebuild Specs and mounted children, not the parse. Measure `markdown:parse` separately from `markdown:construct`.
 - Shiki highlighter creation is lazy (~15 ms vs ~150 ms eager); fence languages load on demand per file
 - Renderer runs at 60 fps target / 120 fps max (OpenTUI defaults are 30/60); j-key handler measures at 1.5–2 ms p50 with plenty of headroom
 

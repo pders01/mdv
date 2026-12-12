@@ -3,6 +3,7 @@
  */
 
 import { BoxRenderable, ScrollBoxRenderable, RGBA, type CliRenderer } from "@opentui/core";
+import type { ParsedDocument } from "../markdown.js";
 import type { MdvBlockState, MdvMarkdownRenderable } from "./markdown.js";
 import type { Mode } from "../types.js";
 import type { SearchMatch } from "../input/search.js";
@@ -78,7 +79,7 @@ export interface ContainerSetup {
    * Rebuild the document contents without replacing its paint hooks.
    */
   reloadContent: (
-    newContent: string,
+    document: ParsedDocument,
     newContentLines: string[],
   ) => { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY };
   /**
@@ -344,14 +345,14 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
   }
 
   function reloadContent(
-    newContent: string,
+    document: ParsedDocument,
     newContentLines: string[],
   ): { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY } {
     if (!currentMarkdown) {
       throw new Error("reloadContent called before setupHighlighting wired the markdown ref");
     }
 
-    currentMarkdown.content = newContent;
+    currentMarkdown.document = document;
     currentContentLines = newContentLines;
     invalidateLineMappings();
 

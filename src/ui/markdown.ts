@@ -1,8 +1,8 @@
 /** Mount shared terminal Specs and expose block positions for cursor/selection. */
-import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
+import type { ParsedDocument } from "../markdown.js";
 import { BoxRenderable, type Renderable, type RenderContext } from "@opentui/core";
 import type { BoxOptions } from "@opentui/core";
-import { documentToSpecs, type RenderNode, type RenderNodeContext } from "../render/document.js";
+import { layoutDocument, type RenderNode, type RenderNodeContext } from "../render/document.js";
 import type { Spec } from "../render/spec.js";
 import { mountSpec } from "../render/mount.js";
 
@@ -17,15 +17,13 @@ export interface MdvBlockState {
 }
 
 export interface MdvMarkdownOptions extends BoxOptions {
-  content?: string;
-  dialect?: Dialect;
+  document: ParsedDocument;
   conceal?: boolean;
   renderNode?: MdvRenderNode;
 }
 
 export class MdvMarkdownRenderable extends BoxRenderable {
-  private readonly dialect: Dialect;
-  private _content = "";
+  private _document: ParsedDocument;
   private _conceal = true;
   private _renderNode?: MdvRenderNode;
   private _blockStates: MdvBlockState[] = [];
@@ -44,21 +42,18 @@ export class MdvMarkdownRenderable extends BoxRenderable {
       // BoxRenderable defaults to row layout; markdown is a vertical stack.
       flexDirection: "column",
     });
-    this.dialect = options.dialect ?? DEFAULT_DIALECT;
+    this._document = options.document;
     this._conceal = options.conceal ?? true;
     this._renderNode = options.renderNode;
-    if (typeof options.content === "string") {
-      this._content = options.content;
-      this.rebuild();
-    }
+    this.rebuild();
   }
 
-  get content(): string {
-    return this._content;
+  get document(): ParsedDocument {
+    return this._document;
   }
-  set content(value: string) {
-    if (value === this._content) return;
-    this._content = value;
+  set document(value: ParsedDocument) {
+    if (value === this._document) return;
+    this._document = value;
     this.rebuild();
   }
 
@@ -71,12 +66,7 @@ export class MdvMarkdownRenderable extends BoxRenderable {
     this.rebuild();
   }
 
-  /**
-   * Swap the renderNode and re-run rebuild. Used when something the
-   * renderNode closure captured (e.g. content-pane width on sidebar
-   * toggle) has changed and the existing children need to be re-laid
-   * out against the new context.
-   */
+  /** Reflow at a new width or with new diagrams, retaining the parsed document. */
   setRenderNode(renderNode: MdvRenderNode): void {
     this._renderNode = renderNode;
     this.rebuild();
@@ -94,12 +84,9 @@ export class MdvMarkdownRenderable extends BoxRenderable {
     }
     this._blockStates = [];
 
-    if (!this._content || !this._renderNode) return;
+    if (!this._renderNode) return;
 
-    for (const spec of documentToSpecs(this._content, this._renderNode, {
-      conceal: this._conceal,
-      dialect: this.dialect,
-    })) {
+    for (const spec of layoutDocument(this._document, this._renderNode, this._conceal)) {
       const renderable = mountSpec(this.ctx, spec);
       this.add(renderable);
       this._blockStates.push({ renderable, spec });

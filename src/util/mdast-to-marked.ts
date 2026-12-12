@@ -7,7 +7,7 @@
  * later effort), we translate the mdast tree into the same shape `marked`
  * would have produced.
  *
- * Translation is one-shot per parse — no streaming or incremental reuse.
+ * Each layout translates the same read-only tree into fresh tokens.
  * Inline trees are walked bottom-up so the resulting `tokens` array on each
  * block matches what marked.lex would emit, including the `text` field
  * (concatenated raw text, used by some renderers as a quick path).
@@ -52,6 +52,7 @@ import type {
 import type { DescriptionList } from "./mdast-extensions.js";
 import type { Token } from "marked";
 import type { Dialect } from "../dialect.js";
+import type { ParsedDocument } from "../markdown.js";
 
 interface MarkedListItem {
   type: "list_item";
@@ -83,7 +84,7 @@ export interface ConvertContext {
   source: string;
 }
 
-export function* documentBlocks(root: Root, source: string, dialect: Dialect) {
+export function* documentBlocks({ tree: root, source, dialect }: ParsedDocument) {
   const ctx: ConvertContext = {
     defs: collectDefinitions(root),
     footnotes: collectFootnoteIndex(root),

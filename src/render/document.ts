@@ -1,11 +1,6 @@
-/**
- * Build a fresh terminal view from source. Each call parses the document,
- * even when only the width captured by renderNode changed. The caller
- * chooses whether to mount the Specs or serialize them to stdout.
- */
+/** Layout depends on presentation inputs, not on the lifetime of the parser. */
 import type { Token } from "marked";
-import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
-import { parseDocument } from "../markdown.js";
+import type { ParsedDocument } from "../markdown.js";
 import { documentBlocks } from "../util/mdast-to-marked.js";
 import type { Spec } from "./spec.js";
 
@@ -17,16 +12,15 @@ export interface RenderNodeContext {
 
 export type RenderNode = (token: Token, context: RenderNodeContext) => Spec | null | undefined;
 
-export function documentToSpecs(
-  content: string,
+/** Produce fresh Specs without modifying the source tree or retaining tokens. */
+export function layoutDocument(
+  document: ParsedDocument,
   renderNode: RenderNode,
-  { conceal = true, dialect = DEFAULT_DIALECT }: { conceal?: boolean; dialect?: Dialect } = {},
+  conceal = true,
 ): Spec[] {
-  if (!content) return [];
-  const tree = parseDocument(content, dialect);
   const specs: Spec[] = [];
   const context: RenderNodeContext = { conceal, sourceLineStart: 0 };
-  for (const { token, position } of documentBlocks(tree, content, dialect)) {
+  for (const { token, position } of documentBlocks(document)) {
     const start = (position?.start.line ?? 1) - 1;
     const end = (position?.end.line ?? position?.start.line ?? 1) - 1;
     context.sourceLineStart = start;

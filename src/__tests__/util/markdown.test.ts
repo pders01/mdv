@@ -8,11 +8,12 @@
  */
 
 import { describe, test, expect } from "bun:test";
+import { parseDocument } from "../../markdown.js";
 import { walkCodeFences, type CodeBlock } from "../../util/markdown.js";
 
 function collect(content: string): CodeBlock[] {
   const out: CodeBlock[] = [];
-  walkCodeFences(content, (b) => out.push(b));
+  walkCodeFences(parseDocument(content).tree, (b) => out.push(b));
   return out;
 }
 

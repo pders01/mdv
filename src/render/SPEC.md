@@ -30,18 +30,34 @@ and displaying it. There is no reactive runtime in mdv. Changing a value does
 not notify a Spec, and mdv does not diff old and new trees. The caller decides
 when to rebuild. Only the TUI keeps a live tree of renderables between frames.
 
+## Document and view lifetimes
+
+`parseDocument(source, dialect)` returns a `ParsedDocument`: the source, dialect
+and transformed mdast tree together. The terminal treats that tree as read-only
+after remark runs. For example, alert rendering removes the marker from a copy
+of the affected paragraph, not from the source tree. There is no global cache
+of documents. The parser configurations are shared, not their results.
+
+`layoutDocument(document, renderNode)` builds fresh Specs using the width,
+palette, highlighter and diagram results captured by `createSpecRenderer`.
+Stdout serializes once. The TUI keeps the displayed document and its mounted
+view. A replacement can be prepared while the old view is still on screen;
+keyboard input reads the displayed revision until the swap.
+
 ## What changes when?
 
 Consider a table wider than the reading pane:
 
-- **Edit the document.** The source changed. Parse it again, derive new Specs
+- **Edit, open a file or change dialect.** Parse again, derive new Specs
   and replace the mounted blocks. Source spans connect blocks back to lines
   for cursor movement, selection and measurement.
 - **Open the sidebar.** The available width changed. The table may need a
-  different layout, but its cells still mean the same thing. Today this also
-  reparses the document: `documentToSpecs` combines parsing and presentation.
-  Reusing the parse on width changes is a possible optimization, not a cache
-  that exists today.
+  different layout, but its cells still mean the same thing. Reuse the parse,
+  regenerate Specs and remount all blocks. The container and paint hooks stay
+  in place. Height-only resizes skip this step.
+- **Update a diagram.** Mermaid finds code fences in the same tree. A new
+  width can select different ASCII art asynchronously. Ignore stale results;
+  rebuild again only if the displayed diagram output changed.
 - **Move the cursor.** Only the highlighted row and possibly the scroll
   position change. Read the mounted geometry and paint the highlight; don't
   rebuild the table.
@@ -52,9 +68,9 @@ factories, and live interaction in the TUI.
 
 ## Backend boundary
 
-`documentToSpecs` runs the parser and transforms with the original source,
-then pairs each emitted block with its source span. The token adapter reshapes mdast nodes
-into the format expected by the block renderers without parsing again. The
+`documentBlocks` pairs each emitted token with its source position before
+hidden blocks are dropped. It reshapes mdast nodes into the format expected
+by the block renderers without parsing again or caching the tokens. The
 legacy `marked` lexer in `src/rendering/segments.ts` serves tests, not stdout.
 
 Text chunks carry text, optional hex colors and style flags. Only `mountSpec`

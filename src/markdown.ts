@@ -11,7 +11,7 @@ import remarkDirective from "remark-directive";
 import remarkMarkers from "remark-flexible-markers";
 import remarkSupersub from "remark-supersub";
 import { restoreBareDirectives } from "./util/restore-bare-directives.js";
-import type { Dialect } from "./dialect.js";
+import { DEFAULT_DIALECT, type Dialect } from "./dialect.js";
 
 export function createParser(dialect: Dialect) {
   const parser = unified().use(remarkParse);
@@ -33,12 +33,20 @@ export function createParser(dialect: Dialect) {
 
 const parsers = new Map<Dialect, ReturnType<typeof createParser>>();
 
-export function parseDocument(source: string, dialect: Dialect) {
+/** One source revision. After remark's transforms, consumers only read the tree. */
+export interface ParsedDocument {
+  readonly source: string;
+  readonly dialect: Dialect;
+  readonly tree: Root;
+}
+
+export function parseDocument(source: string, dialect: Dialect = DEFAULT_DIALECT): ParsedDocument {
   let parser = parsers.get(dialect);
   if (!parser) {
     parser = createParser(dialect);
     parsers.set(dialect, parser);
   }
   // Transforms such as bare-directive restoration need the original source.
-  return parser.runSync(parser.parse(source), source) as Root;
+  const tree = parser.runSync(parser.parse(source), source) as Root;
+  return { source, dialect, tree };
 }

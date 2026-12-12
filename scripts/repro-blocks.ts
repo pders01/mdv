@@ -18,6 +18,7 @@ import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
 import { createSpecRenderer } from "../src/rendering/index.js";
 import { createMainContainer } from "../src/ui/container.js";
+import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 
 const WIDTH = Number(process.env.W ?? 80);
@@ -43,7 +44,7 @@ const { container, scrollBox } = createMainContainer(renderer, contentLines);
 const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
 const markdown = new MdvMarkdownRenderable(renderer, {
   id: "md",
-  content,
+  document: parseDocument(content),
   conceal: true,
   renderNode,
 });

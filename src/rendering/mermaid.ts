@@ -18,18 +18,11 @@ import { createHash } from "crypto";
 import { homedir } from "os";
 import { join } from "path";
 import { mkdir } from "fs/promises";
+import type { ParsedDocument } from "../markdown.js";
 import { walkCodeFences } from "../util/markdown.js";
 
 const CONCURRENCY = 4;
 const TIMEOUT_MS = 5000;
-
-// Most documents do not contain Mermaid. Avoid running a full unified parse
-// just to prove that absence: the exact mdast walk below is only needed after
-// this cheap opening-fence check finds a plausible candidate. False positives
-// are harmless (they fall through to the parser); false negatives would skip a
-// diagram, so keep this deliberately permissive about container prefixes.
-const MERMAID_FENCE_CANDIDATE_RE =
-  /^[ \t]*(?:(?:>[ \t]?|(?:[-+*]|\d{1,9}[.)])[ \t]+)[ \t]*)*(?:`{3,}|~{3,})[ \t]*mermaid(?:[ \t]|\r?$)/m;
 
 // Module-level state. Intentionally persistent across renders so that
 // directory-mode file switches and watch-mode reloads hit the cache.
@@ -227,14 +220,10 @@ async function pickBestVariant(
   return null;
 }
 
-/**
- * Collect every mermaid code block source from a markdown document.
- * Delegates to the shared walker so any future pre-pass (math, plantuml,
- * server-side SVG) gets identical traversal semantics for free.
- */
-function collectMermaidSources(content: string): string[] {
+/** The same parse drives both diagram discovery and terminal layout. */
+function collectMermaidSources(document: ParsedDocument): string[] {
   const sources: string[] = [];
-  walkCodeFences(content, (block) => {
+  walkCodeFences(document.tree, (block) => {
     if (block.lang === "mermaid") sources.push(block.text);
   });
   return sources;
@@ -242,7 +231,7 @@ function collectMermaidSources(content: string): string[] {
 
 /**
  * Pre-render all mermaid code blocks in the given markdown content.
- * Safe to call repeatedly — the cache makes unchanged content free.
+ * Each call walks the tree; cached variants can be reused at a new width.
  *
  * `availableWidth` is the target column budget for the widest line of
  * rendered ASCII. Diagrams that don't fit any variant within this budget
@@ -250,14 +239,14 @@ function collectMermaidSources(content: string): string[] {
  * raw-source rendering; `overflowed` reports how many were dropped this way.
  */
 export async function prerenderMermaid(
-  content: string,
+  document: ParsedDocument,
   options: { disabled?: boolean; availableWidth?: number } = {},
 ): Promise<PrerenderResult> {
-  if (!MERMAID_FENCE_CANDIDATE_RE.test(content)) {
+  if (document.dialect !== "extended") {
     return { renders: new Map(), hadBlocks: false, toolMissing: false, overflowed: 0 };
   }
 
-  const sources = collectMermaidSources(content);
+  const sources = collectMermaidSources(document);
   const hadBlocks = sources.length > 0;
   const availableWidth = options.availableWidth ?? Infinity;
 

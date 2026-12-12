@@ -1,11 +1,7 @@
 /**
- * Headless reload benchmark — measures the cost of swapping a file in the
- * TUI viewer. Compares two paths:
- *   1. construct: build a fresh MarkdownRenderable (the old reload behavior)
- *   2. mutate:    set .content on the existing renderable (the new path)
- *
- * Both paths are timed against the same fixture so the speed-up from
- * OpenTUI's incremental parser is visible in absolute milliseconds.
+ * Compare constructing a view, replacing its document and reflowing it
+ * at a new width. Timings include synchronous Spec generation and mounting,
+ * not the subsequent OpenTUI frame. Only the first two paths parse Markdown.
  *
  * Usage:
  *   bun run scripts/bench-reload.ts [path.md] [iterations]
@@ -19,6 +15,7 @@ import type { BundledTheme } from "shiki";
 import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
+import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createHighlighterInstance } from "../src/highlighting/shiki.js";
 import { createSpecRenderer } from "../src/rendering/index.js";
@@ -76,7 +73,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const content = readFileSync(filePath, "utf8");
-  const altered = content + "\n\n## bench-reload tail\n\nappended for incremental parse path.\n";
+  const altered =
+    content + "\n\n## bench-reload tail\n\nappended for the next document revision.\n";
 
   const theme = resolveTheme("auto");
   const highlighter = await createHighlighterInstance(theme);
@@ -98,7 +96,7 @@ async function main(): Promise<void> {
     const t0 = performance.now();
     const md = new MdvMarkdownRenderable(renderer, {
       id: `md-construct-${i}`,
-      content: i % 2 === 0 ? altered : content,
+      document: parseDocument(i % 2 === 0 ? altered : content),
       conceal: true,
       renderNode,
     });
@@ -106,12 +104,13 @@ async function main(): Promise<void> {
     scrollBox.add(md);
     await renderOnce();
     scrollBox.remove(md);
+    md.destroy();
   }
 
-  // Path 2: keep one MarkdownRenderable, mutate .content (the new path).
+  // Path 2: keep the outer view but replace its document.
   const stable = new MdvMarkdownRenderable(renderer, {
     id: "md-stable",
-    content,
+    document: parseDocument(content),
     conceal: true,
     renderNode,
   });
@@ -122,8 +121,18 @@ async function main(): Promise<void> {
   for (let i = 0; i < flags.iterations; i++) {
     const next = i % 2 === 0 ? altered : content;
     const t0 = performance.now();
-    stable.content = next;
+    stable.document = parseDocument(next);
     mutateSamples.push(performance.now() - t0);
+    await renderOnce();
+  }
+
+  // Path 3: simulate the sidebar taking and releasing 30 columns.
+  const reflowSamples: number[] = [];
+  for (let i = 0; i < flags.iterations; i++) {
+    const width = Math.max(1, flags.width - 2 - (i % 2 === 0 ? 30 : 0));
+    const t0 = performance.now();
+    stable.setRenderNode(createSpecRenderer(themeColors, highlighter, width));
+    reflowSamples.push(performance.now() - t0);
     await renderOnce();
   }
 
@@ -133,16 +142,8 @@ async function main(): Promise<void> {
   console.log(`  iterations  ${flags.iterations}`);
   console.log("");
   summarize("construct", constructSamples);
-  summarize("mutate", mutateSamples);
-  const speedup =
-    constructSamples.reduce((a, b) => a + b, 0) /
-    Math.max(
-      0.001,
-      mutateSamples.reduce((a, b) => a + b, 0),
-    );
-  console.log("");
-  console.log(`  speedup     ${speedup.toFixed(1)}x  (mutate vs construct on the same content)`);
-  console.log("");
+  summarize("replace", mutateSamples);
+  summarize("reflow", reflowSamples);
 
   renderer.destroy();
 }

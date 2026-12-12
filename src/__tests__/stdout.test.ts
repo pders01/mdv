@@ -114,7 +114,7 @@ describe("stdout CLI", () => {
     for (const width of ["4", "28", "120"]) {
       const result = await cli(["--stdout", "--width", width], source);
       expect(result.stdout).toBe(table);
-      const first = parseDocument(result.stdout, "gfm").children[0];
+      const first = parseDocument(result.stdout, "gfm").tree.children[0];
       expect(first?.type).toBe("table");
       if (first?.type === "table") {
         expect(first.align).toEqual(["left", "right"]);

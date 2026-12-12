@@ -1,14 +1,4 @@
-/**
- * Shared markdown helpers.
- *
- * Today this is just `walkCodeFences()` — yields every fenced code block
- * in a document, recursing through nested tokens (list items,
- * blockquotes). Used by the TUI mermaid pre-pass and ready for any future
- * pre-pass (math, plantuml, server-side SVG) that needs the same
- * traversal.
- */
-
-import { parseDocument } from "../markdown.js";
+import type { Root } from "mdast";
 
 export interface CodeBlock {
   /** Fence language tag (e.g. "ts", "mermaid"). Empty string when none specified. */
@@ -17,17 +7,9 @@ export interface CodeBlock {
   text: string;
 }
 
-/**
- * Walk every fenced code block in `content`, invoking `callback` for each
- * one. Recurses into nested tokens — code blocks inside lists, blockquotes,
- * and similar containers are visited too.
- *
- * Order is depth-first source order, which is what callers building
- * caches keyed by content (the TUI mermaid pre-pass) want.
- */
-export function walkCodeFences(content: string, callback: (block: CodeBlock) => void): void {
-  const tree = parseDocument(content, "extended");
-  visit(tree as { children?: unknown[] }, callback);
+/** Walk the existing tree in source order, including nested quotes and lists. */
+export function walkCodeFences(tree: Root, callback: (block: CodeBlock) => void): void {
+  visit(tree, callback);
 }
 
 function visit(
