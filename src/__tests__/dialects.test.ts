@@ -10,7 +10,7 @@ const args = (...flags: string[]) => parseCliArgs(["bun", "mdv", ...flags]);
 
 describe("input selection", () => {
   it("uses redirected stdin consistently, including empty input", async () => {
-    for (const flags of [[], ["--stdout"], ["serve"], ["--print"]]) {
+    for (const flags of [[], ["--stdout"], ["--html"], ["serve"], ["--print"]]) {
       for (const operand of [[], ["-"]]) {
         const input = await resolveInput(args(...flags, ...operand), {
           isTTY: false,

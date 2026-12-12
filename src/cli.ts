@@ -34,7 +34,7 @@ interface OptionDef {
   group: HelpGroup;
 }
 
-type HelpGroup = "general" | "stdout" | "serve";
+type HelpGroup = "view" | "general" | "stdout" | "serve";
 
 /** Defaults referenced from both the OPTIONS table and the parseCliArgs fallback. */
 const DEFAULT_THEME = "auto";
@@ -48,7 +48,7 @@ const OPTIONS: readonly OptionDef[] = [
     type: "string",
     default: DEFAULT_DIALECT,
     valueDesc: "<name>",
-    description: `Markdown syntax: commonmark, gfm, or extended (default: ${DEFAULT_DIALECT})`,
+    description: `Dialect: commonmark, gfm, ${DEFAULT_DIALECT} (default)`,
     group: "general",
   },
   {
@@ -57,7 +57,7 @@ const OPTIONS: readonly OptionDef[] = [
     type: "string",
     default: DEFAULT_THEME,
     valueDesc: "<name>",
-    description: "Set syntax highlighting theme (default: auto, follows system light/dark)",
+    description: "Syntax theme (default: auto; see --list-themes)",
     group: "general",
   },
   {
@@ -76,14 +76,14 @@ const OPTIONS: readonly OptionDef[] = [
   {
     name: "no-mermaid",
     type: "boolean",
-    description: "Disable mermaid diagram rendering",
+    description: "Show Mermaid source instead of diagrams",
     group: "general",
   },
   {
     name: "watch",
     short: "w",
     type: "boolean",
-    description: "Live reload on file changes",
+    description: "Reload from a file or directory on change",
     group: "general",
   },
   {
@@ -99,24 +99,24 @@ const OPTIONS: readonly OptionDef[] = [
   { name: "version", short: "v", type: "boolean", description: "Show version", group: "general" },
   { name: "help", short: "h", type: "boolean", description: "Show this help", group: "general" },
 
-  // stdout
+  // One-shot views
   {
     name: "html",
     type: "boolean",
     description: "Write a standalone HTML document to stdout",
-    group: "stdout",
+    group: "view",
   },
   {
     name: "stdout",
     type: "boolean",
-    description: "Render once to stdout instead of opening the TUI",
-    group: "stdout",
+    description: "Write terminal text once, without the reader",
+    group: "view",
   },
   {
     name: "width",
     type: "string",
     valueDesc: "<columns>",
-    description: "Output width (default: terminal columns, or 80 when redirected)",
+    description: "Columns (terminal width, or 80 when redirected)",
     group: "stdout",
   },
   {
@@ -131,8 +131,8 @@ const OPTIONS: readonly OptionDef[] = [
   {
     name: "serve",
     type: "boolean",
-    description: "Serve over HTTP instead of TUI (or use the `serve` subcommand)",
-    group: "serve",
+    description: "Serve over HTTP (same as mdv serve)",
+    group: "view",
   },
   {
     name: "port",
@@ -140,7 +140,7 @@ const OPTIONS: readonly OptionDef[] = [
     type: "string",
     default: String(DEFAULT_PORT),
     valueDesc: "<port>",
-    description: "Port to bind",
+    description: `Port (default: ${DEFAULT_PORT}; 0 picks a free port)`,
     group: "serve",
   },
   {
@@ -148,7 +148,7 @@ const OPTIONS: readonly OptionDef[] = [
     type: "string",
     default: DEFAULT_HOST,
     valueDesc: "<host>",
-    description: "Host to bind",
+    description: `Bind address (default: ${DEFAULT_HOST})`,
     group: "serve",
   },
   {
@@ -161,21 +161,21 @@ const OPTIONS: readonly OptionDef[] = [
   {
     name: "print",
     type: "boolean",
-    description: "Open a paper-like web reading and print view",
-    group: "serve",
+    description: "Open print preview (implies --serve --open)",
+    group: "view",
   },
   {
     name: "paper",
     type: "string",
     default: "a4",
     valueDesc: "<size>",
-    description: "Paper size: a3, a4, a5, letter, legal, tabloid (default: a4)",
+    description: "--print: a4 (default), a3, a5, letter, legal, tabloid",
     group: "serve",
   },
   {
     name: "contained-tables",
     type: "boolean",
-    description: "Keep web tables within the centered text column",
+    description: "Keep tables in the reading column",
     group: "serve",
   },
   {
@@ -188,9 +188,10 @@ const OPTIONS: readonly OptionDef[] = [
 ] as const;
 
 const GROUP_TITLES: Record<HelpGroup, string> = {
+  view: "Views (default: interactive terminal)",
   general: "Options",
-  stdout: "Stdout options",
-  serve: "Serve options",
+  stdout: "Text output (--stdout only)",
+  serve: "Browser (serve or --print)",
 };
 
 // =============================================================================
@@ -241,6 +242,7 @@ function buildParseArgsOptions(): NonNullable<ParseArgsConfig["options"]> {
 }
 
 const PARSE_OPTIONS = buildParseArgsOptions();
+const BROWSER_OPTIONS = new Set(OPTIONS.filter((o) => o.group === "serve").map((o) => o.name));
 
 /**
  * Parse CLI arguments.
@@ -256,7 +258,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
     tokens: true,
   });
 
-  const isServeSubcommand = positionals[0] === "serve";
+  // A positional after -- is always a path, even if it is named "serve".
+  const first = tokens.find((token) => token.kind !== "option");
+  const isServeSubcommand = first?.kind === "positional" && first.value === "serve";
   const print = (values.print as boolean | undefined) ?? false;
   const serve = isServeSubcommand || (values.serve as boolean | undefined) === true || print;
   const filePath = (isServeSubcommand ? positionals[1] : positionals[0]) ?? null;
@@ -292,9 +296,12 @@ export function parseCliArgs(argv: string[]): CliArgs {
     if (serve) throw new Error(`${output} cannot be combined with serve, --serve, or --print`);
     if (values.watch) throw new Error(`${output} cannot be combined with --watch`);
     if (positionals.length > 1) throw new Error(`${output} accepts one file or '-' for stdin`);
-    const serverOnly = new Set(["open", "quiet", "contained-tables", "port", "host", "paper"]);
-    if (tokens.some((token) => token.kind === "option" && serverOnly.has(token.name))) {
-      throw new Error(`${output} cannot be combined with browser/server options`);
+  }
+  for (const token of tokens) {
+    if (token.kind !== "option") continue;
+    if (token.name === "paper" && !print) throw new Error("--paper requires --print");
+    if (BROWSER_OPTIONS.has(token.name) && !serve) {
+      throw new Error(`--${token.name} requires serve, --serve, or --print`);
     }
   }
 
@@ -331,13 +338,14 @@ export function parseCliArgs(argv: string[]): CliArgs {
 // =============================================================================
 
 const USAGE = [
-  "Usage: mdv [options] <file|directory|->",
-  "       mdv serve [options] <file|directory|->",
-  "       mdv --print [options] <file|directory|->",
-  "       mdv --html [options] <file|-> > document.html",
-  "       cat file.md | mdv [options]",
-  "       mdv --stdout [--width <columns>] [--color <mode>] <file|->",
-  "With no input path, all views read redirected stdin. An explicit path takes priority.",
+  "Usage: mdv [options] [file|directory|-]",
+  "       mdv --stdout [options] [file|-]",
+  "       mdv --html [options] [file|-] > document.html",
+  "       mdv serve [options] [file|directory|-]",
+  "       mdv --print [options] [file|directory|-]",
+  "",
+  "Use - for stdin. With no path, all views read redirected stdin.",
+  "A path takes priority over a pipe. Use -- before a path named serve.",
 ];
 
 /**
@@ -346,25 +354,19 @@ const USAGE = [
  * stays aligned regardless of which keys we add or rename.
  */
 const TUI_KEYS: ReadonlyArray<readonly [string, string]> = [
-  ["Tab, Ctrl-h, Ctrl-l", "Switch panes"],
-  ["\\", "Toggle sidebar"],
-  ["Enter", "Open selected file in sidebar"],
   ["↑/↓", "Scroll one screen row"],
   ["Space/f, b", "Page forward/back (also PgDn/PgUp, Ctrl-f/b)"],
   ["d/u, Ctrl-d/u", "Half page down/up"],
-  ["Home/End, gg/G", "Jump to top/bottom"],
-  ["j/k", "Reveal cursor, then move by source line"],
+  ["Home/End, gg/G", "Jump to the top/bottom"],
+  ["/, n, N", "Search and cycle matches"],
+  ["j/k", "Reveal the cursor, then move by source line"],
   ["V, y, yy", "Select lines, copy selection, copy whole document"],
   ["Esc", "Dismiss cursor, selection or search"],
   ["=", "Show file and position"],
-  ["q", "Quit"],
-  ["/, n, N", "Search and cycle matches"],
-];
-
-const TAIL_INTRO = [
-  "Terminal controls (pane shortcuts apply to directories):",
-  "  Pass a directory to browse all markdown files with a sidebar.",
-  "  Auto-excludes: node_modules, .git, vendor, dist, build, ...",
+  ["Tab, Ctrl-h, Ctrl-l", "Switch panes in a directory"],
+  ["\\", "Toggle the file list"],
+  ["Enter", "Open the selected file in the list"],
+  ["q, Ctrl-c", "Quit"],
 ];
 
 /** Render a single option row. Public for testing. */
@@ -380,7 +382,7 @@ function formatFlag(opt: OptionDef): string {
 
 /** Build the full help text. Public for testing. */
 export function buildHelp(): string {
-  const groups: HelpGroup[] = ["general", "stdout", "serve"];
+  const groups: HelpGroup[] = ["view", "general", "stdout", "serve"];
   const sections: string[][] = [];
 
   // One column width across all option groups AND the keybind table so every
@@ -398,8 +400,7 @@ export function buildHelp(): string {
   }
 
   const tail = [
-    ...TAIL_INTRO,
-    "",
+    "Terminal controls:",
     ...TUI_KEYS.map(([k, desc]) => `  ${k.padEnd(leftWidth)}  ${desc}`),
   ];
 
@@ -423,7 +424,7 @@ export function showHelp(): void {
 export async function listThemes(): Promise<void> {
   const { bundledThemes } = await import("shiki");
   console.log("Available themes:");
-  console.log("  auto (follows system light/dark; override via MDV_APPEARANCE)");
+  console.log("  auto (terminal: system or MDV_APPEARANCE; HTML: browser preference)");
   Object.keys(bundledThemes)
     .sort()
     .forEach((t) => console.log(`  ${t}`));

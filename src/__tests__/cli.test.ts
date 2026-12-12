@@ -3,9 +3,48 @@
  */
 
 import { describe, test, expect } from "bun:test";
-import { parseCliArgs } from "../cli.js";
+import { buildHelp, parseCliArgs } from "../cli.js";
 
 describe("parseCliArgs", () => {
+  const parse = (...args: string[]) => parseCliArgs(["bun", "mdv", ...args]);
+
+  test("the option terminator protects literal filenames and directory names", () => {
+    expect(parse("--", "serve")).toMatchObject({ filePath: "serve", serve: false });
+    expect(parse("--stdout", "--", "serve")).toMatchObject({ filePath: "serve", serve: false });
+    expect(parse("--html", "--", "--print")).toMatchObject({ filePath: "--print", print: false });
+    expect(parse("--watch", "serve", "--", "serve")).toMatchObject({
+      filePath: "serve",
+      serve: true,
+    });
+  });
+
+  test("only explicit browser options require a browser view", () => {
+    for (const flags of [
+      ["--open"],
+      ["-p", "4280"],
+      ["--host=localhost"],
+      ["-q"],
+      ["--contained-tables"],
+    ]) {
+      for (const mode of [[], ["--stdout"], ["--html"]]) {
+        expect(() => parse(...mode, ...flags, "doc.md")).toThrow("requires serve");
+      }
+      for (const mode of ["serve", "--serve", "--print"]) {
+        expect(parse(mode, ...flags, "doc.md").serve).toBe(true);
+      }
+    }
+    expect(() => parse("serve", "--paper", "letter", "doc.md")).toThrow("--paper requires --print");
+  });
+
+  test("help distinguishes text-only flags, default address and print preview", () => {
+    const help = buildHelp();
+    expect(help).toContain("--stdout only");
+    expect(help).toContain("localhost");
+    expect(help).toContain("4280");
+    expect(help).toContain("implies --serve --open");
+    expect(help.split("\n").filter((line) => line.length > 80)).toEqual([]);
+  });
+
   test("parses file path", () => {
     const args = parseCliArgs(["node", "mdv", "README.md"]);
     expect(args.filePath).toBe("README.md");
