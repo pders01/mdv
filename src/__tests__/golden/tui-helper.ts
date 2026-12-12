@@ -25,7 +25,7 @@ import {
   loadLangsForContent,
   type HighlighterInstance,
 } from "../../highlighting/shiki.js";
-import { createSpecRenderer } from "../../rendering/index.js";
+import { createReaderRenderer } from "../../rendering/reader.js";
 import { createMainContainer } from "../../ui/container.js";
 import { MdvMarkdownRenderable } from "../../ui/markdown.js";
 
@@ -57,7 +57,7 @@ export async function renderTuiSnapshot(content: string, dialect?: Dialect): Pro
 
   const contentLines = content.split("\n");
   const { container, scrollBox } = createMainContainer(renderer, contentLines);
-  const renderNode = createSpecRenderer(
+  const renderNode = createReaderRenderer(
     highlighter.colors!,
     highlighter,
     TUI_VIEWPORT_WIDTH - 2,

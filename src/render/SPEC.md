@@ -71,6 +71,18 @@ When adding a feature, ask **which input changed, and what can stay put?**
 Keep document meaning in the parser, shared terminal presentation in Spec
 factories, and live interaction in the TUI.
 
+## Interactive reading width
+
+The pane spans the available terminal width after sidebar and padding.
+`createReaderRenderer` caps prose boxes at 84 cells without constraining
+their parent. This includes headings, lists, quotes and rules. Tables, fenced
+code and Mermaid can use the full pane. They start at the same left edge;
+there is no centering or separate horizontal scroll surface.
+
+`mountSpec` applies the maximum to OpenTUI layout. Cursor geometry reads the
+resulting mounted rows, not a division by the pane width. Stdout uses
+`createSpecRenderer` directly: no reading measure overrides its width.
+
 ## Backend boundary
 
 `documentBlocks` pairs each emitted token with its source position before

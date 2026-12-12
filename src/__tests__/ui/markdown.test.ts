@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 import { layoutDocument } from "../../render/document.js";
-import { createSpecRenderer } from "../../rendering/index.js";
+import { createReaderRenderer } from "../../rendering/reader.js";
 import { TEST_COLORS } from "../helpers/render-harness.js";
 import { parseDocument } from "../../markdown.js";
 import type { MdvRenderNode } from "../../ui/markdown.js";
@@ -24,7 +24,7 @@ describe("MdvMarkdownRenderable", () => {
       renderer.root.add(
         new MdvMarkdownRenderable(renderer, {
           document: parseDocument("plain **bold** *italic* ***both***"),
-          renderNode: createSpecRenderer(TEST_COLORS, undefined, 48),
+          renderNode: createReaderRenderer(TEST_COLORS, undefined, 48),
         }),
       );
       await renderOnce();
@@ -60,7 +60,7 @@ describe("MdvMarkdownRenderable", () => {
       ].join("\n");
       const document = parseDocument(source);
       const diagrams = new Map<string, string>();
-      const view = (width: number) => createSpecRenderer(TEST_COLORS, undefined, width, diagrams);
+      const view = (width: number) => createReaderRenderer(TEST_COLORS, undefined, width, diagrams);
       const markdown = new MdvMarkdownRenderable(renderer, { document, renderNode: view(100) });
       renderer.root.add(markdown);
       const specs = () => markdown.blockStates.map((block) => block.spec);

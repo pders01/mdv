@@ -20,6 +20,7 @@ export function createSpecRenderer(
   highlighterInstance: HighlighterInstance | undefined,
   contentWidth: number,
   mermaidRenders?: Map<string, string>,
+  maxProseWidth = Infinity,
 ): RenderNode {
   // Empty box spec — used to render hidden link definitions and HTML
   // blocks that we don't know how to handle. Mounting still gives the
@@ -53,7 +54,7 @@ export function createSpecRenderer(
     }
 
     if (token.type === "hr") {
-      return hrToSpec(colors, contentWidth);
+      return hrToSpec(colors, Math.min(maxProseWidth, Math.max(contentWidth - 2, 20)));
     }
 
     if (token.type === "blockquote") {

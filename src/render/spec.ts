@@ -31,6 +31,7 @@ export type BlockTag =
   | "blockquote"
   | "hr"
   | "html"
+  | "html-table"
   | "deflist";
 
 export interface BoxSpec {
@@ -39,6 +40,8 @@ export interface BoxSpec {
   id?: string;
   /** Block-kind tag (top-level only). */
   block?: BlockTag;
+  /** Optional upper bound on this box, not a requested minimum width. */
+  maxWidth?: number;
   padding?: number;
   paddingLeft?: number;
   paddingRight?: number;

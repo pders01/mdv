@@ -16,7 +16,7 @@ import type { KeyEvent } from "@opentui/core";
 
 import { extractThemeColors, resolveTheme } from "../theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
-import { createSpecRenderer } from "../rendering/index.js";
+import { createReaderRenderer } from "../rendering/reader.js";
 import { createMainContainer } from "../ui/container.js";
 import { createStatusBar } from "../ui/statusbar.js";
 import { createSidebar } from "../ui/sidebar.js";
@@ -51,7 +51,7 @@ async function setup(content: string) {
     isLineCursorable,
     getVisibleLine,
   } = createMainContainer(r.renderer, contentLines);
-  const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
+  const renderNode = createReaderRenderer(themeColors, highlighter, WIDTH - 2, new Map());
   const markdown = new MdvMarkdownRenderable(r.renderer, {
     id: "md",
     document: parseDocument(content),

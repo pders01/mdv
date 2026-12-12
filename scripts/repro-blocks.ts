@@ -16,7 +16,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
-import { createSpecRenderer } from "../src/rendering/index.js";
+import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
@@ -41,7 +41,7 @@ await loadLangsForContent(highlighter, content);
 
 const { renderer, renderOnce } = await createTestRenderer({ width: WIDTH, height: HEIGHT });
 const { container, scrollBox } = createMainContainer(renderer, contentLines);
-const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
+const renderNode = createReaderRenderer(themeColors, highlighter, WIDTH - 2, new Map());
 const markdown = new MdvMarkdownRenderable(renderer, {
   id: "md",
   document: parseDocument(content),

@@ -42,6 +42,7 @@ or update behavior. Specs describe a view; callers explicitly rebuild or repaint
 Custom markdown token renderers in `src/rendering/`:
 
 - `index.ts` - Main dispatcher that routes tokens to specialized renderers
+- `reader.ts` - Interactive presentation: cap prose at 84 cells, let tables, code and diagrams use the pane. Stdout uses the dispatcher directly.
 - `code.ts` - Syntax-highlighted code blocks via Shiki
 - `paragraph.ts` - Paragraphs with inline HTML/escapes/links
 - `list.ts` - Ordered/unordered lists with nesting

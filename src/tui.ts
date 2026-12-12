@@ -16,7 +16,7 @@ import type { CliArgs } from "./cli.js";
 import { readContent, type DocumentSource } from "./source.js";
 import { extractThemeColors, resolveTheme } from "./theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
-import { createSpecRenderer } from "./rendering/index.js";
+import { createReaderRenderer } from "./rendering/reader.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createMainContainer } from "./ui/container.js";
 import { createStatusBar } from "./ui/statusbar.js";
@@ -190,7 +190,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   }
 
   let renderNode = phaseSync("render-node:create", () =>
-    createSpecRenderer(themeColors, highlighterInstance, contentWidth, mermaidRenders),
+    createReaderRenderer(themeColors, highlighterInstance, contentWidth, mermaidRenders),
   );
 
   // Width changes replace the view, not its parsed source.
@@ -309,7 +309,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     if (width === contentWidth) return;
     contentWidth = width;
     const rebuild = () => {
-      renderNode = createSpecRenderer(
+      renderNode = createReaderRenderer(
         themeColors,
         highlighterInstance,
         contentWidth,

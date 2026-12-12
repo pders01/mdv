@@ -35,6 +35,7 @@ export function mountSpec(renderer: RenderContext, spec: Spec): Renderable {
   // BoxSpec
   const box = new BoxRenderable(renderer, {
     ...(spec.id ? { id: spec.id } : {}),
+    ...(spec.maxWidth !== undefined ? { maxWidth: spec.maxWidth } : {}),
     ...(spec.padding !== undefined ? { padding: spec.padding } : {}),
     ...(spec.paddingLeft !== undefined ? { paddingLeft: spec.paddingLeft } : {}),
     ...(spec.paddingRight !== undefined ? { paddingRight: spec.paddingRight } : {}),

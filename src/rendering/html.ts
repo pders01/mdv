@@ -280,7 +280,7 @@ function htmlTableToSpec(colors: ThemeColors, html: string): BoxSpec {
 
   const wrapper: BoxSpec = {
     kind: "box",
-    block: "html",
+    block: "html-table",
     flexDirection: "column",
     marginTop: 1,
     marginBottom: 1,
@@ -383,15 +383,8 @@ export function htmlBlockToSpec(colors: ThemeColors, html: string): BoxSpec | nu
 // Horizontal Rule
 // =============================================================================
 
-/**
- * Build a pure Spec for a horizontal rule.
- *
- * Width comes from the caller's content area, not `renderer.width` — in
- * sidebar mode the content pane is renderer.width minus the sidebar, and
- * a renderer-width rule overflows under the sidebar.
- */
-export function hrToSpec(colors: ThemeColors, contentWidth: number): BoxSpec {
-  const width = Math.max(contentWidth - 2, 20);
+/** The caller budgets a single row, including any reading-width limit. */
+export function hrToSpec(colors: ThemeColors, width: number): BoxSpec {
   return {
     kind: "box",
     block: "hr",

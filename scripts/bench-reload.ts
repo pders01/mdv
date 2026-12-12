@@ -18,7 +18,7 @@ import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { parseDocument } from "../src/markdown.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createHighlighterInstance } from "../src/highlighting/shiki.js";
-import { createSpecRenderer } from "../src/rendering/index.js";
+import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 
 interface CliFlags {
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
   });
 
   const { container, scrollBox } = createMainContainer(renderer, content.split("\n"));
-  const renderNode = createSpecRenderer(themeColors, highlighter, flags.width - 2, new Map());
+  const renderNode = createReaderRenderer(themeColors, highlighter, flags.width - 2, new Map());
   renderer.root.add(container);
 
   // Path 1: construct a fresh MarkdownRenderable each iteration. Mirrors
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
   for (let i = 0; i < flags.iterations; i++) {
     const width = Math.max(1, flags.width - 2 - (i % 2 === 0 ? 30 : 0));
     const t0 = performance.now();
-    stable.setRenderNode(createSpecRenderer(themeColors, highlighter, width));
+    stable.setRenderNode(createReaderRenderer(themeColors, highlighter, width));
     reflowSamples.push(performance.now() - t0);
     await renderOnce();
   }

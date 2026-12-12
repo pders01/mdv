@@ -253,6 +253,10 @@ Shiki languages load on demand based on what fence languages a file actually use
 
 ## Keybindings
 
+Prose wraps at up to 84 columns in the terminal reader. Tables, code and
+diagrams can use the full pane. They share the same left edge. This reading
+width does not apply to `--stdout`.
+
 The terminal opens in reading mode, without a highlighted line or a permanent
 status bar. Use the arrows or page keys to read. Press `j` or `k` to reveal
 the first visible source line, then move by line. Press `Esc` to go back to

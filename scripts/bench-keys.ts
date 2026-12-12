@@ -21,7 +21,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
-import { createSpecRenderer } from "../src/rendering/index.js";
+import { createReaderRenderer } from "../src/rendering/reader.js";
 import { createMainContainer } from "../src/ui/container.js";
 import { createCursorManager } from "../src/input/cursor.js";
 import { SearchManager } from "../src/input/search.js";
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   const search = new SearchManager();
   const { container, scrollBox, setupHighlighting, getVisibleLine, isLineCursorable } =
     createMainContainer(renderer, contentLines);
-  const renderNode = createSpecRenderer(themeColors, highlighter, 118, new Map());
+  const renderNode = createReaderRenderer(themeColors, highlighter, 118, new Map());
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "md",
     document: parseDocument(content),
