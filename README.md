@@ -390,11 +390,14 @@ bun run bench:gen-fixture    # regenerate src/__tests__/fixtures/big.md
 
 Press `Ctrl-G` inside the running TUI to toggle a live fps overlay. Run with `--debug` to print a phase breakdown (shiki create / theme extract / mermaid prerender / markdown construct / etc.) on startup.
 
+For a worked example of what changes when you edit a table, open the sidebar,
+or move the cursor, see [How terminal rendering works](src/render/SPEC.md).
+
 ## Built With
 
 - [OpenTUI](https://opentui.com) - Terminal UI framework
 - [shiki](https://shiki.style) - Syntax highlighting
-- [marked](https://marked.js.org) - Markdown parsing
+- [remark](https://remark.js.org/) - Markdown parsing and extensions
 - [Bun](https://bun.sh) - JavaScript runtime
 
 ## License

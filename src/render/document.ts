@@ -1,4 +1,8 @@
-/** Shared Markdown → Spec orchestration. No renderables are constructed here. */
+/**
+ * Build a fresh terminal view from source. Each call parses the document,
+ * even when only the width captured by renderNode changed. The caller
+ * chooses whether to mount the Specs or serialize them to stdout.
+ */
 import type { Renderable } from "@opentui/core";
 import type { Token } from "marked";
 import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
@@ -9,6 +13,7 @@ import type { Spec } from "./spec.js";
 export interface RenderNodeContext {
   conceal: boolean;
   defaultRender: () => Renderable | null;
+  /** Zero-based source line of the block, used to map wrapped code back to the file. */
   sourceLineStart: number;
 }
 

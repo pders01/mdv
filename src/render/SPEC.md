@@ -11,13 +11,57 @@ tags:
 
 # Shared terminal rendering and stdout backend
 
-## Boundary
+## Mental model: a declarative view with explicit updates
 
-Interactive terminal display and one-shot stdout output share document parsing, extension transforms, token conversion, theme resolution, syntax highlighting, and token-to-Spec factories. Backend selection happens after Spec creation: the TUI mounts renderables; stdout lays out terminal rows and serializes text or ANSI. The browser retains its separate HTML pipeline.
+A Markdown tree says **what the document means**. A `Spec` tree says **how to
+present it in a terminal**. For example, a blockquote can become a horizontal
+box containing a bar and a column of styled text. The Spec describes that
+arrangement, not the final screen coordinates or the commands to draw it.
 
-Document-to-Spec orchestration owns top-level source spans and plugin execution, including passing source text into transforms. It must not construct renderables. The legacy marked-based RenderBlock testing helper is not a production backend: using it for stdout would diverge from the unified parser and current rendering rules.
+```text
+Markdown → remark → mdast
+                      ├─ terminal → block tokens → Specs ┬─ mount.ts → OpenTUI
+                      │                                  └─ ansi.ts  → stdout
+                      └─ browser / print → rehype → HTML
+```
 
-Specs retain existing RGBA-valued chunks for compatibility. Importing color helpers is permitted; stdout must never initialize a CliRenderer, raw input, alternate screen, mouse capture, or UI lifecycle.
+The resemblance to React or Vue is the separation between describing a view
+and displaying it. There is no reactive runtime in mdv. Changing a value does
+not notify a Spec, and mdv does not diff old and new trees. The caller decides
+when to rebuild. Only the TUI keeps a live tree of renderables between frames.
+
+## What changes when?
+
+Consider a table wider than the reading pane:
+
+- **Edit the document.** The source changed. Parse it again, derive new Specs
+  and replace the mounted blocks. Source spans connect blocks back to lines
+  for cursor movement, selection and measurement.
+- **Open the sidebar.** The available width changed. The table may need a
+  different layout, but its cells still mean the same thing. Today this also
+  reparses the document: `documentToSpecs` combines parsing and presentation.
+  Reusing the parse on width changes is a possible optimization, not a cache
+  that exists today.
+- **Move the cursor.** Only the highlighted row and possibly the scroll
+  position change. Read the mounted geometry and paint the highlight; don't
+  rebuild the table.
+
+When adding a feature, ask **which input changed, and what can stay put?**
+Keep document meaning in the parser, shared terminal presentation in Spec
+factories, and live interaction in the TUI.
+
+## Backend boundary
+
+`documentToSpecs` runs the parser and transforms with the original source,
+then pairs each emitted block with its source span. The token adapter reshapes mdast nodes
+into the format expected by the block renderers without parsing again. The
+legacy `marked` lexer in `src/rendering/segments.ts` serves tests, not stdout.
+
+`mountSpec` creates OpenTUI objects. `specsToAnsi` lays out rows and emits
+text or ANSI without starting a renderer, raw input, mouse capture or an
+alternate screen. The separation is not yet complete: shared text chunks
+still carry OpenTUI RGBA values. Moving color conversion into the TUI adapter
+would make that dependency unnecessary for stdout.
 
 ## Stdout contract
 

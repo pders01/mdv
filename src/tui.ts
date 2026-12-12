@@ -282,12 +282,9 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     showNotification(`${n} mermaid diagram${n > 1 ? "s" : ""} too wide — showing source`, 3000);
   }
 
-  // Width-baking renderers (table, code, hr, mermaid) capture contentWidth
-  // at construction; whenever the content pane changes width — sidebar
-  // toggle, terminal resize — we recompute the width, swap in a fresh
-  // renderNode, and re-prerender mermaid so its ASCII matches the new pane.
-  // Layout reflows immediately with the existing mermaid cache; the second
-  // rebuild after the async refresh swaps in regenerated diagrams.
+  // Width is an input to table and diagram layout; height alone isn't.
+  // Rebuild immediately at the new width, then again only if the async
+  // diagram refresh changed its output. See render/SPEC.md.
   const reflowMarkdown = (): void => {
     const width = computeContentWidth();
     if (width === contentWidth) return;

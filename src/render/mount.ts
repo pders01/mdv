@@ -1,16 +1,7 @@
 /**
- * Spec → Renderable mounter.
- *
- * Stage 5 of the pipeline. The only place that calls `new BoxRenderable`
- * / `new TextRenderable` for spec-emitting block renderers. All side
- * effects (OpenTUI object construction, scroll-graph attachment) live
- * here; the upstream stages remain pure data transforms.
- *
- * Why not call `new BoxRenderable` inside each block renderer? Because
- * tests then need a `CliRenderer` to construct anything, golden output
- * is observed via paint instead of read off the IR, and any deviation
- * between spec and rendered tree is invisible until a frame is captured.
- * Funnelling construction through one function keeps the IR a contract.
+ * Mount a Spec as a new OpenTUI subtree. The caller owns its lifetime.
+ * Keep widget construction here so stdout can consume the same description
+ * without creating any widgets. See SPEC.md for the two terminal backends.
  */
 
 import {

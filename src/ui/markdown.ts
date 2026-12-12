@@ -6,33 +6,13 @@ import { documentToSpecs, type RenderNode, type RenderNodeContext } from "../ren
 import type { Spec } from "../render/spec.js";
 import { mountSpec } from "../render/mount.js";
 
-/**
- * Subset of OpenTUI's `RenderNodeContext` that our renderers actually use.
- * `defaultRender` is here because the type signature `src/rendering/*`
- * accepts requires it; we never invoke it (every handler returns its own
- * Renderable) so a no-op stub is safe.
- *
- * `sourceLineStart` is the 0-indexed source line where the current block
- * begins, populated by `rebuild` before each `renderNode` call. Code
- * block emission uses it to set absolute `TextLine.sourceLine` values
- * so per-line measurement maps directly without post-hoc shifts.
- */
+/** The callback describes a block as a Spec. Only mountSpec creates its widgets. */
 export type MdvRenderNodeContext = RenderNodeContext;
 export type MdvRenderNode = RenderNode;
 
-/**
- * Per-block state exposed via `MdvMarkdownRenderable.blockStates`.
- * Source-line ranges live on `spec.source` (always populated for
- * top-level blocks by `rebuild`). Block-kind dispatch reads
- * `spec.block`; the source token is not retained.
- */
+/** Pair the description (source lines) with its live view (screen geometry). */
 export interface MdvBlockState {
   renderable: Renderable;
-  /**
-   * The spec the dispatcher emitted for this block. `spec.source`
-   * carries the 0-indexed inclusive source-line range, set in
-   * `rebuild` before mount.
-   */
   spec: Spec;
 }
 
@@ -51,9 +31,8 @@ export class MdvMarkdownRenderable extends BoxRenderable {
   private _blockStates: MdvBlockState[] = [];
 
   /**
-   * Per-block state in source order. Read by `container.ts` line-mapping,
-   * cursor overlays, search, and measurement. Returned as the live array
-   * so callers can pin a reference across reloads; treat as read-only.
+   * Blocks in source order for measurement and overlays. Read this getter
+   * again after a rebuild: the old array refers to destroyed renderables.
    */
   get blockStates(): readonly MdvBlockState[] {
     return this._blockStates;
@@ -104,10 +83,9 @@ export class MdvMarkdownRenderable extends BoxRenderable {
   }
 
   /**
-   * Discard existing children + block states, re-parse content, mount fresh
-   * children. Called on construction and on every `content` / `conceal`
-   * mutation. Cheap enough at current document sizes that incremental reuse
-   * isn't yet worth the complexity.
+   * Keep the document container and its paint hooks, but replace every
+   * block. There is no tree diff. Cursor and search updates use the live
+   * blocks in container.ts instead of calling this method.
    */
   private rebuild(): void {
     for (const block of this._blockStates) {

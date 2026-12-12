@@ -36,6 +36,9 @@ bun run lint:fix                 # Run oxlint with auto-fix
 
 ### Rendering Pipeline
 
+Read [the terminal rendering model](src/render/SPEC.md) before changing layout
+or update behavior. Specs describe a view; callers explicitly rebuild or repaint.
+
 Custom markdown token renderers in `src/rendering/`:
 
 - `index.ts` - Main dispatcher that routes tokens to specialized renderers
