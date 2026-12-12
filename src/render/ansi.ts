@@ -44,17 +44,6 @@ export function terminalText(text: string): string {
     .join("");
 }
 
-function colorHex(color: TextChunk["fg"]): string | undefined {
-  if (!color) return undefined;
-  return `#${[color.r, color.g, color.b, ...(color.a < 1 ? [color.a] : [])]
-    .map((c) =>
-      Math.round(c * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
-}
-
 function chunkLines(chunks: TextChunk[], inherited: Style): Row[] {
   const rows: Row[] = [[]];
   let column = 0;
@@ -64,7 +53,7 @@ function chunkLines(chunks: TextChunk[], inherited: Style): Row[] {
   for (const chunk of chunks) {
     const style: Style = {
       ...inherited,
-      fg: colorHex(chunk.fg) ?? inherited.fg,
+      fg: chunk.fg ?? inherited.fg,
       bold: chunk.bold,
       italic: chunk.italic,
     };

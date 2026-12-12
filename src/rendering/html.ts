@@ -2,7 +2,6 @@
  * HTML parsing and rendering utilities
  */
 
-import { RGBA } from "@opentui/core";
 import type { ThemeColors, StyledSegment, RenderBlock, TextChunk } from "../types.js";
 import { decodeHtmlEntities } from "./text.js";
 import { calculateColumnWidths, padCell, buildSeparatorLine, CELL_PADDING } from "./table-utils.js";
@@ -260,9 +259,8 @@ export function hrToBlock(colors: ThemeColors, width: number = 80): RenderBlock 
 
 function textSpec(text: string, fg: string, bold = false): TextSpec {
   const chunk: TextChunk = {
-    __isChunk: true,
     text,
-    fg: RGBA.fromHex(fg),
+    fg,
     ...(bold ? { bold: true } : {}),
   };
   return { kind: "text", chunks: [chunk], source: null };
@@ -403,7 +401,7 @@ export function hrToSpec(colors: ThemeColors, contentWidth: number): BoxSpec {
     children: [
       {
         kind: "text",
-        chunks: [{ __isChunk: true, text: "\u2500".repeat(width), fg: RGBA.fromHex(colors.gray) }],
+        chunks: [{ text: "\u2500".repeat(width), fg: colors.gray }],
         source: null,
       },
     ],

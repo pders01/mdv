@@ -52,7 +52,7 @@ function tokenToBlocks(
 
   if (token.type === "paragraph") {
     const para = token as ParagraphToken;
-    // Mirror createRenderNode: only use paragraphToBlock for paragraphs
+    // Mirror createSpecRenderer: only use paragraphToBlock for paragraphs
     // with inline HTML, escapes, or links. Otherwise fall through to
     // default inline rendering.
     const hasInlineHtml = para.tokens?.some((t) => t.type === "html" && !(t as HtmlToken).block);

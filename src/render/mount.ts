@@ -8,6 +8,8 @@ import {
   BoxRenderable,
   TextRenderable,
   StyledText,
+  RGBA,
+  TextAttributes,
   type Renderable,
   type RenderContext,
 } from "@opentui/core";
@@ -16,7 +18,12 @@ import type { Spec } from "./spec.js";
 export function mountSpec(renderer: RenderContext, spec: Spec): Renderable {
   if (spec.kind === "text") {
     const styled = new StyledText(
-      spec.chunks as unknown as ConstructorParameters<typeof StyledText>[0],
+      spec.chunks.map(({ text, fg, bold, italic }) => ({
+        __isChunk: true,
+        text,
+        fg: fg ? RGBA.fromHex(fg) : undefined,
+        attributes: (bold ? TextAttributes.BOLD : 0) | (italic ? TextAttributes.ITALIC : 0),
+      })),
     );
     return new TextRenderable(renderer, {
       ...(spec.id ? { id: spec.id } : {}),

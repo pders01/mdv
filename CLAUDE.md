@@ -61,7 +61,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 - `src/highlighting/shiki.ts` - Shiki highlighter setup, language aliases, token-to-chunk conversion, dual-theme HTML for the web UI
 - Highlighter is created with zero pre-loaded languages; `loadLangsForContent` scans a markdown buffer with a regex and loads only the fences that appear, awaiting before render
-- Converts Shiki tokens to OpenTUI `TextChunk` format with colors and styles
+- Shiki produces plain text chunks with hex colors and style flags. Only `src/render/mount.ts` converts document chunks to OpenTUI colors and attribute bits.
 - `shikiToHtmlDual` renders code with `themes: { light, dark }` + `defaultColor: false` so each span carries `--shiki-light`/`--shiki-dark` CSS vars; the page picks per `prefers-color-scheme`
 
 ### Theme System

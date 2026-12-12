@@ -1,14 +1,5 @@
-/**
- * Main renderNode dispatcher.
- *
- * Builds a pure Spec per token, mounts to a Renderable once at the end.
- * Renderer-specific files (./code.ts, ./list.ts, …) expose `*ToSpec` pure
- * factories; the legacy `render*` adapters survive only as test entry
- * points. Adding a new token kind: add a `*ToSpec`, route to it here.
- */
-
-import { type CliRenderer } from "@opentui/core";
-import type { RenderNodeContext } from "../render/document.js";
+/** Shared terminal presentation. Neither parsing nor mounting belongs here. */
+import type { RenderNode, RenderNodeContext } from "../render/document.js";
 import type { Token } from "marked";
 import type { ThemeColors, ListToken, TableToken, ParagraphToken } from "../types.js";
 
@@ -23,45 +14,13 @@ import { defListToSpec } from "./deflist.js";
 import { headingToSpec, type HeadingToken } from "./heading.js";
 import type { Spec } from "../render/spec.js";
 
-/**
- * RenderNode callback type — emits a Spec per token, or null when the
- * token should be skipped. MdvMarkdownRenderable mounts the spec at the
- * end of rebuild via `mountSpec`. Funnelling mount through one place
- * keeps the spec → renderable boundary observable; downstream code
- * (container.ts line-mapping, future per-block measurement) can read
- * the spec instead of reverse-engineering it from `_blockStates`.
- */
-export type RenderNodeCallback = (
-  token: Token,
-  context: RenderNodeContext,
-) => Spec | null | undefined;
-
-/**
- * Create a renderNode callback with all rendering capabilities.
- *
- * `mermaidRenders` is a map from raw mermaid source text to pre-rendered ASCII
- * output (produced by `prerenderMermaid` before the render pass). When a
- * mermaid code block is encountered and has an entry in the map, the ASCII is
- * substituted; otherwise the raw source falls through to the normal code-block
- * path (rendered unhighlighted since "mermaid" isn't a known Shiki language).
- */
-export function createRenderNode(
-  _renderer: CliRenderer,
-  colors: ThemeColors,
-  highlighterInstance: HighlighterInstance,
-  contentWidth: number,
-  mermaidRenders?: Map<string, string>,
-): RenderNodeCallback {
-  return createSpecRenderer(colors, highlighterInstance, contentWidth, mermaidRenders);
-}
-
-/** Shared token renderer for both interactive and stdout backends. */
+/** Capture presentation inputs. Both backends use the same token-to-Spec factories. */
 export function createSpecRenderer(
   colors: ThemeColors,
-  highlighterInstance: HighlighterInstance,
+  highlighterInstance: HighlighterInstance | undefined,
   contentWidth: number,
   mermaidRenders?: Map<string, string>,
-): RenderNodeCallback {
+): RenderNode {
   // Empty box spec — used to render hidden link definitions and HTML
   // blocks that we don't know how to handle. Mounting still gives the
   // dispatcher a non-null Renderable so block-state indexing stays in
@@ -69,8 +28,6 @@ export function createSpecRenderer(
   const emptySpec = (): Spec => ({ kind: "box", source: null, children: [] });
 
   const toSpec = (token: Token, context: RenderNodeContext): Spec | null => {
-    // Handle headings (OpenTUI 0.1.86+ no longer renders these by default
-    // when a renderNode callback is provided)
     if (token.type === "heading") {
       return headingToSpec(colors, token as HeadingToken);
     }
@@ -111,12 +68,6 @@ export function createSpecRenderer(
       return tableToSpec(colors, token as TableToken, contentWidth);
     }
 
-    // Handle paragraphs explicitly. OpenTUI's fallback path doesn't apply
-    // concealment for inline markers when a renderNode callback is provided
-    // (same phenomenon as headings in 0.1.86+), so if we leave this to the
-    // default, `**bold**` and `` `code` `` show up with their markers intact.
-    // paragraphToSpec applies the correct inline styling for
-    // strong/em/codespan/link/del and hides the surrounding syntax characters.
     if (token.type === "paragraph") {
       const para = token as ParagraphToken;
       if (para.tokens && para.tokens.length > 0) {
@@ -162,4 +113,3 @@ export { listToBlocks, inlineTokensToSegments } from "./list.js";
 export { tableToBlock } from "./table.js";
 export { paragraphToSegments, paragraphToBlock } from "./paragraph.js";
 export { decodeHtmlEntities, toSubscript, toSuperscript } from "./text.js";
-export { renderMarkdownToBlocks } from "./segments.js";

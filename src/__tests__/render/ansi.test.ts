@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { RGBA } from "@opentui/core";
 import { loadSpec } from "../../../scripts/lib/commonmark-bench.js";
 import { specsToAnsi, terminalText } from "../../render/ansi.js";
 import { documentToSpecs } from "../../render/document.js";
@@ -10,7 +9,7 @@ import { cellWidth } from "../../util/width.js";
 import type { Spec, TextSpec } from "../../render/spec.js";
 
 function text(value: string, wrapMode?: TextSpec["wrapMode"]): TextSpec {
-  return { kind: "text", source: null, chunks: [{ __isChunk: true, text: value }], wrapMode };
+  return { kind: "text", source: null, chunks: [{ text: value }], wrapMode };
 }
 function plain(specs: Spec[], width = 20): string {
   return specsToAnsi(specs, { width, color: false });
@@ -55,8 +54,8 @@ describe("ANSI backend", () => {
   it("wraps words across styling boundaries and handles exact-width words", () => {
     const spec = text("");
     spec.chunks = [
-      { __isChunk: true, text: "hello ", bold: true },
-      { __isChunk: true, text: "world again", italic: true },
+      { text: "hello ", bold: true },
+      { text: "world again", italic: true },
     ];
     expect(plain([spec], 5)).toBe("hello\nworld\nagain\n");
     expect(plain([text("one two three")], 7)).toBe("one two\nthree\n");
@@ -77,7 +76,7 @@ describe("ANSI backend", () => {
       [["e", "\u0301", "xx"], "éx\nx\n"],
     ] as const) {
       const spec = text("");
-      spec.chunks = parts.map((part, i) => ({ __isChunk: true, text: part, bold: i === 1 }));
+      spec.chunks = parts.map((part, i) => ({ text: part, bold: i === 1 }));
       for (const color of [false, true]) {
         const output = specsToAnsi([spec], { width: 2, color });
         expect(terminalText(output)).toBe(expected);
@@ -157,9 +156,8 @@ describe("ANSI backend", () => {
   it("emits truecolor and attributes only when enabled", () => {
     const spec = text("styled");
     spec.chunks[0] = {
-      __isChunk: true,
       text: "styled",
-      fg: RGBA.fromHex("#123456"),
+      fg: "#123456",
       bold: true,
       italic: true,
     };

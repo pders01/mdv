@@ -16,7 +16,7 @@ import type { KeyEvent } from "@opentui/core";
 
 import { extractThemeColors, resolveTheme } from "../theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
-import { createRenderNode } from "../rendering/index.js";
+import { createSpecRenderer } from "../rendering/index.js";
 import { createMainContainer } from "../ui/container.js";
 import { createSidebar } from "../ui/sidebar.js";
 import { TEST_COLORS } from "./helpers/render-harness.js";
@@ -43,7 +43,7 @@ async function setup(content: string) {
     r.renderer,
     contentLines,
   );
-  const renderNode = createRenderNode(r.renderer, themeColors, highlighter, WIDTH - 2, new Map());
+  const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
   const markdown = new MdvMarkdownRenderable(r.renderer, {
     id: "md",
     content,

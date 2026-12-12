@@ -8,7 +8,7 @@
  *
  * Rendering is synchronous from the renderer's perspective: a pre-pass walks
  * the markdown tokens, spawns the binary for each unique source in parallel,
- * and produces a Map<source, ascii> that `createRenderNode` reads at dispatch
+ * and produces a Map<source, ascii> that `createSpecRenderer` reads at dispatch
  * time. Successful renders are cached in memory (keyed by content hash) and
  * mirrored to disk at ~/.cache/mdv/mermaid/<hash>.txt so repeat views and
  * watch-mode reloads of unchanged diagrams are free.

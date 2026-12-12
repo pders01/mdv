@@ -12,7 +12,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
-import { createRenderNode } from "../src/rendering/index.js";
+import { createSpecRenderer } from "../src/rendering/index.js";
 import { createMainContainer } from "../src/ui/container.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createCursorManager } from "../src/input/cursor.js";
@@ -43,7 +43,7 @@ const { renderer, renderOnce } = await createTestRenderer({ width: WIDTH, height
 const cursor = createCursorManager(contentLines.length, () => {});
 const search = new SearchManager();
 const { container, scrollBox, setupHighlighting } = createMainContainer(renderer, contentLines);
-const renderNode = createRenderNode(renderer, themeColors, highlighter, WIDTH - 2, new Map());
+const renderNode = createSpecRenderer(themeColors, highlighter, WIDTH - 2, new Map());
 const markdown = new MdvMarkdownRenderable(renderer, {
   id: "md",
   content,

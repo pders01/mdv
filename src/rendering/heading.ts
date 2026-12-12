@@ -8,7 +8,6 @@
  * the heading visually.
  */
 
-import { RGBA } from "@opentui/core";
 import type { ThemeColors } from "../types.js";
 import type { BoxSpec } from "../render/spec.js";
 
@@ -52,9 +51,8 @@ export function headingToSpec(colors: ThemeColors, token: HeadingToken): BoxSpec
         kind: "text",
         chunks: [
           {
-            __isChunk: true,
             text: prefix + token.text,
-            fg: RGBA.fromHex(color),
+            fg: color,
             bold: true,
           },
         ],

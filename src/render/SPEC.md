@@ -57,11 +57,11 @@ then pairs each emitted block with its source span. The token adapter reshapes m
 into the format expected by the block renderers without parsing again. The
 legacy `marked` lexer in `src/rendering/segments.ts` serves tests, not stdout.
 
-`mountSpec` creates OpenTUI objects. `specsToAnsi` lays out rows and emits
-text or ANSI without starting a renderer, raw input, mouse capture or an
-alternate screen. The separation is not yet complete: shared text chunks
-still carry OpenTUI RGBA values. Moving color conversion into the TUI adapter
-would make that dependency unnecessary for stdout.
+Text chunks carry text, optional hex colors and style flags. Only `mountSpec`
+translates these into OpenTUI colors and attribute bits. `specsToAnsi` consumes
+the same chunks without mounting widgets. Neither stdout nor HTTP modules
+should import OpenTUI or the legacy lexer at runtime, even via re-exports.
+Stdout must not start raw input, mouse capture or an alternate screen.
 
 ## Stdout contract
 

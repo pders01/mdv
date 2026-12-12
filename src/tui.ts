@@ -15,7 +15,7 @@ import type { CliArgs } from "./cli.js";
 import { readContent, type DocumentSource } from "./source.js";
 import { extractThemeColors, resolveTheme } from "./theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
-import { createRenderNode } from "./rendering/index.js";
+import { createSpecRenderer } from "./rendering/index.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createMainContainer } from "./ui/container.js";
 import { createStatusBar } from "./ui/statusbar.js";
@@ -185,7 +185,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   }
 
   let renderNode = phaseSync("render-node:create", () =>
-    createRenderNode(renderer, themeColors, highlighterInstance, contentWidth, mermaidRenders),
+    createSpecRenderer(themeColors, highlighterInstance, contentWidth, mermaidRenders),
   );
 
   // Create markdown renderable. Reload paths mutate `markdown.content` rather
@@ -290,8 +290,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     if (width === contentWidth) return;
     contentWidth = width;
     const rebuild = () => {
-      renderNode = createRenderNode(
-        renderer,
+      renderNode = createSpecRenderer(
         themeColors,
         highlighterInstance,
         contentWidth,

@@ -5,7 +5,6 @@
  * unicode trickery.
  */
 
-import { RGBA } from "@opentui/core";
 import type { Token } from "marked";
 import type { ThemeColors, TextChunk } from "../types.js";
 import type { BoxSpec, TextSpec } from "../render/spec.js";
@@ -24,9 +23,8 @@ function inlineRowSpec(
 ): TextSpec {
   const text = tokens.map((t) => convertInlineToken(t, colors)?.segment.text ?? "").join("");
   const chunk: TextChunk = {
-    __isChunk: true,
     text,
-    fg: RGBA.fromHex(baseFg),
+    fg: baseFg,
     ...(bold ? { bold: true } : {}),
   };
   return { kind: "text", chunks: [chunk], source: null };

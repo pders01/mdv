@@ -8,7 +8,12 @@ import { at } from "../helpers/at.js";
 import { lexer } from "marked";
 import { codeToBlock } from "../../rendering/code.js";
 import type { HighlighterInstance } from "../../highlighting/shiki.js";
-import { TEST_COLORS, segmentAt, renderToBlocks, flattenToText } from "../helpers/render-harness.js";
+import {
+  TEST_COLORS,
+  segmentAt,
+  renderToBlocks,
+  flattenToText,
+} from "../helpers/render-harness.js";
 
 interface CodeToken {
   type?: string;
@@ -67,8 +72,7 @@ describe("codeToBlock without highlighter", () => {
 });
 
 describe("codeToBlock with mock highlighter", () => {
-  test("converts RGBA floats to correct hex colors", () => {
-    // Shiki returns colors as hex strings, which RGBA.fromHex converts to 0-1 floats
+  test("preserves Shiki hex colors", () => {
     const mock = createMockHighlighter([
       [
         { content: "const", color: "#ff0000" },

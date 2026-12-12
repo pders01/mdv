@@ -3,19 +3,16 @@
  */
 
 import type { Token } from "marked";
-import type { RGBA } from "@opentui/core";
 
 // =============================================================================
 // Highlighting Types
 // =============================================================================
 
-/**
- * Text chunk for syntax-highlighted code
- */
+/** Terminal text and optional style. Only the TUI adapter creates native colors. */
 export interface TextChunk {
-  __isChunk: true;
   text: string;
-  fg?: typeof RGBA.prototype;
+  /** CSS hex notation, including shorthand and alpha. */
+  fg?: string;
   bold?: boolean;
   italic?: boolean;
 }
@@ -165,12 +162,7 @@ export interface InlineHtmlState {
 /**
  * Styled text segment for paragraph rendering
  */
-export interface StyledSegment {
-  text: string;
-  fg: string;
-  bold: boolean;
-  italic: boolean;
-}
+export type StyledSegment = Required<TextChunk>;
 
 // =============================================================================
 // Render Block IR Types

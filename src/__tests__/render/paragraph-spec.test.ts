@@ -36,15 +36,11 @@ describe("paragraphToSpec", () => {
     expect(spec!.children[0]!.kind).toBe("text");
   });
 
-  it("converts theme-colored segments to RGBA-tagged chunks", () => {
-    const spec = paragraphToSpec(colors, plain("plain text"));
-    const text = spec!.children[0] as {
-      chunks: Array<{ text: string; fg?: { r: number; g: number; b: number } }>;
-    };
-    expect(text.chunks).toHaveLength(1);
-    expect(text.chunks[0]!.text).toBe("plain text");
-    // fg should be present (RGBA.fromHex result) — null check is enough; we
-    // don't snapshot the RGBA value because colors are theme-dependent.
-    expect(text.chunks[0]!.fg).toBeDefined();
+  it("keeps the original theme color in the Spec", () => {
+    const text = paragraphToSpec(colors, plain("plain text"))?.children[0];
+    expect(text).toMatchObject({
+      kind: "text",
+      chunks: [{ text: "plain text", fg: colors.fg }],
+    });
   });
 });

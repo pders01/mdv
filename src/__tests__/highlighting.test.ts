@@ -77,12 +77,13 @@ describe("shikiToChunks", () => {
     expect(chunks.length).toBeGreaterThan(0);
   });
 
-  test("chunks have __isChunk marker", () => {
+  test("chunks preserve Shiki hex colors without native style objects", () => {
     const code = "let y = 2;";
     const chunks = shikiToChunks(instance, code, "javascript");
 
     for (const chunk of chunks) {
-      expect(chunk.__isChunk).toBe(true);
+      expect(chunk).not.toHaveProperty("__isChunk");
+      if (chunk.fg !== undefined) expect(chunk.fg).toMatch(/^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i);
     }
   });
 

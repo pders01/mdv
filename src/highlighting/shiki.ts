@@ -8,7 +8,6 @@ import {
   type BundledLanguage,
   type BundledTheme,
 } from "shiki";
-import { RGBA } from "@opentui/core";
 import type { TextChunk, ThemeColors } from "../types.js";
 import { escapeHtml } from "../util/escape.js";
 
@@ -146,26 +145,7 @@ export async function loadLangsForContent(
 // Token Conversion
 // =============================================================================
 
-/**
- * Cache for RGBA color objects to avoid repeated parsing
- */
-const colorCache = new Map<string, ReturnType<typeof RGBA.fromHex>>();
-
-/**
- * Get cached RGBA color from hex string
- */
-function getCachedColor(hex: string): ReturnType<typeof RGBA.fromHex> {
-  let color = colorCache.get(hex);
-  if (!color) {
-    color = RGBA.fromHex(hex);
-    colorCache.set(hex, color);
-  }
-  return color;
-}
-
-/**
- * Convert Shiki tokens to OpenTUI TextChunks
- */
+/** Keep Shiki colors as hex strings until a terminal backend consumes them. */
 export function shikiToChunks(
   instance: HighlighterInstance,
   code: string,
@@ -178,7 +158,7 @@ export function shikiToChunks(
   const fallbackFg = colors?.fg ?? "#E1E4E8";
 
   if (!supportedLangs.includes(lang as BundledLanguage)) {
-    return [{ __isChunk: true, text: code, fg: getCachedColor(fallbackFg) }];
+    return [{ text: code, fg: fallbackFg }];
   }
 
   try {
@@ -192,9 +172,8 @@ export function shikiToChunks(
       const line = result.tokens[i]!;
       for (const token of line) {
         const chunk: TextChunk = {
-          __isChunk: true,
           text: token.content,
-          fg: getCachedColor(token.color || "#E1E4E8"),
+          fg: token.color || "#E1E4E8",
         };
         if (token.fontStyle) {
           if (token.fontStyle & 1) chunk.italic = true;
@@ -203,7 +182,7 @@ export function shikiToChunks(
         chunks.push(chunk);
       }
       if (i < result.tokens.length - 1) {
-        chunks.push({ __isChunk: true, text: "\n" });
+        chunks.push({ text: "\n" });
       }
     }
     return chunks;
@@ -212,7 +191,7 @@ export function shikiToChunks(
     if (process.env.DEBUG) {
       console.error(`Syntax highlighting failed for language '${lang}':`, error);
     }
-    return [{ __isChunk: true, text: code, fg: getCachedColor(fallbackFg) }];
+    return [{ text: code, fg: fallbackFg }];
   }
 }
 

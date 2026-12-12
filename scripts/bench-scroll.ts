@@ -21,7 +21,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
-import { createRenderNode } from "../src/rendering/index.js";
+import { createSpecRenderer } from "../src/rendering/index.js";
 import { prerenderMermaid } from "../src/rendering/mermaid.js";
 import { createMainContainer } from "../src/ui/container.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
     prerenderMermaid(content, { availableWidth: Math.max(20, flags.width - 4) }),
   );
   const renderNode = phaseSync("render-node:create", () =>
-    createRenderNode(renderer, themeColors, highlighter, flags.width - 2, mermaid.renders),
+    createSpecRenderer(themeColors, highlighter, flags.width - 2, mermaid.renders),
   );
   const markdown = phaseSync(
     "markdown:construct",

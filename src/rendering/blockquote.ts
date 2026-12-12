@@ -7,7 +7,6 @@
  * coloured bar plus a labelled header so the alert reads at a glance.
  */
 
-import { RGBA } from "@opentui/core";
 import type { ThemeColors, RenderBlock, TextChunk } from "../types.js";
 import type { BoxSpec, Spec } from "../render/spec.js";
 
@@ -121,9 +120,8 @@ function childTextChunks(colors: ThemeColors, child: ContentToken): TextChunk[] 
   }
   return [
     {
-      __isChunk: true,
       text,
-      fg: RGBA.fromHex(colors.gray),
+      fg: colors.gray,
       italic: true,
     },
   ];
@@ -137,23 +135,16 @@ function childTextChunks(colors: ThemeColors, child: ContentToken): TextChunk[] 
  * rendered child count matches the source-line span. Alert variants
  * replace the `[!KIND]` source line with an icon + label header.
  *
- * The 1:1 source-line ↔ child mapping lets `getRowLayout` in
- * `container.ts` find the right rendered row by index instead of falling
- * through to fractional uniform-divide — fixes cursor row drift on
- * multi-paragraph blockquotes.
- *
- * Attributes (bold / italic) are carried per-chunk rather than at the
- * TextRenderable level, so the spec stays kind-agnostic and the mounter
- * doesn't need a TextAttributes prop.
+ * This lets line measurement match a source row to a rendered child.
+ * Style individual chunks so a prefix and its text can differ.
  */
 export function blockquoteToSpec(colors: ThemeColors, token: ContentToken): BoxSpec {
   const alert = token.alertKind ? ALERT_STYLES[token.alertKind] : null;
   const barColor = alert ? colors[alert.color] : colors.purple;
-  const barRGBA = RGBA.fromHex(barColor);
 
   const barTextSpec = (): Spec => ({
     kind: "text",
-    chunks: [{ __isChunk: true, text: "│ ", fg: barRGBA }],
+    chunks: [{ text: "│ ", fg: barColor }],
     source: null,
   });
 
@@ -188,9 +179,8 @@ export function blockquoteToSpec(colors: ThemeColors, token: ContentToken): BoxS
     children.push(
       rowSpec([
         {
-          __isChunk: true,
           text: `${alert.icon} ${alert.label}`,
-          fg: barRGBA,
+          fg: barColor,
           bold: true,
         },
       ]),
@@ -212,9 +202,8 @@ export function blockquoteToSpec(colors: ThemeColors, token: ContentToken): BoxS
     children.push(
       rowSpec([
         {
-          __isChunk: true,
           text: extractBlockquoteText(token),
-          fg: RGBA.fromHex(colors.gray),
+          fg: colors.gray,
           italic: true,
         },
       ]),

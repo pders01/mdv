@@ -5,7 +5,6 @@
  * using _blockStates for accurate scroll-aware positioning.
  */
 
-import { RGBA } from "@opentui/core";
 import type { ThemeColors, TextChunk, StyledSegment, RenderBlock } from "../types.js";
 import { shikiToChunks, resolveLanguage, type HighlighterInstance } from "../highlighting/shiki.js";
 import type { BoxSpec, TextLine } from "../render/spec.js";
@@ -39,15 +38,7 @@ export function codeToBlock(
     const chunks = shikiToChunks(highlighterInstance, token.text, lang);
     segments = chunks.map((chunk) => ({
       text: chunk.text,
-      fg: chunk.fg
-        ? `#${Math.round(chunk.fg.r * 255)
-            .toString(16)
-            .padStart(2, "0")}${Math.round(chunk.fg.g * 255)
-            .toString(16)
-            .padStart(2, "0")}${Math.round(chunk.fg.b * 255)
-            .toString(16)
-            .padStart(2, "0")}`
-        : colors.fg,
+      fg: chunk.fg ?? colors.fg,
       bold: chunk.bold || false,
       italic: chunk.italic || false,
     }));
@@ -99,7 +90,7 @@ export function codeBlockToSpec(
   const chunks: TextChunk[] =
     lang && highlighterInstance
       ? shikiToChunks(highlighterInstance, token.text, lang)
-      : [{ __isChunk: true, text: token.text, fg: RGBA.fromHex(colors.fg) }];
+      : [{ text: token.text, fg: colors.fg }];
 
   // Build per-source-line breakdown so stage 4 can compute wrap height per
   // line without re-parsing chunks. Source lines are the content lines

@@ -2,7 +2,6 @@
  * List rendering with nesting support
  */
 
-import { RGBA } from "@opentui/core";
 import type { Token } from "marked";
 import type {
   ThemeColors,
@@ -14,19 +13,6 @@ import type {
 } from "../types.js";
 import { convertInlineToken } from "./text.js";
 import type { BoxSpec, Spec } from "../render/spec.js";
-
-/**
- * Convert styled segments to TextChunks for use with StyledText
- */
-function segmentsToChunks(segments: StyledSegment[]): TextChunk[] {
-  return segments.map((seg) => ({
-    __isChunk: true,
-    text: seg.text,
-    fg: seg.fg ? RGBA.fromHex(seg.fg) : undefined,
-    bold: seg.bold || undefined,
-    italic: seg.italic || undefined,
-  }));
-}
 
 /**
  * Convert inline tokens to styled segments (pure function, no OpenTUI dependency)
@@ -149,22 +135,19 @@ export function listToSpec(colors: ThemeColors, token: ListToken, depth: number 
     }
 
     const bulletText = itemMarker(token, index);
-    const chunks: TextChunk[] = [
-      { __isChunk: true, text: indent + bulletText + " ", fg: RGBA.fromHex(colors.cyan) },
-    ];
+    const chunks: TextChunk[] = [{ text: indent + bulletText + " ", fg: colors.cyan }];
 
     let hasContent = false;
     for (const pt of paragraphTokens) {
       const paraTokens = (pt as ParagraphToken)?.tokens;
       if (paraTokens) {
-        const segments = inlineTokensToSegments(colors, paraTokens);
-        chunks.push(...segmentsToChunks(segments));
+        chunks.push(...inlineTokensToSegments(colors, paraTokens));
         hasContent = true;
       }
     }
     if (!hasContent) {
       const itemText = item.text?.split("\n")[0] || "";
-      chunks.push({ __isChunk: true, text: itemText, fg: RGBA.fromHex(colors.fg) });
+      chunks.push({ text: itemText, fg: colors.fg });
     }
 
     const children: Spec[] = [{ kind: "text", chunks, source: null }];

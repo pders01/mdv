@@ -21,7 +21,7 @@ import { createTestRenderer } from "@opentui/core/testing";
 import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { MdvMarkdownRenderable } from "../src/ui/markdown.js";
 import { createHighlighterInstance } from "../src/highlighting/shiki.js";
-import { createRenderNode } from "../src/rendering/index.js";
+import { createSpecRenderer } from "../src/rendering/index.js";
 import { createMainContainer } from "../src/ui/container.js";
 
 interface CliFlags {
@@ -88,13 +88,7 @@ async function main(): Promise<void> {
   });
 
   const { container, scrollBox } = createMainContainer(renderer, content.split("\n"));
-  const renderNode = createRenderNode(
-    renderer,
-    themeColors,
-    highlighter,
-    flags.width - 2,
-    new Map(),
-  );
+  const renderNode = createSpecRenderer(themeColors, highlighter, flags.width - 2, new Map());
   renderer.root.add(container);
 
   // Path 1: construct a fresh MarkdownRenderable each iteration. Mirrors

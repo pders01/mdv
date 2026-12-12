@@ -2,8 +2,7 @@
  * Markdown table rendering
  */
 
-import { RGBA } from "@opentui/core";
-import type { ThemeColors, TableToken, StyledSegment, RenderBlock, TextChunk } from "../types.js";
+import type { ThemeColors, TableToken, StyledSegment, RenderBlock } from "../types.js";
 import {
   calculateColumnWidths,
   padCell,
@@ -115,20 +114,6 @@ export function tableToBlock(
 }
 
 /**
- * Convert styled segments to TextChunks — kept pure so tableToSpec can
- * build TextSpec children without touching OpenTUI.
- */
-function segmentsToChunks(segments: StyledSegment[]): TextChunk[] {
-  return segments.map((seg) => ({
-    __isChunk: true,
-    text: seg.text,
-    fg: seg.fg ? RGBA.fromHex(seg.fg) : undefined,
-    bold: seg.bold || undefined,
-    italic: seg.italic || undefined,
-  }));
-}
-
-/**
  * Build a pure Spec for a table. One column-flex BoxSpec wrapping:
  *   - header TextSpec
  *   - separator TextSpec
@@ -151,14 +136,13 @@ export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth
       wrapMode: "char",
       chunks: label
         ? [
-            { __isChunk: true, text: `${label}: `, fg: RGBA.fromHex(colors.cyan), bold: true },
-            { __isChunk: true, text, fg: RGBA.fromHex(colors.fg) },
+            { text: `${label}: `, fg: colors.cyan, bold: true },
+            { text, fg: colors.fg },
           ]
         : [
             {
-              __isChunk: true,
               text,
-              fg: RGBA.fromHex(header ? colors.cyan : colors.gray),
+              fg: header ? colors.cyan : colors.gray,
               bold: header,
             },
           ],
@@ -238,14 +222,13 @@ export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth
   };
 
   const children: Spec[] = [
-    { kind: "text", chunks: segmentsToChunks(rowToSegments(headerCells, true)), source: null },
+    { kind: "text", chunks: rowToSegments(headerCells, true), source: null },
     {
       kind: "text",
       chunks: [
         {
-          __isChunk: true,
           text: buildSeparatorLine(paddedWidths, layout),
-          fg: RGBA.fromHex(colors.gray),
+          fg: colors.gray,
         },
       ],
       source: null,
@@ -257,7 +240,7 @@ export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth
       row.map((c) => c.text),
       false,
     );
-    children.push({ kind: "text", chunks: segmentsToChunks(segs), source: null });
+    children.push({ kind: "text", chunks: segs, source: null });
   }
 
   return {

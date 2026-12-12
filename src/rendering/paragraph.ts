@@ -2,11 +2,9 @@
  * Paragraph rendering with inline HTML support
  */
 
-import { RGBA } from "@opentui/core";
 import type { Token } from "marked";
 import type {
   ThemeColors,
-  TextChunk,
   ParagraphToken,
   InlineHtmlState,
   StyledSegment,
@@ -275,19 +273,11 @@ export function paragraphToSpec(colors: ThemeColors, token: ParagraphToken): Box
   const segments = paragraphToSegments(colors, token);
   if (segments.length === 0) return null;
 
-  const chunks: TextChunk[] = segments.map((seg) => ({
-    __isChunk: true,
-    text: seg.text,
-    fg: seg.fg ? RGBA.fromHex(seg.fg) : undefined,
-    bold: seg.bold || undefined,
-    italic: seg.italic || undefined,
-  }));
-
   return {
     kind: "box",
     block: "paragraph",
     marginBottom: 1,
     source: null,
-    children: [{ kind: "text", chunks, source: null }],
+    children: [{ kind: "text", chunks: segments, source: null }],
   };
 }
