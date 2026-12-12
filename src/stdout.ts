@@ -1,7 +1,7 @@
 /** One-shot terminal rendering. No raw input, alternate screen, cursor controls, or UI lifecycle. */
-import { stat } from "node:fs/promises";
+import { readContent, type DocumentSource } from "./source.js";
 import type { BundledTheme } from "shiki";
-import { readContent, readStdinContent, type CliArgs } from "./cli.js";
+import type { CliArgs } from "./cli.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
 import { extractThemeColors } from "./theme/colors.js";
 import { resolveTheme } from "./theme/system.js";
@@ -54,17 +54,9 @@ export async function renderStdout(
   }
 }
 
-export async function startStdout(args: CliArgs): Promise<void> {
-  if (!args.filePath) throw new Error("--stdout requires a file or '-' for stdin");
-  let content: string;
-  if (args.filePath === "-") {
-    content = await readStdinContent();
-  } else {
-    const info = await stat(args.filePath);
-    if (!info.isFile())
-      throw new Error("--stdout requires a regular file; directories are not supported");
-    content = await readContent(args.filePath);
-  }
+export async function startStdout(args: CliArgs, source: DocumentSource): Promise<void> {
+  if (source.kind === "directory") throw new Error("--stdout requires a regular file or stdin");
+  const content = source.kind === "stdin" ? source.content : await readContent(source.path);
   const columns = process.stdout.isTTY ? process.stdout.columns : 80;
   const width = args.width ?? (Number.isSafeInteger(columns) && columns > 0 ? columns : 80);
   const color = stdoutColorEnabled(args.color, Boolean(process.stdout.isTTY));

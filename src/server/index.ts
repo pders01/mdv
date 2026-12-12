@@ -1,21 +1,9 @@
-/**
- * `mdv serve` HTTP server.
- *
- * Bun.serve replaces md's Express setup. Same goals as the old md package —
- * render markdown, list directories, serve static assets — but on the same
- * Shiki + marked + scanDirectory plumbing the TUI uses, so theming, exclude
- * rules, and parser version stay in lockstep across both modes.
- *
- * Code-block extensions (mermaid, future PlantUML/math/etc.) plug in via
- * the CodeAdapterRegistry. Each adapter declares its supported langs, its
- * render output, and any static assets the server should expose under
- * /_static. The server route layer stays ignorant of any specific adapter.
- */
-
+/** HTTP delivery for browser and print. A stdin snapshot has no filesystem root. */
 import { basename, dirname, join, resolve, relative, sep } from "path";
 import type { BundledTheme } from "shiki";
 
 import type { CliArgs } from "../cli.js";
+import { resolveInput, type DocumentSource } from "../source.js";
 import { scanDirectory, makeExclusionFilter, type FileTree } from "../fs/tree.js";
 import {
   createHighlighterInstance,
@@ -79,15 +67,12 @@ import faviconPath from "./assets/favicon.svg" with { type: "file" };
 import { collectKatexStaticAssets, katexHeadAssets } from "./assets/katex.js";
 
 interface ServerContext {
-  rootDir: string;
-  rootIsDirectory: boolean;
-  singleFilePath: string | null;
+  source: DocumentSource;
   highlighter: HighlighterInstance;
   themeCss: string;
   template: string;
   appCss: string;
   clientJs: string;
-  registry: CodeAdapterRegistry;
   /** One unified processor for the lifetime of the server — stateless between requests. */
   markdown: ReturnType<typeof createMarkdown>;
   excludes: string[];
@@ -105,28 +90,14 @@ interface ServerContext {
 }
 
 export interface ServerHandle {
+  readonly url: string;
   /** Close the HTTP server and stop the file watcher (if any). */
   stop(): void;
 }
 
-export async function startServer(args: CliArgs): Promise<ServerHandle> {
-  if (!args.filePath) {
-    console.error("mdv serve: missing path argument");
-    console.error("Usage: mdv serve [options] <file-or-directory>");
-    process.exit(1);
-  }
-
-  const targetPath = resolve(args.filePath);
-  const stat = await Bun.file(targetPath)
-    .stat()
-    .catch(() => null);
-  if (!stat) {
-    console.error(`mdv serve: path not found: ${targetPath}`);
-    process.exit(1);
-  }
-  const rootIsDirectory = stat.isDirectory();
-  const rootDir = rootIsDirectory ? targetPath : dirname(targetPath);
-  const singleFilePath = rootIsDirectory ? null : targetPath;
+export async function startServer(args: CliArgs, input?: DocumentSource): Promise<ServerHandle> {
+  const source = input ?? (await resolveInput(args));
+  const rootIsDirectory = source.kind === "directory";
 
   // Web UI supports dual-theme: when --theme=auto, ship both light and dark
   // and let the browser pick via prefers-color-scheme. Independent of the
@@ -178,15 +149,12 @@ export async function startServer(args: CliArgs): Promise<ServerHandle> {
   ]);
 
   const ctx: ServerContext = {
-    rootDir,
-    rootIsDirectory,
-    singleFilePath,
+    source,
     highlighter,
     themeCss,
     template,
     appCss,
     clientJs,
-    registry,
     markdown: createMarkdown(registry),
     excludes: args.exclude,
     headAssets: registry.collectHeadAssets() + "\n" + katexHeadAssets(),
@@ -242,22 +210,23 @@ export async function startServer(args: CliArgs): Promise<ServerHandle> {
     // just that path with the reconnect-on-close behavior matching tui.ts.
     if (rootIsDirectory) {
       const isExcluded = makeExclusionFilter(args.exclude);
-      watcher = startWatching(rootDir, { recursive: true, shouldIgnore: isExcluded }, () =>
+      watcher = startWatching(source.path, { recursive: true, shouldIgnore: isExcluded }, () =>
         broadcastReload(ctx),
       );
-    } else if (singleFilePath) {
-      watcher = startWatching(singleFilePath, { recursive: false }, () => broadcastReload(ctx));
+    } else if (source.kind === "file") {
+      watcher = startWatching(source.path, { recursive: false }, () => broadcastReload(ctx));
     }
   }
 
+  const url = `http://${server.hostname}:${server.port}`;
   if (!args.quiet) {
     const initialFileCount = rootIsDirectory
-      ? ((await scanDirectory(rootDir, { exclude: args.exclude }).catch(() => null))?.entries
+      ? ((await scanDirectory(source.path, { exclude: args.exclude }).catch(() => null))?.entries
           .length ?? 0)
       : 1;
     printBanner({
-      url: `http://${server.hostname}:${server.port}`,
-      rootDir,
+      url,
+      rootDir: source.kind === "stdin" ? "<stdin>" : source.path,
       rootIsDirectory,
       fileCount: initialFileCount,
       theme: isDual ? `auto (${themeSpec.light} / ${themeSpec.dark})` : primaryThemeName,
@@ -266,10 +235,11 @@ export async function startServer(args: CliArgs): Promise<ServerHandle> {
   }
 
   if (args.open) {
-    openUrl(`http://${server.hostname}:${server.port}`).catch(() => {});
+    openUrl(url).catch(() => console.error(`mdv: open ${url} in your browser`));
   }
 
   return {
+    url,
     stop() {
       watcher?.close();
       server.stop();
@@ -357,11 +327,17 @@ async function handleRequest(req: Request, ctx: ServerContext): Promise<Response
   const adapterAsset = ctx.staticAssets[pathname];
   if (adapterAsset) return await fileResponse(adapterAsset);
 
-  // Build a fresh tree on each request so newly created files appear without
-  // a server restart. scanDirectory is fast for typical doc trees.
-  const tree = ctx.rootIsDirectory
-    ? await scanDirectory(ctx.rootDir, { exclude: ctx.excludes }).catch(() => null)
-    : await singleFileTree(ctx.singleFilePath!);
+  // A piped document has no filesystem root. Only the snapshot and the
+  // explicit application assets above are available, even for an empty pipe.
+  if (ctx.source.kind === "stdin") {
+    if (pathname !== "/" && pathname !== "/stdin.md") return notFound();
+    return renderDocument(ctx, singleFileTree("stdin.md"), "stdin.md", ctx.source.content);
+  }
+
+  const tree =
+    ctx.source.kind === "directory"
+      ? await scanDirectory(ctx.source.path, { exclude: ctx.excludes }).catch(() => null)
+      : singleFileTree(ctx.source.path);
   if (!tree) return notFound();
 
   if (pathname === "/" || pathname === "") {
@@ -370,7 +346,7 @@ async function handleRequest(req: Request, ctx: ServerContext): Promise<Response
   }
 
   const requestedRel = pathname.replace(/^\/+/, "");
-  const resolved = resolveSafe(ctx.rootDir, requestedRel);
+  const resolved = resolveSafe(tree.rootDir, requestedRel);
   if (!resolved) return notFound();
 
   const fileStat = await Bun.file(resolved)
@@ -379,7 +355,7 @@ async function handleRequest(req: Request, ctx: ServerContext): Promise<Response
   if (!fileStat || fileStat.isDirectory()) return notFound();
 
   if (resolved.endsWith(".md")) {
-    const rel = relative(ctx.rootDir, resolved);
+    const rel = relative(tree.rootDir, resolved);
     return renderEntry(ctx, tree, rel);
   }
 
@@ -405,12 +381,21 @@ async function renderEntry(
   tree: FileTree,
   relativePath: string,
 ): Promise<Response> {
-  const fullPath = join(ctx.rootDir, relativePath);
+  const fullPath = join(tree.rootDir, relativePath);
   const source = await Bun.file(fullPath)
     .text()
     .catch(() => null);
   if (source == null) return notFound();
 
+  return renderDocument(ctx, tree, relativePath, source);
+}
+
+async function renderDocument(
+  ctx: ServerContext,
+  tree: FileTree,
+  relativePath: string,
+  source: string,
+): Promise<Response> {
   // Lazy-load any fence langs this file uses before the markdown pass —
   // the shiki adapter is sync and would fall back to plain text otherwise.
   await loadLangsForContent(ctx.highlighter, source);
@@ -418,7 +403,7 @@ async function renderEntry(
   const sidebar = renderSidebar(tree, relativePath);
   const page = renderTemplate(ctx, {
     title: relativePath,
-    fileName: basename(fullPath),
+    fileName: basename(relativePath),
     activePath: relativePath,
     sidebar,
     content: html,
@@ -432,7 +417,7 @@ function renderEmpty(ctx: ServerContext, tree: FileTree): Response {
     fileName: "",
     activePath: "",
     sidebar: renderSidebar(tree, null),
-    content: `<h1>No markdown files found</h1><p>Add some <code>.md</code> files to <code>${escapeHtml(ctx.rootDir)}</code> to get started.</p>`,
+    content: `<h1>No markdown files found</h1><p>Add some <code>.md</code> files to <code>${escapeHtml(tree.rootDir)}</code> to get started.</p>`,
   });
   return htmlResponse(page);
 }
@@ -450,11 +435,11 @@ function renderTemplate(
     themeVars: ctx.themeCss,
     headAssets: ctx.headAssets,
     focus: "content",
-    viewClass: `${ctx.print ? " mdv--print" : ""}${ctx.rootIsDirectory ? " mdv--directory" : ""}${ctx.containedTables ? " mdv--contained-tables" : ""}`,
+    viewClass: `${ctx.print ? " mdv--print" : ""}${ctx.source.kind === "directory" ? " mdv--directory" : ""}${ctx.containedTables ? " mdv--contained-tables" : ""}`,
     viewStyles: ctx.print
       ? `<style id="mdv-print-page">body.mdv--print { --mdv-paper-width: ${ctx.paper.width}; --mdv-paper-height: ${ctx.paper.height}; } @page { size: ${ctx.paper.cssName}; margin: 15mm 16mm; }</style>`
       : "",
-    rootName: escapeHtml(basename(ctx.rootDir)),
+    rootName: ctx.source.kind === "stdin" ? "stdin" : escapeHtml(basename(ctx.source.path)),
     activePath: escapeAttr(vars.activePath),
     fileName: escapeHtml(vars.fileName),
     sidebar: vars.sidebar,
@@ -479,7 +464,7 @@ function resolveSafe(rootDir: string, requested: string): string | null {
   return candidate;
 }
 
-async function singleFileTree(filePath: string): Promise<FileTree> {
+function singleFileTree(filePath: string): FileTree {
   const rootDir = dirname(filePath);
   return {
     rootDir,
@@ -528,5 +513,5 @@ async function openUrl(url: string): Promise<void> {
       : process.platform === "win32"
         ? ["cmd", "/c", "start", "", url]
         : ["xdg-open", url];
-  await Bun.spawn(argv).exited;
+  if ((await Bun.spawn(argv).exited) !== 0) throw new Error("Browser launch failed");
 }

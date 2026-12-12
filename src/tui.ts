@@ -4,20 +4,15 @@
  */
 
 import { basename, resolve } from "path";
-import { openSync, statSync, watch } from "fs";
+import { openSync, watch } from "fs";
 import { ReadStream } from "tty";
 import { createCliRenderer, BoxRenderable } from "@opentui/core";
 import { MdvMarkdownRenderable } from "./ui/markdown.js";
 import type { BundledTheme } from "shiki";
 
 // Local modules
-import {
-  type CliArgs,
-  showUsageError,
-  readContent,
-  hasStdinContent,
-  readStdinContent,
-} from "./cli.js";
+import type { CliArgs } from "./cli.js";
+import { readContent, type DocumentSource } from "./source.js";
 import { extractThemeColors, createSyntaxStyle, resolveTheme } from "./theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
 import { createRenderNode } from "./rendering/index.js";
@@ -39,62 +34,18 @@ import { phase, phaseSync, setPhaseEnabled, dumpPhases } from "./perf/phase.js";
  * Start the TUI viewer. The entry dispatcher in src/index.ts handles
  * help/version/list-themes flags before calling here.
  */
-export async function startTui(args: CliArgs): Promise<void> {
-  // =============================================================================
-  // Read Content (stdin or file or directory)
-  // =============================================================================
-
-  let content: string;
-  let isStdin = false;
-  let isDirectory = false;
-  let fileTree: Awaited<ReturnType<typeof scanDirectory>> | null = null;
-
-  try {
-    if (hasStdinContent()) {
-      // Read stdin content BEFORE creating renderer
-      content = await readStdinContent();
-      isStdin = true;
-    } else if (args.filePath) {
-      // Check if path is a directory
-      try {
-        const pathStat = statSync(args.filePath);
-        isDirectory = pathStat.isDirectory();
-      } catch {
-        // Not a valid path — will fail in readContent with a clear error
-      }
-
-      if (isDirectory) {
-        fileTree = await scanDirectory(args.filePath, { exclude: args.exclude });
-        if (fileTree.entries.length === 0) {
-          console.error(`No markdown files found in directory: ${args.filePath}`);
-          process.exit(1);
-        }
-        content = await readContent(fileTree.entries[0]!.path);
-      } else {
-        content = await readContent(args.filePath);
-      }
-    } else {
-      showUsageError();
-      process.exit(1);
-    }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Error: ${message}`);
-
-    // Provide helpful context for common file errors
-    if (args.filePath) {
-      if (message.includes("ENOENT") || message.includes("not found")) {
-        console.error(`File does not exist: ${args.filePath}`);
-      } else if (message.includes("EACCES") || message.includes("permission")) {
-        console.error(`Permission denied: ${args.filePath}`);
-      }
-    }
-
-    process.exit(1);
+export async function startTui(args: CliArgs, source: DocumentSource): Promise<void> {
+  const isStdin = source.kind === "stdin";
+  const isDirectory = source.kind === "directory";
+  const fileTree = isDirectory ? await scanDirectory(source.path, { exclude: args.exclude }) : null;
+  if (fileTree && !fileTree.entries.length) {
+    throw new Error(`No markdown files found in directory: ${fileTree.rootDir}`);
   }
+  const initialPath = isStdin ? null : (fileTree?.entries[0]?.path ?? source.path);
+  const content = isStdin ? source.content : await readContent(initialPath!);
 
-  // After reading piped stdin, reopen /dev/tty for keyboard input
-  if (isStdin) {
+  // Never interpret pipe contents as keys, even when a named path won.
+  if (isStdin || !process.stdin.isTTY) {
     if (process.platform === "win32") {
       console.error("Warning: Piped input on Windows may not support keyboard interaction");
     } else {
@@ -276,11 +227,7 @@ export async function startTui(args: CliArgs): Promise<void> {
   );
 
   // Create status bar
-  const initialFileName = isDirectory
-    ? basename(fileTree!.entries[0]!.path)
-    : isStdin
-      ? "stdin"
-      : basename(args.filePath!);
+  const initialFileName = initialPath ? basename(initialPath) : "stdin";
   const {
     statusBar,
     showNotification,
@@ -627,10 +574,10 @@ export async function startTui(args: CliArgs): Promise<void> {
   // File Watching (--watch mode)
   // =============================================================================
 
-  if (args.watch && !isStdin && !isDirectory && args.filePath) {
+  if (args.watch && source.kind === "file") {
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const DEBOUNCE_MS = 150;
-    const watchPath = args.filePath;
+    const watchPath = source.path;
 
     const reloadFile = async () => {
       try {

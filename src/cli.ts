@@ -244,7 +244,11 @@ export function parseCliArgs(argv: string[]): CliArgs {
   const serve = isServeSubcommand || (values.serve as boolean | undefined) === true || print;
   const filePath = (isServeSubcommand ? positionals[1] : positionals[0]) ?? null;
 
-  const portNum = Number.parseInt(values.port as string, 10);
+  const portValue = values.port as string;
+  const portNum = Number(portValue);
+  if (!/^\d+$/.test(portValue) || portNum > 65535) {
+    throw new Error("--port must be an integer from 0 to 65535");
+  }
   const stdout = values.stdout === true;
   const widthArg = values.width as string | undefined;
   const width = widthArg === undefined ? null : Number(widthArg);
@@ -260,6 +264,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
   }
   if (!stdout && (widthArg !== undefined || values.color !== undefined)) {
     throw new Error("--width and --color require --stdout");
+  }
+  if (!stdout && positionals.length > (isServeSubcommand ? 2 : 1)) {
+    throw new Error("expected one file, directory or '-' for stdin");
   }
   if (stdout) {
     if (serve) throw new Error("--stdout cannot be combined with serve, --serve, or --print");
@@ -286,7 +293,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     width,
     color,
     serve,
-    port: Number.isFinite(portNum) ? portNum : DEFAULT_PORT,
+    port: portNum,
     host: values.host as string,
     // Print view is browser-first, so it implies both serve mode and --open.
     open: ((values.open as boolean | undefined) ?? false) || print,
@@ -302,10 +309,12 @@ export function parseCliArgs(argv: string[]): CliArgs {
 // =============================================================================
 
 const USAGE = [
-  "Usage: mdv [options] <markdown-file|directory>",
-  "       mdv serve [options] <directory>",
+  "Usage: mdv [options] <file|directory|->",
+  "       mdv serve [options] <file|directory|->",
+  "       mdv --print [options] <file|directory|->",
   "       cat file.md | mdv [options]",
   "       mdv --stdout [--width <columns>] [--color <mode>] <file|->",
+  "With no input path, all views read redirected stdin. An explicit path takes priority.",
 ];
 
 /**
@@ -316,13 +325,16 @@ const USAGE = [
 const TUI_KEYS: ReadonlyArray<readonly [string, string]> = [
   ["Tab, Ctrl-h, Ctrl-l", "Switch panes"],
   ["\\", "Toggle sidebar"],
-  ["j/k, Enter", "Navigate and open files"],
+  ["↑/↓, j/k, Enter", "Navigate and open files"],
+  ["Home/End, gg/G", "First/last line"],
+  ["PgUp/PgDn, Space", "Page up/down, next page"],
+  ["q", "Quit"],
   ["Ctrl-d/u, Ctrl-f/b", "Scroll half/full page"],
   ["/, n, N", "Search and cycle matches"],
 ];
 
 const TAIL_INTRO = [
-  "Directory mode (TUI):",
+  "Terminal controls (pane shortcuts apply to directories):",
   "  Pass a directory to browse all markdown files with a sidebar.",
   "  Auto-excludes: node_modules, .git, vendor, dist, build, ...",
 ];
@@ -387,25 +399,4 @@ export async function listThemes(): Promise<void> {
   Object.keys(bundledThemes)
     .sort()
     .forEach((t) => console.log(`  ${t}`));
-}
-
-export function showUsageError(): void {
-  console.error(USAGE.join("\n"));
-  console.error("\nRun 'mdv --help' for more options");
-}
-
-export function hasStdinContent(): boolean {
-  return !process.stdin.isTTY;
-}
-
-export async function readStdinContent(): Promise<string> {
-  return await Bun.stdin.text();
-}
-
-export async function readContent(filePath: string): Promise<string> {
-  const file = Bun.file(filePath);
-  if (!(await file.exists())) {
-    throw new Error(`File not found: ${filePath}`);
-  }
-  return await file.text();
 }

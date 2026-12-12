@@ -157,7 +157,6 @@ describe("stdout CLI", () => {
 
   it("reports errors only on stderr", async () => {
     for (const values of [
-      ["--stdout"],
       ["--stdout", import.meta.dir],
       ["--stdout", "/nonexistent/mdv/file.md"],
       ["--stdout", "--width", "0", "-"],

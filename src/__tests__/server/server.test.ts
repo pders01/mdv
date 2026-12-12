@@ -1,7 +1,7 @@
 /**
  * End-to-end tests for `mdv serve` boot + routes.
  *
- * Boots the server against a fixture directory on a high port, hits a few
+ * Boots the server against a fixture directory on an ephemeral port, hits a few
  * routes, asserts shape. Each test gets a unique port to avoid flakes when
  * the suite runs in parallel.
  */
@@ -11,31 +11,22 @@ import { mkdir, mkdtemp, writeFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { startServer } from "../../server/index.js";
-import type { CliArgs } from "../../cli.js";
+import { parseCliArgs } from "../../cli.js";
 
 let tempDir: string;
 let port: number;
+let mainServer: Awaited<ReturnType<typeof startServer>>;
 
-const BASE_ARGS: CliArgs = {
-  theme: "github-dark",
-  filePath: null,
-  showHelp: false,
-  showVersion: false,
-  listThemes: false,
-  debug: false,
-  noMouse: false,
-  watch: false,
-  exclude: [],
-  noMermaid: false,
-  serve: true,
-  port: 0,
-  host: "localhost",
-  open: false,
-  print: false,
-  paper: "a4",
-  containedTables: false,
-  quiet: true,
-};
+const BASE_ARGS = parseCliArgs([
+  "bun",
+  "mdv",
+  "serve",
+  "--quiet",
+  "--port",
+  "0",
+  "--theme",
+  "github-dark",
+]);
 
 beforeAll(async () => {
   tempDir = await mkdtemp(join(tmpdir(), "mdv-server-test-"));
@@ -47,13 +38,12 @@ beforeAll(async () => {
   await writeFile(join(tempDir, "guide", "intro.md"), "# Intro\n\nNested doc.\n");
   await writeFile(join(tempDir, "guide", "skip.txt"), "not markdown");
 
-  // Pick an ephemeral port; Bun.serve with port 0 works but startServer
-  // logs the chosen one. We assign a high range here to keep CI simple.
-  port = 4380 + Math.floor(Math.random() * 100);
-  await startServer({ ...BASE_ARGS, filePath: tempDir, port });
+  mainServer = await startServer({ ...BASE_ARGS, filePath: tempDir });
+  port = Number(new URL(mainServer.url).port);
 });
 
 afterAll(async () => {
+  mainServer.stop();
   await rm(tempDir, { recursive: true, force: true });
 });
 
@@ -134,15 +124,13 @@ describe("server routes", () => {
   });
 
   test("contained-tables option adds the corresponding body class", async () => {
-    const containedPort = port + 200;
     const handle = await startServer({
       ...BASE_ARGS,
       filePath: tempDir,
-      port: containedPort,
       containedTables: true,
     });
     try {
-      const html = await (await fetch(`http://localhost:${containedPort}/`)).text();
+      const html = await (await fetch(handle.url)).text();
       expect(html).toContain("mdv--contained-tables");
     } finally {
       handle.stop();
@@ -150,15 +138,13 @@ describe("server routes", () => {
   });
 
   test("print view emits its page class and light theme", async () => {
-    const printPort = port + 100;
     const handle = await startServer({
       ...BASE_ARGS,
       filePath: tempDir,
-      port: printPort,
       print: true,
     });
     try {
-      const res = await fetch(`http://localhost:${printPort}/`);
+      const res = await fetch(handle.url);
       const html = await res.text();
       expect(html).toContain("mdv--print mdv--directory");
       expect(html).toContain("--mdv-paper-width: 210mm");

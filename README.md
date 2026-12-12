@@ -90,6 +90,18 @@ mdv -e drafts -e tmp ./docs
 mdv --list-themes
 ```
 
+All views accept a named file, `-` for stdin, or a pipe without an input path.
+An explicit path takes priority over redirected stdin. A pipe supplies one
+snapshot: `--watch` requires a file or directory. In the browser and print
+views, mdv serves the snapshot from memory without exposing the current
+directory. Relative files such as local images are not available in that mode.
+Stop the server with Ctrl-C.
+
+```sh
+git show HEAD:README.md | mdv --print
+git show HEAD:README.md | mdv serve -
+```
+
 ## Stdout Mode
 
 Use `--stdout` for one-shot terminal output, shell pipelines, or a pager:
@@ -105,7 +117,7 @@ This mode shares the TUI's Markdown rendering rules, theme palette, Shiki syntax
 
 Width defaults to the terminal's columns, or **80** when redirected. Override it with `--width <positive integer>`. `--color auto` (the default) enables truecolor ANSI only on a terminal, honors `NO_COLOR` and `FORCE_COLOR` (`0` disables), and emits plain text when redirected. Explicit `always` or `never` overrides those environment variables. `--theme auto` uses the same system-appearance detection as the TUI.
 
-Pass one regular file or `-` for stdin. Empty input produces no output. Directories, `--watch`, and browser/server options are rejected; errors go to stderr. Stdout mode is never selected automatically, does not enter the alternate screen, and does not capture keyboard or mouse input. `--print` remains the browser print view.
+Pass one regular file or use stdin. Empty input produces no output. Directories, `--watch`, and browser/server options are rejected; errors go to stderr. Stdout mode is never selected automatically, does not enter the alternate screen, and does not capture keyboard or mouse input. `--print` remains the browser print view.
 
 ## Directory Browsing
 

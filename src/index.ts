@@ -19,15 +19,17 @@ async function main(): Promise<void> {
     return;
   }
 
+  const { resolveInput } = await import("./source.js");
+  const source = await resolveInput(args);
   if (args.stdout) {
     const { startStdout } = await import("./stdout.js");
-    await startStdout(args);
+    await startStdout(args, source);
   } else if (args.serve) {
     const { startServer } = await import("./server/index.js");
-    await startServer(args);
+    await startServer(args, source);
   } else {
     const { startTui } = await import("./tui.js");
-    await startTui(args);
+    await startTui(args, source);
   }
 }
 
