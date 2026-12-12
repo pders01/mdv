@@ -1,6 +1,4 @@
                                                                                █
-                                                                               █
-                                                                               █
  Wide-table stress fixtures                                                    █
                                                                                █
  These tables intentionally exceed common desktop widths. Use them to check    █
@@ -9,13 +7,11 @@
  tested at 120, 160, and 240 columns.                                          █
                                                                                █
                                                                                █
+ Many moderately wide columns (roughly 220+ terminal cells)                    █
                                                                                █
- Many moderately wide columns (roughly 220+ terminal cells)                    ▀
-                                                                                
-                                                                                
- 12 fields                                                                      
- ────────────────                                                               
- Service name: customer-profile-api                                             
+ 12 fields                                                                     █
+ ────────────────                                                              █
+ Service name: customer-profile-api                                            ▀
  Deployment region: us-west-2 production                                        
  Runtime version: Node.js 22.14 LTS                                             
  Database engine: PostgreSQL 16.8                                               
@@ -38,3 +34,7 @@
  Incident contact: revenue-infra-oncall                                         
  Last deployment: 2026-05-13 18:07 UTC                                          
  Current status: degraded, investigating                                        
+ Replication mode: asynchronous cross-region                                    
+ Data residency: European Union                                                 
+                                                                                
+ Service name: search-index-maintainer                                          

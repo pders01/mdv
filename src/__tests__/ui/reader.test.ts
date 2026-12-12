@@ -11,6 +11,7 @@ test("the terminal owns prose color while code still follows the chosen theme", 
   const ctx = await createTestRenderer({ width: 90, height: 45 });
   try {
     const source = [
+      "[hidden]: https://example.org",
       "# Title",
       "## Section",
       "Plain **bold** *em* [link](https://site.test) `inline`",
@@ -25,7 +26,13 @@ test("the terminal owns prose color while code still follows the chosen theme", 
     for (const fg of ["#ff0000", "#00ff00"]) {
       md.setRenderNode(createReaderRenderer({ ...colors, fg }, undefined, 88));
       await ctx.renderOnce();
-      const spans = ctx.captureSpans().lines.flatMap((line) => line.spans);
+      const frame = ctx.captureSpans();
+      const row = (word: string) =>
+        frame.lines.findIndex((line) => line.spans.some((s) => s.text.trim() === word));
+      expect(row("Title")).toBe(0);
+      expect(row("Section")).toBe(3);
+      expect(row("Plain")).toBe(5);
+      const spans = frame.lines.flatMap((line) => line.spans);
       const span = (text: string) => spans.find((s) => s.text.trim() === text);
       expect(span("Title")?.attributes).toBe(TextAttributes.BOLD | TextAttributes.UNDERLINE);
       expect(span("Section")?.attributes).toBe(TextAttributes.BOLD);

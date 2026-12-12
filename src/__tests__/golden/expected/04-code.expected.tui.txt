@@ -1,12 +1,9 @@
                                                                                █
-                                                                               █
-                                                                               █
  Code blocks                                                                   █
                                                                                █
  Inline code and code with `backticks` inside.                                 █
                                                                                █
  Plain fence:                                                                  █
-                                                                               █
                                                                                █
                                                                                █
   plain text                                                                   █
@@ -16,18 +13,16 @@
  TypeScript:                                                                   █
                                                                                █
                                                                                █
-                                                                               ▀
-  interface Foo {                                                               
-    bar: string;                                                                
-    baz?: number;                                                               
-  }                                                                             
-                                                                                
-  const f: Foo = { bar: "hello" };                                              
-  console.log(f.bar);                                                           
+  interface Foo {                                                              █
+    bar: string;                                                               █
+    baz?: number;                                                              █
+  }                                                                            █
+                                                                               █
+  const f: Foo = { bar: "hello" };                                             █
+  console.log(f.bar);                                                          ▀
                                                                                 
                                                                                 
  JavaScript:                                                                    
-                                                                                
                                                                                 
                                                                                 
   function add(a, b) {                                                          
@@ -38,3 +33,8 @@
  Bash:                                                                          
                                                                                 
                                                                                 
+  echo "hello"                                                                  
+  ls -la                                                                        
+                                                                                
+                                                                                
+ Indented code block (4-space indent):                                          

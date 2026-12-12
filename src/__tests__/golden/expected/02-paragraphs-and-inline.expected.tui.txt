@@ -1,6 +1,4 @@
                                                                                 
-                                                                                
-                                                                                
  Inline content                                                                 
                                                                                 
  A plain paragraph with bold, italic, bold italic, strike, and inline code.     
@@ -32,6 +30,8 @@
  Entities: © &   # ".                                                           
                                                                                 
  Mixed inline: see code() in bold with link (url) inside.                       
+                                                                                
+                                                                                
                                                                                 
                                                                                 
                                                                                 

@@ -1,6 +1,4 @@
                                                                                █
-                                                                               █
-                                                                               █
  Marked                                                                        █
                                                                                █
  npm (https://www.npmjs.com/package/marked)                                    █
@@ -9,21 +7,18 @@
  github actions (https://github.com/markedjs/marked/actions)                   █
  snyk (https://snyk.io/test/npm/marked)                                        █
                                                                                █
-                                                                                
- • ⚡ built for speed                                                           
- • ⬇️ low-level compiler for parsing markdown without caching or blocking for   
- long periods of time                                                           
- • ⚖️ light-weight while implementing all markdown features from the supported  
+ • ⚡ built for speed                                                          █
+ • ⬇️ low-level compiler for parsing markdown without caching or blocking for  █
+ long periods of time                                                          █
+ • ⚖️ light-weight while implementing all markdown features from the supported █
  flavors & specifications                                                       
  • 🌐 works in a browser, on a server, or from a command line interface (CLI)   
-                                                                                
                                                                                 
                                                                                 
  Demo                                                                           
                                                                                 
  Checkout the demo page (https://marked.js.org/demo/) to see marked in action   
  ⛹️                                                                             
-                                                                                
                                                                                 
                                                                                 
  Docs                                                                           
@@ -33,8 +28,13 @@
                                                                                 
  Also read about:                                                               
                                                                                 
-                                                                                
  • Options (https://marked.js.org/using_advanced)                               
  • Extensibility (https://marked.js.org/using_pro)                              
                                                                                 
+                                                                                
+ Compatibility                                                                  
+                                                                                
+ Node.js: Only current and LTS (https://nodejs.org/en/about/releases/) Node.js  
+ versions are supported. End of life Node.js versions may become incompatible   
+ with Marked at any point in time.                                              
                                                                                 

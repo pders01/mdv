@@ -2,12 +2,14 @@
 import type { Token } from "marked";
 import type { ParsedDocument } from "../markdown.js";
 import { documentBlocks } from "../util/mdast-to-marked.js";
-import type { Spec } from "./spec.js";
+import type { BlockTag, Spec } from "./spec.js";
 
 export interface RenderNodeContext {
   conceal: boolean;
   /** Zero-based source line of the block, used to map wrapped code back to the file. */
   sourceLineStart: number;
+  /** The preceding visible block, skipping hidden definitions and frontmatter. */
+  previousBlock?: BlockTag;
 }
 
 export type RenderNode = (token: Token, context: RenderNodeContext) => Spec | null | undefined;
@@ -28,6 +30,7 @@ export function layoutDocument(
     if (!spec) continue;
     spec.source = { start, end };
     specs.push(spec);
+    if (spec.kind === "box" && spec.block) context.previousBlock = spec.block;
   }
   return specs;
 }

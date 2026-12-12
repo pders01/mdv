@@ -1,6 +1,4 @@
                                                                                 
-                                                                                
-                                                                                
  Wiki Links                                                                     
                                                                                 
  Plain wiki link: Other Page (#/page/other_page) points to a related note.      
@@ -12,6 +10,8 @@
                                                                                 
  Multiple in a paragraph: refer to Concept A (#/page/concept_a), Concept B (#/  
  page/concept_b), or Concept C (#/page/concept_c) for details.                  
+                                                                                
+                                                                                
                                                                                 
                                                                                 
                                                                                 

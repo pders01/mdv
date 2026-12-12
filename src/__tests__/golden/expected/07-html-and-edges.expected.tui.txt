@@ -1,6 +1,4 @@
                                                                                █
-                                                                               █
-                                                                               █
  HTML and edge cases                                                           █
                                                                                █
  Block HTML:                                                                   █
@@ -17,12 +15,9 @@
                                                                                █
  Horizontal rules:                                                             █
                                                                                █
-                                                                               █
  ────────────────────────────────────────────────────────────────────────────  █
                                                                                █
-                                                                               █
  ────────────────────────────────────────────────────────────────────────────  █
-                                                                               █
                                                                                █
  ────────────────────────────────────────────────────────────────────────────  █
                                                                                █
@@ -32,9 +27,14 @@
                                                                                █
  Para two (after multiple blank lines).                                        █
                                                                                █
- Inline link with title containing entities: foo (url).                         
-                                                                                
- Link with parens in URL: link (https://example.com/(group)/x).                 
-                                                                                
- Link with bracket in label: foo [bar] (url).                                   
-                                                                                
+ Inline link with title containing entities: foo (url).                        █
+                                                                               █
+ Link with parens in URL: link (https://example.com/(group)/x).                █
+                                                                               █
+ Link with bracket in label: foo [bar] (url).                                  █
+                                                                               █
+ Code span with leading/trailing space: code.                                  █
+                                                                               █
+ Code span with backtick: `.                                                   █
+                                                                               █
+ Reference at end of doc:                                                       

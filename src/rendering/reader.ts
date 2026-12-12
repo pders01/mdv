@@ -43,6 +43,14 @@ export function createReaderRenderer(
   return (token, context) => {
     const spec = render(token, context);
     if (spec?.kind !== "box") return spec;
+    // Each gap belongs to the following block. Stacking top and bottom
+    // margins used to leave three empty rows between sections.
+    if (spec.block) {
+      const section = token.type === "heading" && token.depth <= 2;
+      spec.marginTop = !context.previousBlock ? 0 : section ? 2 : 1;
+      spec.marginBottom = 0;
+    }
+
     // Leave the parent wide. A narrow child shares its left edge with the
     // next table, code block or diagram, without shrinking their budget.
     if (spec.block !== "code" && spec.block !== "table" && spec.block !== "html-table") {

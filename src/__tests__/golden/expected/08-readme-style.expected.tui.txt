@@ -1,27 +1,20 @@
                                                                                █
-                                                                               █
-                                                                               █
  mdv                                                                           █
-                                                                               █
                                                                                █
    │ A terminal markdown viewer with vim keybindings.                          █
                                                                                █
                                                                                █
-                                                                               █
  Features                                                                      █
                                                                                █
+ • Syntax highlighting via Shiki (https://shiki.style/)                        █
+ • Vim-style keybindings: j/k, gg/G, Ctrl-d/Ctrl-u, yy, V, /, n/N              █
+ • Mouse support (click, drag, scroll)                                         █
+ • File tree sidebar for directory mode                                        █
+ • Watch mode (--watch) for live reload                                        █
+ • Web UI via mdv serve                                                        █
                                                                                █
- • Syntax highlighting via Shiki (https://shiki.style/)                         
- • Vim-style keybindings: j/k, gg/G, Ctrl-d/Ctrl-u, yy, V, /, n/N               
- • Mouse support (click, drag, scroll)                                          
- • File tree sidebar for directory mode                                         
- • Watch mode (--watch) for live reload                                         
- • Web UI via mdv serve                                                         
-                                                                                
-                                                                                
-                                                                                
+                                                                               █
  Install                                                                        
-                                                                                
                                                                                 
                                                                                 
   # from source                                                                 
@@ -34,7 +27,14 @@
  example/mdv/releases).                                                         
                                                                                 
                                                                                 
-                                                                                
  Usage                                                                          
                                                                                 
+                                                                                
+  mdv README.md           # view a single file                                  
+  mdv ./docs              # browse a directory                                  
+  mdv --watch README.md   # live-reload on save                                 
+  mdv serve ./docs        # serve as a web UI                                   
+                                                                                
+                                                                                
+ ### Keybindings                                                                
                                                                                 

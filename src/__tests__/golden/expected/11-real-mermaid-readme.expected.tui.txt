@@ -1,7 +1,6 @@
                                                                                █
-                                                                               █
- Mermaid                                                                        
-                                                                                
+ Mermaid                                                                       █
+                                                                               ▀
                                                                                 
  Generate diagrams from markdown-like text.                                     
                                                                                 
@@ -38,3 +37,4 @@
  Thanks to all involved, people committing pull requests, people answering      
  questions! 🙏                                                                  
                                                                                 
+ [Banner for ] (https://mermaid.js.org/landing/)                                

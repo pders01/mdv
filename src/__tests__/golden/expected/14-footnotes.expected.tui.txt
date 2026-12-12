@@ -1,6 +1,4 @@
                                                                                 
-                                                                                
-                                                                                
  Footnotes                                                                      
                                                                                 
  A paragraph with a single footnote[1] in the middle.                           
@@ -10,7 +8,6 @@
  Repeat references work too: see [1] again.                                     
                                                                                 
                                                                                 
-                                                                                
  Definitions                                                                    
                                                                                 
  [1] First footnote — short.                                                    
@@ -18,6 +15,9 @@
  [2] Second one.                                                                
                                                                                 
  [3] Third footnote with inline formatting and a link (https://example.com).    
+                                                                                
+                                                                                
+                                                                                
                                                                                 
                                                                                 
                                                                                 
