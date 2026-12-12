@@ -77,7 +77,7 @@ describe("CodeAdapterRegistry asset collection", () => {
 describe("MermaidAdapter", () => {
   test('renders mermaid fences as <pre class="mermaid">', () => {
     const r = new CodeAdapterRegistry();
-    r.register(createMermaidAdapter({ themeName: "github-dark" }));
+    r.register(createMermaidAdapter());
     r.register(createShikiAdapter(highlighter));
     const html = renderMarkdown(r, "```mermaid\nflowchart TD\n  A --> B\n```\n");
     expect(html).toContain('<pre class="mermaid">');
@@ -88,7 +88,7 @@ describe("MermaidAdapter", () => {
 
   test("escapes angle brackets in mermaid source", () => {
     const r = new CodeAdapterRegistry();
-    r.register(createMermaidAdapter({ themeName: "github-dark" }));
+    r.register(createMermaidAdapter());
     r.register(createShikiAdapter(highlighter));
     const html = renderMarkdown(r, "```mermaid\nA --> <script>\n```\n");
     expect(html).not.toContain("<script>");
@@ -97,7 +97,7 @@ describe("MermaidAdapter", () => {
   });
 
   test("body assets reference the local bundle URL, not a CDN", () => {
-    const adapter = createMermaidAdapter({ themeName: "github-dark" });
+    const adapter = createMermaidAdapter();
     expect(adapter.bodyAssets).toBeDefined();
     expect(adapter.bodyAssets).toContain(MERMAID_BUNDLE_URL);
     expect(adapter.bodyAssets).not.toContain("cdn.");
@@ -105,30 +105,24 @@ describe("MermaidAdapter", () => {
   });
 
   test("registers the mermaid bundle as a static asset", () => {
-    const adapter = createMermaidAdapter({ themeName: "github-dark" });
+    const adapter = createMermaidAdapter();
     expect(adapter.staticAssets).toBeDefined();
     expect(Object.keys(adapter.staticAssets!)).toContain(MERMAID_BUNDLE_URL);
   });
 
-  test("picks dark mermaid theme for dark Shiki themes", () => {
-    const dark = createMermaidAdapter({ themeName: "github-dark" });
-    expect(dark.bodyAssets).toContain('"dark"');
-    const dracula = createMermaidAdapter({ themeName: "dracula" });
-    expect(dracula.bodyAssets).toContain('"dark"');
-  });
-
-  test("picks default mermaid theme for light Shiki themes", () => {
-    const light = createMermaidAdapter({ themeName: "github-light" });
-    expect(light.bodyAssets).toContain('"default"');
+  test("paper diagrams stay light regardless of system appearance", () => {
+    const paper = createMermaidAdapter("paper");
+    expect(paper.bodyAssets).toContain('const theme = "default"');
+    expect(paper.bodyAssets).not.toContain("matchMedia");
   });
 
   test("lazy-loads mermaid only when a page has mermaid blocks", () => {
-    const adapter = createMermaidAdapter({ themeName: "github-dark" });
+    const adapter = createMermaidAdapter();
     expect(adapter.bodyAssets).toContain('document.querySelector("pre.mermaid")');
   });
 
   test("dual mode picks theme from prefers-color-scheme on the client", () => {
-    const adapter = createMermaidAdapter({ themeName: "github-dark", dual: true });
+    const adapter = createMermaidAdapter();
     // Loader must defer theme choice to the browser, not bake one in.
     expect(adapter.bodyAssets).toContain('matchMedia("(prefers-color-scheme: dark)")');
     expect(adapter.bodyAssets).toContain('mq.matches ? "dark" : "default"');
@@ -137,7 +131,7 @@ describe("MermaidAdapter", () => {
   });
 
   test("dual mode does not bake a fixed theme name into the loader", () => {
-    const adapter = createMermaidAdapter({ themeName: "github-dark", dual: true });
+    const adapter = createMermaidAdapter();
     // Single-mode bakes `theme: "dark"` / `"default"`. Dual must not.
     expect(adapter.bodyAssets).not.toMatch(/theme:\s*"(dark|default)"/);
   });

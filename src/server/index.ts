@@ -5,8 +5,9 @@ import { createHtmlRenderer, type HtmlRenderer } from "../html/renderer.js";
 import type { CliArgs } from "../cli.js";
 import { resolveInput, type DocumentSource } from "../source.js";
 import { scanDirectory, makeExclusionFilter, type FileTree } from "../fs/tree.js";
+import { documentStyles } from "../html/styles.js";
 import { renderSidebar } from "./sidebar.js";
-import { escapeHtml, escapeAttr } from "../util/escape.js";
+import { escapeHtml } from "../util/escape.js";
 import { printBanner, logAccess } from "./log.js";
 import { startWatching, type FileWatcher } from "./watch.js";
 
@@ -79,15 +80,12 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
   const rootIsDirectory = source.kind === "directory";
 
   const paper = resolvePaperSize(args.paper);
-  const html = await createHtmlRenderer({
-    dialect: args.dialect,
-    theme: args.print ? "github-light" : args.theme,
-    noMermaid: args.noMermaid,
-  });
+  const html = await createHtmlRenderer(args, args.print ? "print" : "hosted");
   const { registry, mermaid } = html;
   const extended = args.dialect === "extended";
-  const [template, appCss, clientJs] = await Promise.all([
+  const [template, styles, appCss, clientJs] = await Promise.all([
     Bun.file(templatePath).text(),
+    documentStyles(args.print),
     Bun.file(appCssPath).text(),
     Bun.file(clientJsPath).text(),
   ]);
@@ -96,7 +94,7 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
     source,
     html,
     template,
-    appCss,
+    appCss: styles + appCss,
     clientJs,
     excludes: args.exclude,
     headAssets: registry.collectHeadAssets() + (extended ? "\n" + katexHeadAssets() : ""),
@@ -342,12 +340,9 @@ async function renderDocument(
   source: string,
 ): Promise<Response> {
   const html = await ctx.html.render(source);
-  const sidebar = renderSidebar(tree, relativePath);
   const page = renderTemplate(ctx, {
     title: relativePath,
-    fileName: basename(relativePath),
-    activePath: relativePath,
-    sidebar,
+    sidebar: ctx.source.kind === "directory" ? renderSidebar(tree, relativePath) : "",
     content: html,
   });
   return htmlResponse(page);
@@ -356,8 +351,6 @@ async function renderDocument(
 function renderEmpty(ctx: ServerContext, tree: FileTree): Response {
   const page = renderTemplate(ctx, {
     title: "mdv",
-    fileName: "",
-    activePath: "",
     sidebar: renderSidebar(tree, null),
     content: `<h1>No markdown files found</h1><p>Add some <code>.md</code> files to <code>${escapeHtml(tree.rootDir)}</code> to get started.</p>`,
   });
@@ -366,7 +359,7 @@ function renderEmpty(ctx: ServerContext, tree: FileTree): Response {
 
 function renderTemplate(
   ctx: ServerContext,
-  vars: { title: string; fileName: string; activePath: string; sidebar: string; content: string },
+  vars: { title: string; sidebar: string; content: string },
 ): string {
   // String.replace with a string second arg interprets $&, $', $`, $$ — which
   // means rendered markdown containing those sequences would mangle the
@@ -374,16 +367,12 @@ function renderTemplate(
   // are inserted literally regardless of content.
   const slots: Record<string, string> = {
     title: escapeHtml(vars.title || "mdv"),
-    themeVars: ctx.html.themeCss,
+    colorScheme: ctx.print ? "light" : "light dark",
     headAssets: ctx.headAssets,
-    focus: "content",
     viewClass: `${ctx.print ? " mdv--print" : ""}${ctx.source.kind === "directory" ? " mdv--directory" : ""}${ctx.containedTables ? " mdv--contained-tables" : ""}`,
     viewStyles: ctx.print
-      ? `<style id="mdv-print-page">body.mdv--print { --mdv-paper-width: ${ctx.paper.width}; --mdv-paper-height: ${ctx.paper.height}; } @page { size: ${ctx.paper.cssName}; margin: 15mm 16mm; }</style>`
+      ? `<style id="mdv-print-page">body.mdv--print { --mdv-paper-width: ${ctx.paper.width}; --mdv-paper-height: ${ctx.paper.height}; } @page { size: ${ctx.paper.cssName}; }</style>`
       : "",
-    rootName: ctx.source.kind === "stdin" ? "stdin" : escapeHtml(basename(ctx.source.path)),
-    activePath: escapeAttr(vars.activePath),
-    fileName: escapeHtml(vars.fileName),
     sidebar: vars.sidebar,
     content: vars.content,
     bodyAssets: ctx.bodyAssets,

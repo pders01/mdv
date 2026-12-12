@@ -1,8 +1,6 @@
 /*
- * Client-side TUI-parity keymap for `mdv serve`.
- *
- * Mirrors src/input/keyboard.ts and src/input/pane-keyboard.ts: vim motions,
- * `/` search, `\` sidebar toggle, Tab/Ctrl-h/Ctrl-l pane focus.
+ * Optional Vim motions for hosted documents. Let the browser own Tab, text
+ * editing, modified shortcuts, selection, and native document scrolling.
  *
  * Pure DOM, no framework. Server-rendered HTML stays usable with JS off
  * (links still navigate); this script only adds keyboard ergonomics on top.
@@ -12,15 +10,8 @@
   "use strict";
 
   const body = document.body;
-  const printMode = body.classList.contains("mdv--print");
-  const printDirectoryMode = printMode && body.classList.contains("mdv--directory");
-  const paneNavigationEnabled = !printMode || printDirectoryMode;
   const content = document.getElementById("content");
-  const sidebar = document.getElementById("sidebar");
-  const prose = document.getElementById("prose");
-  const statusbar = document.getElementById("statusbar");
-  const modeEl = document.getElementById("status-mode");
-  const posEl = document.getElementById("status-pos");
+  const sidebar = document.querySelector("body > details.mdv-sidebar");
   const notifyEl = document.getElementById("status-notify");
   const searchEl = document.getElementById("search");
   const searchInput = document.getElementById("search-input");
@@ -32,8 +23,10 @@
   // lives on the <li> so CSS `parent[data-cursor] > .mdv-sidebar__entry`
   // selectors apply correctly. The <ul role="tree"> is the focusable element
   // and holds aria-activedescendant per the ARIA tree pattern.
-  const sidebarTree = sidebar.querySelector(".mdv-sidebar__tree");
-  const sidebarEntries = Array.from(sidebar.querySelectorAll(".mdv-sidebar__node--file"));
+  const sidebarTree = sidebar?.querySelector(".mdv-sidebar__tree");
+  const sidebarEntries = Array.from(
+    sidebarTree?.querySelectorAll(".mdv-sidebar__node--file") ?? [],
+  );
 
   // ============================== state ==============================
 
@@ -41,9 +34,6 @@
   let focus = "content";
   let cursorIndex = sidebarEntries.findIndex((li) => li.getAttribute("aria-current") === "page");
   if (cursorIndex < 0) cursorIndex = 0;
-
-  /** "normal" | "search" — visual line mode is intentionally not ported */
-  let mode = "normal";
 
   /** g pending-prefix state for `gg` motion */
   let gPending = false;
@@ -69,29 +59,9 @@
 
   // ============================== utilities ==============================
 
-  function setMode(next) {
-    mode = next;
-    statusbar.classList.remove("mode-search", "mode-visual");
-    if (next === "search") {
-      statusbar.classList.add("mode-search");
-      modeEl.textContent = "SEARCH";
-    } else {
-      modeEl.textContent = "NORMAL";
-    }
-  }
-
   function setFocus(next) {
-    // Single-file print view has no visible sidebar; directory print view
-    // retains its compact navigator.
-    if (printMode && !printDirectoryMode) next = "content";
-    focus = next;
-    body.classList.remove("mdv--sidebar", "mdv--content");
-    body.classList.add(`mdv--${next}`);
-    // Sidebar focus lands on the inner <ul role="tree"> (ARIA-correct),
-    // content focus lands on the <main>. Both carry tabindex="0".
-    if (next === "sidebar") sidebarTree?.focus();
-    else content.focus();
-    paintCursor();
+    const target = next === "sidebar" && sidebar?.open ? sidebarTree : content;
+    target?.focus({ preventScroll: true });
   }
 
   function notify(msg, ms = 1500) {
@@ -116,38 +86,16 @@
     }
   }
 
-  function updatePos() {
-    if (focus !== "content") {
-      posEl.textContent = `${sidebarEntries.length} files`;
-      return;
-    }
-    const total = Math.max(1, content.scrollHeight - content.clientHeight);
-    const pct = total > 0 ? Math.round((content.scrollTop / total) * 100) : 0;
-    posEl.textContent = `${pct}%`;
-  }
-  content.addEventListener("scroll", updatePos, { passive: true });
-
-  // ============================== motions ==============================
-
-  function viewportPx() {
-    return content.clientHeight;
-  }
-
-  function scrollBy(amount, smooth = false) {
-    content.scrollTo({
-      top: content.scrollTop + amount,
-      behavior: smooth ? "smooth" : "instant",
-    });
-  }
-
-  function scrollTo(top, smooth = false) {
-    content.scrollTo({ top, behavior: smooth ? "smooth" : "instant" });
+  // The document owns scrolling. Do not trap wheel, page keys or native Find
+  // inside a second viewport just to support the optional Vim motions.
+  function scrollBy(amount) {
+    window.scrollBy(0, amount);
   }
 
   // Approximate "one line" — use line-height of prose as the unit so j/k feel
   // proportional to the rendered text rather than hard-coded pixels.
   function lineHeight() {
-    const cs = getComputedStyle(prose);
+    const cs = getComputedStyle(content);
     const lh = parseFloat(cs.lineHeight);
     return Number.isFinite(lh) && lh > 0 ? lh : 24;
   }
@@ -174,8 +122,8 @@
   // ============================== sidebar toggle ==============================
 
   function toggleSidebar() {
-    body.classList.toggle("no-sidebar");
-    if (body.classList.contains("no-sidebar") && focus === "sidebar") setFocus("content");
+    sidebar.open = !sidebar.open;
+    setFocus(sidebar.open ? "sidebar" : "content");
   }
 
   // ============================== yank ==============================
@@ -193,11 +141,11 @@
     // Approximation: find the element nearest the top of the viewport and
     // yank its trimmed textContent. Cheaper and closer to TUI semantics than
     // building an actual line-buffer model in the DOM.
-    const viewportTop = content.scrollTop + 8;
+    const viewportTop = 8;
     let nearest = null;
     let bestDelta = Infinity;
-    for (const el of prose.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, pre, blockquote")) {
-      const top = el.offsetTop;
+    for (const el of content.querySelectorAll("p, li, h1, h2, h3, h4, h5, h6, pre, blockquote")) {
+      const top = el.getBoundingClientRect().top;
       const delta = Math.abs(top - viewportTop);
       if (delta < bestDelta) {
         bestDelta = delta;
@@ -269,7 +217,7 @@
     if (!query) return;
     const lower = query.toLowerCase();
 
-    const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT, {
+    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         if (node.parentElement?.closest("pre")) return NodeFilter.FILTER_REJECT;
@@ -346,7 +294,6 @@
     // Pick target at open time based on which pane has focus. Sticky for the
     // duration of this search session (n/N cycle within target).
     searchTarget = focus === "sidebar" ? "sidebar" : "content";
-    setMode("search");
     searchEl.hidden = false;
     searchInput.value = lastQuery;
     searchInput.focus();
@@ -357,20 +304,14 @@
   }
   function closeSearch(commit) {
     if (commit) lastQuery = searchInput.value;
-    // Explicitly blur before hiding: in some browsers, hiding a focused
-    // input doesn't move focus, which means subsequent keydowns hit the
-    // input target and our document-level handler short-circuits on the
-    // HTMLInputElement check — n/N would get silently swallowed.
-    searchInput.blur();
     searchEl.hidden = true;
-    setMode("normal");
     // Return focus to the pane that owned the search.
-    if (searchTarget === "sidebar") sidebar.focus();
-    else content.focus();
+    setFocus(searchTarget);
   }
 
   searchInput.addEventListener("input", () => performSearch(searchInput.value));
   searchInput.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       closeSearch(true);
@@ -383,66 +324,26 @@
 
   // ============================== global keys ==============================
 
-  // Map of single-press, no-modifier keys to actions for the active focus.
-  // Anything that should consume the event MUST return true so we can
-  // preventDefault and avoid the browser doing something weird (e.g., `/`
-  // triggering Firefox quick-find).
-  function handleNormal(e) {
-    const k = e.key;
-    const ctrl = e.ctrlKey;
-    const shift = e.shiftKey;
-
-    // gg motion: two-press prefix
-    if (k === "g" && !ctrl && !shift) {
-      if (gPending) {
-        gPending = false;
-        if (focus === "content") scrollTo(0);
-        else {
-          cursorIndex = 0;
-          paintCursor();
-        }
-        return true;
-      }
-      gPending = true;
-      // gPending auto-clears on next non-g key
-      return true;
-    }
-    if (gPending) gPending = false;
-
-    // yy motion: two-press prefix (content focus only)
-    if (k === "y" && !ctrl && !shift && focus === "content") {
-      if (yPending) {
-        yPending = false;
-        yankVisibleLine();
-        return true;
-      }
-      yPending = true;
-      return true;
-    }
-    if (yPending && k !== "y") yPending = false;
-
-    // Pane switching remains available in directory print view. Single-file
-    // print view leaves these browser shortcuts untouched.
-    if (paneNavigationEnabled && k === "Tab") {
-      setFocus(focus === "content" ? "sidebar" : "content");
-      return true;
-    }
-    if (paneNavigationEnabled && ctrl && k === "h") {
-      setFocus("sidebar");
-      return true;
-    }
-    if (paneNavigationEnabled && ctrl && k === "l") {
-      setFocus("content");
+  function handleNormal(k) {
+    const gg = gPending && k === "g";
+    const yy = yPending && k === "y";
+    gPending = !gg && k === "g";
+    yPending = !yy && k === "y" && focus === "content";
+    if (gPending || yPending) return true;
+    if (yy) {
+      yankVisibleLine();
       return true;
     }
 
-    if (paneNavigationEnabled && k === "\\") {
+    if (sidebar && k === "\\") {
       toggleSidebar();
       return true;
     }
 
     if (k === "Escape") {
+      if (focus !== "sidebar" && !searchHits.length && !sidebarMatches.length) return false;
       clearSearch();
+      if (focus === "sidebar") setFocus("content");
       return true;
     }
 
@@ -451,29 +352,22 @@
       return true;
     }
 
-    if (k === "n" && !ctrl) {
-      if (shift) prevHit();
-      else nextHit();
-      return true;
-    }
-    if (k === "N" && !ctrl) {
-      prevHit();
+    if ((k === "n" || k === "N") && (searchHits.length || sidebarMatches.length)) {
+      if (k === "n") nextHit();
+      else prevHit();
       return true;
     }
 
-    // Focus-specific motions. Vim keys plus arrow / Home / End / PageUp /
-    // PageDown aliases so users who reach for the standard navigation keys
-    // (a colleague's first instinct on the TUI) get the same behavior
-    // without learning the vim subset.
+    // Only the file tree needs custom arrow and Home/End handling.
     if (focus === "sidebar") {
       if (k === "j" || k === "ArrowDown") return (moveSidebar(1), true);
       if (k === "k" || k === "ArrowUp") return (moveSidebar(-1), true);
-      if (k === "Home") {
+      if (gg || k === "Home") {
         cursorIndex = 0;
         paintCursor();
         return true;
       }
-      if (k === "End" || (k === "G" && shift)) {
+      if (k === "End" || k === "G") {
         cursorIndex = sidebarEntries.length - 1;
         paintCursor();
         return true;
@@ -482,55 +376,38 @@
       return false;
     }
 
-    // content focus
-    if (k === "j" || k === "ArrowDown") return (moveContent(1), true);
-    if (k === "k" || k === "ArrowUp") return (moveContent(-1), true);
-    if (k === "Home") return (scrollTo(0), true);
-    if (k === "End" || (k === "G" && shift)) return (scrollTo(content.scrollHeight), true);
-    if ((ctrl && k === "d") || (k === "PageDown" && shift))
-      return (scrollBy(viewportPx() / 2), true);
-    if ((ctrl && k === "u") || (k === "PageUp" && shift))
-      return (scrollBy(-viewportPx() / 2), true);
-    if ((ctrl && k === "f") || k === "PageDown") return (scrollBy(viewportPx()), true);
-    if ((ctrl && k === "b") || k === "PageUp") return (scrollBy(-viewportPx()), true);
-
-    return false;
+    if (gg) window.scrollTo(0, 0);
+    else if (k === "G") window.scrollTo(0, document.documentElement.scrollHeight);
+    else if (k === "j" || k === "k") moveContent(k === "j" ? 1 : -1);
+    else if (k === "d" || k === "u") scrollBy(((k === "d" ? 1 : -1) * window.innerHeight) / 2);
+    else if (k === "f" || k === "b") scrollBy((k === "f" ? 1 : -1) * window.innerHeight);
+    else return false;
+    return true;
   }
 
   document.addEventListener("keydown", (e) => {
-    // Don't hijack typing in inputs (search field has its own handler)
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    // Leave Cmd/Meta combos alone — that's the user's OS, not ours.
-    if (e.metaKey) return;
-
-    if (mode === "search") {
-      if (e.key === "Escape") {
-        clearSearch();
-        closeSearch(false);
-        e.preventDefault();
-      }
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (
+      e.target.isContentEditable ||
+      e.target.closest("input, textarea, select, button, summary, audio, video")
+    )
       return;
+
+    if (handleNormal(e.key)) e.preventDefault();
+  });
+
+  // Without JS these are ordinary links. With JS, tab through the tree as
+  // one stop and navigate inside it with arrow keys or j/k.
+  for (const entry of sidebarEntries) entry.querySelector("a").tabIndex = -1;
+
+  document.addEventListener("focusin", (event) => {
+    if (event.target === searchInput) return;
+    if (!searchEl.hidden) searchEl.hidden = true;
+    const next = sidebarTree?.contains(event.target) ? "sidebar" : "content";
+    if (focus !== next) {
+      focus = next;
+      paintCursor();
     }
-
-    if (handleNormal(e)) e.preventDefault();
-  });
-
-  // Click an entry → server navigation (default <a> behavior). We just keep
-  // the cursor index in sync if user clicks something.
-  for (let i = 0; i < sidebarEntries.length; i++) {
-    sidebarEntries[i].addEventListener("click", () => {
-      cursorIndex = i;
-    });
-  }
-
-  // Sync internal focus state when focus arrives via Tab or click rather
-  // than our own setFocus() — keeps body class and JS state correct so the
-  // keymap routes to the right pane regardless of how focus moved.
-  sidebarTree?.addEventListener("focus", () => {
-    if (focus !== "sidebar") setFocus("sidebar");
-  });
-  content.addEventListener("focus", () => {
-    if (focus !== "content") setFocus("content");
   });
 
   // ============================== live reload ==============================
@@ -546,7 +423,8 @@
       sessionStorage.setItem(
         RELOAD_STATE_KEY,
         JSON.stringify({
-          scroll: content.scrollTop,
+          scroll: window.scrollY,
+          sidebarOpen: sidebar?.open,
           cursor: cursorIndex,
           focus,
         }),
@@ -556,22 +434,18 @@
     }
   }
 
-  /** True when boot is restoring state from a live reload, false otherwise. */
   function restoreReloadState() {
-    let raw;
-    try {
-      raw = sessionStorage.getItem(RELOAD_STATE_KEY);
-      if (raw) sessionStorage.removeItem(RELOAD_STATE_KEY);
-    } catch {
-      return false;
-    }
-    if (!raw) return false;
     let state;
     try {
+      const raw = sessionStorage.getItem(RELOAD_STATE_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(RELOAD_STATE_KEY);
       state = JSON.parse(raw);
     } catch {
-      return false;
+      return;
     }
+    if (!state) return;
+    if (sidebar && typeof state.sidebarOpen === "boolean") sidebar.open = state.sidebarOpen;
     if (typeof state.scroll === "number") {
       restoreScrollPosition(state.scroll);
     }
@@ -585,7 +459,6 @@
     if (state.focus === "sidebar" || state.focus === "content") {
       setFocus(state.focus);
     }
-    return true;
   }
 
   /**
@@ -598,10 +471,10 @@
   function restoreScrollPosition(target) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        content.scrollTop = target;
+        window.scrollTo(0, target);
       });
     });
-    const pending = Array.from(prose.querySelectorAll("img")).filter((img) => !img.complete);
+    const pending = Array.from(content.querySelectorAll("img")).filter((img) => !img.complete);
     if (pending.length === 0) return;
     Promise.all(
       pending.map(
@@ -612,7 +485,7 @@
           }),
       ),
     ).then(() => {
-      content.scrollTop = target;
+      window.scrollTo(0, target);
     });
   }
 
@@ -661,21 +534,9 @@
     connect();
   }
 
-  // ============================== boot ==============================
-
-  setFocus("content");
-  setMode("normal");
+  // Match the layout at boot; resizing must not override a manual toggle.
+  if (sidebar && !window.matchMedia("(min-width: 52rem)").matches) sidebar.open = false;
+  restoreReloadState();
   paintCursor();
-  updatePos();
-
-  // Restore live-reload state before live-reload setup runs so we don't
-  // race with another reload-triggered overwrite of the saved state.
-  // Skip the help notification when we just came from a reload — the user
-  // already knows the keys; flashing it on every save is noise.
-  const restoredFromReload = restoreReloadState();
-  if (!restoredFromReload) {
-    notify("j/k scroll · Tab pane · / search · \\ sidebar", 2500);
-  }
-
   if (body.dataset.watch === "on") startLiveReload();
 })();

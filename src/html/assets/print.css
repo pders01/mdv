@@ -1,0 +1,92 @@
+/* Applied to the screen in --print and to paper from any view. */
+:root {
+  color-scheme: light;
+  --ink: #111;
+  --paper: white;
+  --link: #111;
+  --subtle: #333;
+  --rule: #aaa;
+  --code: transparent;
+}
+@page {
+  margin: 15mm 16mm;
+}
+body {
+  font:
+    10pt/1.32 Georgia,
+    "Times New Roman",
+    serif;
+}
+.mdv-prose,
+.mdv-prose > *,
+.mdv-prose > .mdv-table-wrap {
+  max-width: none;
+}
+.mdv-prose {
+  padding: 0;
+}
+.mdv-prose :where(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.15em 0.3em;
+  break-after: avoid;
+}
+.mdv-prose h1 {
+  font-size: 1.65em;
+}
+.mdv-prose h2 {
+  font-size: 1.3em;
+}
+.mdv-prose :where(p, ul, ol) {
+  margin-block: 0.5em;
+  orphans: 3;
+  widows: 3;
+}
+.mdv-prose :where(pre, .mdv-table-wrap, .katex-display, .katex:has(> math[display="block"])) {
+  overflow: visible;
+  margin-block: 0.6em;
+}
+/* Named Shiki themes set inline colors; paper must win even when the
+ * browser omits backgrounds. Allow long listings to span pages. */
+.mdv-prose :is(pre, pre span, code) {
+  color: #111 !important;
+  background: transparent !important;
+}
+.mdv-prose pre {
+  padding: 0.55em 0.7em;
+  border: 1px solid var(--rule);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  break-inside: auto;
+  font-size: 0.85em;
+}
+.mdv-prose table {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.mdv-prose :where(th, td) {
+  padding: 0.2em 0.4em;
+}
+.mdv-prose :where(tr, img, math, .mermaid) {
+  break-inside: avoid;
+}
+
+/* Preserve column comparisons for ordinary tables. Only wide, labeled
+ * Markdown tables become records. Never hide a header-only or raw table. */
+.mdv-table-wrap:has(th:nth-child(6)):has(td):not(:has(td[data-label=""])) {
+  & :is(table, tbody, tr) {
+    display: block;
+  }
+  & thead {
+    display: none;
+  }
+  & tr {
+    margin-block: 0.65em;
+  }
+  & td {
+    display: block;
+  }
+  & td::before {
+    display: block;
+    content: attr(data-label);
+    font-weight: bold;
+  }
+}

@@ -3,22 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="{{colorScheme}}">
   <title>{{title}}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/_static/app.css">
-  <style id="mdv-theme">{{themeVars}}</style>
   {{viewStyles}}
   {{headAssets}}
 </head>
-<body class="mdv mdv--{{focus}}{{viewClass}}" data-active-path="{{activePath}}" data-watch="{{watch}}">
-  <aside id="sidebar" class="mdv-sidebar" aria-label="File navigation">
-    <div class="mdv-sidebar__header">{{rootName}}</div>
-    {{sidebar}}
-  </aside>
-
-  <main id="content" class="mdv-content" tabindex="0" aria-label="Document content">
-    <article class="mdv-prose" id="prose">{{content}}</article>
-  </main>
+<body class="mdv{{viewClass}}" data-watch="{{watch}}">
+  {{sidebar}}
+  <main id="content" class="mdv-prose" tabindex="-1">{{content}}</main>
 
   <div id="search" class="mdv-search" hidden role="search">
     <span class="mdv-search__sigil" aria-hidden="true">/</span>
@@ -27,12 +21,7 @@
     <span id="search-status" class="mdv-search__status" aria-live="polite"></span>
   </div>
 
-  <footer id="statusbar" class="mdv-statusbar" role="status">
-    <span id="status-mode" class="mdv-statusbar__mode" aria-label="Mode">NORMAL</span>
-    <span id="status-file" class="mdv-statusbar__file" aria-label="File">{{fileName}}</span>
-    <span id="status-pos" class="mdv-statusbar__pos" aria-label="Position"></span>
-    <span id="status-notify" class="mdv-statusbar__notify" aria-live="polite"></span>
-  </footer>
+  <div id="status-notify" role="status"></div>
 
   <script src="/_static/client.js" defer></script>
   {{bodyAssets}}

@@ -1,53 +1,90 @@
-/* No application shell. Align prose and wider technical blocks on the left. */
+/* Document styles only. No navigation, viewport scroller, or Shiki-derived
+ * page palette. Keep the same reading surface in hosted and exported HTML. */
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #20242a;
+  --link: #075cb6;
+  --subtle: #57616d;
+  --code: #f3f5f7;
+  --rule: #bac2cb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #191c20;
+    --ink: #e1e5e9;
+    --link: #89c4ff;
+    --subtle: #adb7c1;
+    --code: #252a30;
+    --rule: #606971;
+  }
+}
 body {
   margin: 0;
-  background: var(--mdv-bg);
-  color: var(--mdv-fg);
+  background: var(--paper);
+  color: var(--ink);
   font:
     1.0625rem/1.65 system-ui,
     sans-serif;
   overflow-wrap: anywhere;
 }
-main {
-  max-width: 88ch;
-  margin-inline: auto;
-  padding: clamp(1rem, 5vw, 4rem);
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
 }
-main > :not(pre, table, .mdv-table-wrap, .katex) {
+.mdv-prose {
+  --gutter: clamp(1rem, 5vw, 4rem);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(88ch + 2 * var(--gutter));
+  margin-inline: auto;
+  padding: var(--gutter);
+}
+.mdv-prose > :where(:not(pre, table, .mdv-table-wrap, .katex-display, .katex)),
+:where(.mdv--contained-tables) .mdv-prose > .mdv-table-wrap {
   max-width: 70ch;
 }
-main > :first-child {
+.mdv-prose > :first-child {
   margin-block-start: 0;
 }
-:where(h1, h2, h3, h4, h5, h6) {
+.mdv-prose :where(h1, h2, h3, h4, h5, h6) {
   line-height: 1.25;
   margin-block: 1.75em 0.6em;
-  text-wrap: pretty;
-  break-after: avoid;
+  text-wrap: balance;
 }
-h1 {
+.mdv-prose h1 {
   font-size: 1.9em;
 }
-h2 {
+.mdv-prose h2 {
   font-size: 1.45em;
 }
-h3 {
+.mdv-prose h3 {
   font-size: 1.2em;
 }
-h4,
-h5,
-h6 {
+.mdv-prose :where(h4, h5, h6) {
   font-size: 1em;
 }
+.mdv-prose h5 {
+  font-style: italic;
+}
+.mdv-prose h6 {
+  color: var(--subtle);
+}
 a[href] {
-  color: var(--mdv-link);
+  color: var(--link);
   text-underline-offset: 0.15em;
 }
-blockquote,
-.markdown-alert {
+.mdv-prose :where(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+.mdv-prose :where(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.mdv-prose :where(blockquote, .markdown-alert) {
   margin-inline: 0;
   padding-inline-start: 1em;
-  border-inline-start: 0.2em solid var(--mdv-gray);
+  border-inline-start: 0.2em solid var(--rule);
 }
 .markdown-alert-title {
   font-weight: bold;
@@ -57,73 +94,67 @@ blockquote,
   vertical-align: middle;
   margin-right: 0.4em;
 }
-pre,
-code {
+.mdv-prose :where(pre, code) {
   font:
     0.92em/1.5 ui-monospace,
     monospace;
 }
-pre,
-:not(pre) > code {
-  background: var(--mdv-code-bg);
+.mdv-prose :where(pre, :not(pre) > code) {
+  background: var(--code);
   border-radius: 0.25em;
   padding: 0.15em 0.3em;
 }
-pre {
+.mdv-prose pre {
   padding: 1em;
 }
-pre code {
+.mdv-prose pre code {
   font: inherit;
 }
-pre,
-.mdv-table-wrap,
-.katex:has(> math[display="block"]) {
+.mdv-prose :where(pre, .mdv-table-wrap, .katex-display, .katex:has(> math[display="block"])) {
   display: block;
   overflow-x: auto;
   margin-block: 1.25em;
 }
-table {
+.mdv-prose table {
   border-collapse: collapse;
+}
+.mdv-table-wrap table {
   overflow-wrap: normal;
 }
-th,
-td {
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+.mdv-prose :where(th, td) {
+  border-bottom: 1px solid var(--rule);
   padding: 0.4em 0.75em;
 }
-th:not([align]) {
+.mdv-prose th:not([align]) {
   text-align: start;
 }
-@media print {
-  body {
-    color: black;
-    background: white;
-    font: 11pt/1.45 serif;
+
+/* Named themes already carry inline styles. Only auto emits both palettes. */
+.shiki-themes,
+.shiki-themes span {
+  color: var(--shiki-light);
+  background-color: var(--shiki-light-bg);
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+  text-decoration: var(--shiki-light-text-decoration);
+}
+@media (prefers-color-scheme: dark) {
+  .shiki-themes,
+  .shiki-themes span {
+    color: var(--shiki-dark);
+    background-color: var(--shiki-dark-bg);
+    font-style: var(--shiki-dark-font-style);
+    font-weight: var(--shiki-dark-font-weight);
+    text-decoration: var(--shiki-dark-text-decoration);
   }
-  main {
-    padding: 0;
-  }
-  main,
-  main > :nth-child(n) {
-    max-width: none;
-  }
-  main :is(pre, pre span, a[href], code) {
-    color: black !important;
-    background: transparent !important;
-  }
-  pre,
-  .mdv-table-wrap,
-  .katex:has(> math[display="block"]) {
-    overflow: visible;
-  }
-  pre {
-    white-space: pre-wrap;
-  }
-  table {
-    overflow-wrap: anywhere;
-  }
-  tr,
-  math {
-    break-inside: avoid;
+}
+@media (forced-colors: active) {
+  :root {
+    --paper: Canvas;
+    --ink: CanvasText;
+    --link: LinkText;
+    --rule: CanvasText;
+    --subtle: CanvasText;
+    --code: Canvas;
   }
 }

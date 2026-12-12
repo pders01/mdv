@@ -205,12 +205,14 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/html/` must not depend on `src/server/`. The caller chooses the delivery target before rendering. Never turn document references into disk or network reads during export.
 - `src/html/export.ts` - One standalone page to stdout. No browser chrome, live reload or routes. Escape raw author HTML, turn images into links after reference resolution, render math as native MathML, and embed the local Mermaid module only for actual diagram blocks. Hosted pages preserve trusted raw HTML and use linked assets instead.
 
-- `src/server/index.ts` - HTTP routes, interactive shell, browser launch and watch lifecycle. Print chooses a light theme before calling the renderer.
-- `src/html/renderer.ts` - Creates a reusable Markdown processor, highlighter, theme CSS and code adapters. No server, paths or watcher required.
-- `--print` implies `--serve --open`, forces the `github-light` Shiki palette, and adds `mdv--print` for the paper-like serif reading layout; directory mode keeps a matching serif sidebar on screen but hides it in `@media print`; `--paper` supports A3/A4/A5/Letter/Legal/Tabloid with A4 as default
-- `src/html/theme-vars.ts` - `themeColorsToCss` (single) and `themeColorsToCssDual` (light at `:root`, dark inside `@media (prefers-color-scheme: dark)`, plus a Shiki override block scoped to dual mode so single-theme inline colors aren't broken by undefined `var(--shiki-*)` lookups)
+- `src/server/index.ts` - HTTP routes, interactive shell, browser launch and watch lifecycle. Passes the hosted or print target to the renderer.
+- `src/html/renderer.ts` - Creates a reusable Markdown processor, highlighter and code adapters. No server, paths or watcher required.
+- `--print` implies `--serve --open`, forces the `github-light` Shiki palette, and adds `mdv--print` for the paper-like serif reading layout; directory mode keeps its file list on screen but hides it in `@media print`; `--paper` supports A3/A4/A5/Letter/Legal/Tabloid with A4 as default
+- `src/html/styles.ts` combines the reader and paper styles from `src/html/assets/`. The standalone page embeds these; hosted pages prepend them to the application CSS. Only print preview applies the paper rules outside `@media print`.
+- `reader.css` owns the document palette and typography. Only dual Shiki blocks use `--shiki-light` and `--shiki-dark`; named themes carry inline colors. `print.css` overrides both for paper. `src/server/assets/app.css` owns the optional directory controls, overlays and preview frame.
+- The window owns scrolling. Hosted pages add plain-key motions without taking over Tab, native scrolling keys, editing or modified shortcuts. Keep single-document pages free of persistent controls.
 - `src/html/adapters/shiki.ts` - Code-block adapter; `dual` opt routes to `shikiToHtmlDual`
-- `src/html/adapters/mermaid.ts` - Lazy mermaid loader; in dual mode it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
+- `src/html/adapters/mermaid.ts` - Lazy Mermaid loader; paper stays light, otherwise it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
 - The HTML renderer loads new fence languages before each synchronous Markdown conversion. The server reuses the processor and highlighter across requests; export disposes its renderer after one document.
 - KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); resolved from `node_modules/katex/dist/` at server startup so the binary stays self-contained
 - Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough; CommonMark treats tildes as text.

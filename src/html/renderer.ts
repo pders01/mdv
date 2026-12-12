@@ -4,12 +4,11 @@
  */
 import type { Dialect } from "../dialect.js";
 import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
-import { extractThemeColors, resolveThemeSpec } from "../theme/index.js";
+import { resolveThemeSpec } from "../theme/index.js";
 import { createMarkdown, type HtmlTarget } from "./markdown.js";
-import { themeColorsToCss, themeColorsToCssDual } from "./theme-vars.js";
 import { CodeAdapterRegistry } from "./adapters/index.js";
 import { createShikiAdapter } from "./adapters/shiki.js";
-import { createMermaidAdapter } from "./adapters/mermaid.js";
+import { createMermaidAdapter, type DiagramAppearance } from "./adapters/mermaid.js";
 
 export interface HtmlOptions {
   dialect: Dialect;
@@ -22,26 +21,21 @@ export async function createHtmlRenderer(
   target: HtmlTarget = "hosted",
 ) {
   // Auto follows the viewer, not the machine running mdv.
-  const spec = resolveThemeSpec(theme);
+  const spec = resolveThemeSpec(target === "print" ? "github-light" : theme);
   const primary = spec.kind === "dual" ? spec.light : spec.name;
   // Shiki interprets every key as a theme slot, including a leaked "kind".
   const dual = spec.kind === "dual" ? { light: spec.light, dark: spec.dark } : undefined;
   const instance = await createHighlighterInstance(dual ? [primary, dual.dark] : primary);
-  const colors = extractThemeColors(instance.highlighter, primary);
-  instance.colors = colors;
-  const themeCss = dual
-    ? themeColorsToCssDual(colors, extractThemeColors(instance.highlighter, dual.dark))
-    : themeColorsToCss(colors);
 
   const registry = new CodeAdapterRegistry();
-  const mermaid =
-    dialect === "extended" && !noMermaid ? { themeName: primary, dual: !!dual } : null;
+  // A named syntax theme must not put a dark diagram on a light page.
+  const mermaid: DiagramAppearance | null =
+    dialect !== "extended" || noMermaid ? null : target === "print" ? "paper" : "auto";
   if (mermaid) registry.register(createMermaidAdapter(mermaid));
   registry.register(createShikiAdapter(instance, { dual }));
   const markdown = createMarkdown(registry, dialect, target);
 
   return {
-    themeCss,
     themeLabel: dual ? `auto (${primary} / ${dual.dark})` : primary,
     mermaid,
     registry,

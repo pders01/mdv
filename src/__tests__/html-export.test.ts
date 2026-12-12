@@ -53,7 +53,7 @@ describe("standalone HTML", () => {
     expect(stderr).toBe("");
     expect(stdout.startsWith("<!doctype html>")).toBe(true);
     expect(stdout.endsWith("</html>\n")).toBe(true);
-    expect(stdout).toContain("<main>\n<h1>Hello</h1>");
+    expect(stdout).toContain('<main class="mdv-prose">\n<h1>Hello</h1>');
     expect(stdout).toContain("<msup>");
     expect(stdout).toContain("--shiki-light:");
     expect(stdout).toContain("--shiki-dark:");
@@ -62,7 +62,7 @@ describe("standalone HTML", () => {
     expect(stdout).not.toMatch(/<script|<link|\/_static|@font-face|WebSocket|mdv-sidebar/);
     const empty = await cli("", "-");
     expect(empty.code).toBe(0);
-    expect(empty.stdout).toContain("<main>\n\n</main>");
+    expect(empty.stdout).toContain('<main class="mdv-prose">\n\n</main>');
   });
 
   test("files win over stdin, the title is a basename, directories fail without output", async () => {
@@ -72,7 +72,7 @@ describe("standalone HTML", () => {
     expect(file.stdout).toContain("<title>01-headings.md</title>");
     expect(file.stdout).not.toContain(import.meta.dir);
     expect(file.stdout).not.toContain("Ignored stdin");
-    expect(file.stdout).not.toContain("prefers-color-scheme");
+    expect(file.stdout).toContain("prefers-color-scheme");
     const dir = await cli("", import.meta.dir);
     expect(dir.code).toBe(1);
     expect(dir.stderr).toContain("--html requires a regular file or stdin");

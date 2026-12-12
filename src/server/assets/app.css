@@ -1,910 +1,152 @@
-/*
- * mdv web styles. All colors come from CSS custom properties emitted by the
- * server from the active Shiki theme. Replace one stylesheet, keep parity
- * with the TUI.
- */
-
-:root {
-  --mdv-font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mdv-font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  --mdv-font-serif: Georgia, "Times New Roman", Times, serif;
-  --mdv-sidebar-width: 280px;
-  --mdv-statusbar-height: 28px;
-  --mdv-content-max: 880px;
+/* Hosted controls only. The document and print styles are shared with --html. */
+.mdv-skip {
+  position: fixed;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 2;
+  padding: 0.5rem;
+  background: var(--paper);
 }
-
-* {
-  box-sizing: border-box;
+.mdv-skip:not(:focus) {
+  transform: translateY(-200%);
 }
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  background: var(--mdv-bg);
-  color: var(--mdv-fg);
-  font-family: var(--mdv-font-sans);
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-body.mdv {
-  display: grid;
-  grid-template-columns: var(--mdv-sidebar-width) 1fr;
-  grid-template-rows: 1fr var(--mdv-statusbar-height);
-  grid-template-areas:
-    "sidebar content"
-    "statusbar statusbar";
-}
-
-body.mdv.no-sidebar {
-  grid-template-columns: 0 1fr;
-}
-
-body.mdv.no-sidebar .mdv-sidebar {
+#status-notify:empty {
   display: none;
 }
-
-/* ============================== sidebar ============================== */
-
 .mdv-sidebar {
-  grid-area: sidebar;
-  border-right: 1px solid var(--mdv-gray);
-  background: var(--mdv-bg);
-  overflow-y: auto;
-  font-family: var(--mdv-font-mono);
-  font-size: 13px;
-  outline: none;
+  background: var(--paper);
+  font:
+    0.9rem/1.5 system-ui,
+    sans-serif;
 }
-
-.mdv-sidebar:focus-visible {
-  outline: none;
-}
-
-.mdv-sidebar__header {
-  padding: 12px 14px 8px;
-  color: var(--mdv-gray);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 11px;
-  position: sticky;
-  top: 0;
-  /* sticky alone doesn't promote z-index; without this, sibling treeitem
-   * rows (position: relative) paint over the sticky header's background. */
-  z-index: 1;
-  background: var(--mdv-bg);
-}
-
-/* Soft fade just below the sticky header so scrolling content meets the
- * solid bg through a short gradient instead of a hard edge. ::after sits
- * outside the header's box but stays attached to it via top: 100%. */
-.mdv-sidebar__header::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: 10px;
-  background: linear-gradient(to bottom, var(--mdv-bg), transparent);
-  pointer-events: none;
-}
-
-/* WAI-ARIA tree: outer ul, nested groups, treeitem rows. List markers off,
- * indentation is one tight step per level so deeply nested files don't
- * drift far right. No per-level rails — they add visual noise that
- * accumulates with depth without carrying useful information. */
-.mdv-sidebar__tree,
-.mdv-sidebar__group {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.mdv-sidebar__tree {
-  padding: 4px 0 10px;
-  outline: none;
-}
-
-.mdv-sidebar__group {
-  padding-left: 12px;
-}
-
-/* Directory label — section heading, not interactive. */
-.mdv-sidebar__dir-label {
-  display: block;
-  padding: 4px 8px 2px;
-  color: var(--mdv-fg);
+.mdv-sidebar summary {
+  padding: 0.75rem;
+  cursor: pointer;
   font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  opacity: 0.65;
+  outline-offset: -3px;
 }
-
-.mdv-sidebar__node--file {
-  /* Position context for the left-edge rails on active/cursor states. */
-  position: relative;
+.mdv-sidebar summary span {
+  color: var(--subtle);
+  font-weight: 400;
 }
-
+.mdv-sidebar:not([open]) summary span {
+  display: none;
+}
+.mdv-sidebar ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.mdv-sidebar .mdv-sidebar__tree {
+  padding: 0.25rem 0.75rem 1rem;
+  max-height: 40dvh;
+  overflow: auto;
+  outline-offset: -3px;
+}
+.mdv-sidebar .mdv-sidebar__group {
+  padding-inline-start: 1em;
+}
+.mdv-sidebar__dir-label {
+  color: var(--subtle);
+}
+.mdv-sidebar__dir-label,
 .mdv-sidebar__entry {
   display: block;
-  padding: 2px 8px;
-  color: var(--mdv-fg);
-  text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 0.25em 0.5em;
 }
-
+.mdv-sidebar__entry[href] {
+  color: var(--ink);
+  text-decoration: none;
+}
 .mdv-sidebar__entry:hover {
-  background: color-mix(in srgb, var(--mdv-cyan) 10%, transparent);
+  text-decoration: underline;
 }
-
-/* Active page (the URL): subtle tint plus a 2px left rail. Rail is
- * depth-invariant — looks the same whether the file is at the root or
- * five levels deep — so highlights read consistently across the tree. */
-.mdv-sidebar__node[aria-current="page"] > .mdv-sidebar__entry {
-  background: color-mix(in srgb, var(--mdv-cyan) 14%, transparent);
-  color: var(--mdv-cyan);
-  box-shadow: inset 2px 0 0 var(--mdv-cyan);
+[aria-current="page"] > .mdv-sidebar__entry {
+  font-weight: bold;
+  border-inline-start: 0.18em solid var(--link);
 }
-
-/* Keyboard cursor (only when sidebar has focus): same rail, slightly
- * heavier tint so it reads as "selected" against the active-page row. */
-body.mdv--sidebar .mdv-sidebar__node[data-cursor] > .mdv-sidebar__entry {
-  background: color-mix(in srgb, var(--mdv-cyan) 24%, transparent);
-  box-shadow: inset 2px 0 0 var(--mdv-cyan);
+[data-cursor] > .mdv-sidebar__entry {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
 }
-
-/* Sidebar search: subtle tint on every match; on the active match (which
- * also holds the cursor), an orange rail replaces the cyan one so users
- * can tell match-cycle apart from normal cursor movement. */
-.mdv-sidebar__node[data-match] > .mdv-sidebar__entry {
-  background: color-mix(in srgb, var(--mdv-orange) 12%, transparent);
-}
-
-body.mdv--sidebar .mdv-sidebar__node[data-match][data-cursor] > .mdv-sidebar__entry {
-  background: color-mix(in srgb, var(--mdv-orange) 26%, transparent);
-  box-shadow: inset 2px 0 0 var(--mdv-orange);
-}
-
-/* ============================== content ============================== */
-
-.mdv-content {
-  grid-area: content;
-  overflow-y: auto;
-  padding: 32px 40px 96px;
-  outline: none;
-}
-
-.mdv-content:focus-visible {
-  outline: none;
-}
-
-.mdv-prose {
-  max-width: var(--mdv-content-max);
-  margin: 0 auto;
-}
-
-.mdv-prose > :first-child {
-  margin-top: 0;
-}
-.mdv-prose > :last-child {
-  margin-bottom: 0;
-}
-
-.mdv-prose h1,
-.mdv-prose h2,
-.mdv-prose h3,
-.mdv-prose h4,
-.mdv-prose h5,
-.mdv-prose h6 {
-  font-weight: 600;
-  line-height: 1.25;
-  margin: 1.6em 0 0.6em;
-}
-
-.mdv-prose h1 {
-  color: var(--mdv-red);
-  font-size: 2em;
-  border-bottom: 1px solid color-mix(in srgb, var(--mdv-gray) 40%, transparent);
-  padding-bottom: 0.3em;
-}
-.mdv-prose h2 {
-  color: var(--mdv-orange);
-  font-size: 1.55em;
-  border-bottom: 1px solid color-mix(in srgb, var(--mdv-gray) 30%, transparent);
-  padding-bottom: 0.25em;
-}
-.mdv-prose h3 {
-  color: var(--mdv-yellow);
-  font-size: 1.3em;
-}
-.mdv-prose h4 {
-  color: var(--mdv-green);
-  font-size: 1.15em;
-}
-.mdv-prose h5 {
-  color: var(--mdv-cyan);
-  font-size: 1em;
-}
-.mdv-prose h6 {
-  color: var(--mdv-blue);
-  font-size: 0.95em;
-}
-
-.mdv-prose p {
-  margin: 0.9em 0;
-}
-
-.mdv-prose a {
-  color: var(--mdv-link);
-  text-decoration: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--mdv-link) 40%, transparent);
-}
-.mdv-prose a:hover {
-  border-bottom-color: var(--mdv-link);
-}
-
-.mdv-prose strong {
-  color: var(--mdv-fg);
-  font-weight: 700;
-}
-.mdv-prose em {
-  color: var(--mdv-fg);
-  font-style: italic;
-}
-.mdv-prose del {
-  color: var(--mdv-gray);
-}
-
-.mdv-prose code {
-  font-family: var(--mdv-font-mono);
-  font-size: 0.92em;
-  background: var(--mdv-code-bg);
-  color: var(--mdv-purple);
-  padding: 0.15em 0.35em;
-  border-radius: 4px;
-}
-
-/* shiki output is already styled; reset our inline-code rule for code-in-pre */
-.mdv-prose pre {
-  margin: 1em 0;
-  padding: 14px 16px;
-  border-radius: 8px;
-  overflow-x: auto;
-  background: var(--mdv-code-bg);
-  font-family: var(--mdv-font-mono);
-  font-size: 0.92em;
-  line-height: 1.55;
-}
-.mdv-prose pre code {
-  background: transparent;
-  padding: 0;
-  color: inherit;
-  border-radius: 0;
-}
-
-.mdv-prose blockquote {
-  margin: 1em 0;
-  padding: 0.4em 1em;
-  border-left: 3px solid var(--mdv-purple);
-  color: color-mix(in srgb, var(--mdv-fg) 80%, var(--mdv-bg));
-  background: color-mix(in srgb, var(--mdv-purple) 6%, transparent);
-}
-
-/* GitHub-flavored alerts via remark-github-blockquote-alert */
-.mdv-prose .markdown-alert {
-  margin: 1em 0;
-  padding: 0.5em 1em;
-  border-left: 3px solid var(--alert-color, var(--mdv-purple));
-  background: color-mix(in srgb, var(--alert-color, var(--mdv-purple)) 6%, transparent);
-  color: color-mix(in srgb, var(--mdv-fg) 80%, var(--mdv-bg));
-}
-.mdv-prose .markdown-alert-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
-  margin: 0 0 0.4em;
-  font-weight: 600;
-  color: var(--alert-color, var(--mdv-purple));
-}
-.mdv-prose .markdown-alert-title .octicon {
-  fill: currentColor;
-}
-.mdv-prose .markdown-alert > p:last-child {
-  margin-bottom: 0;
-}
-.mdv-prose .markdown-alert-note {
-  --alert-color: var(--mdv-blue);
-}
-.mdv-prose .markdown-alert-tip {
-  --alert-color: var(--mdv-green);
-}
-.mdv-prose .markdown-alert-important {
-  --alert-color: var(--mdv-purple);
-}
-.mdv-prose .markdown-alert-warning {
-  --alert-color: var(--mdv-yellow);
-}
-.mdv-prose .markdown-alert-caution {
-  --alert-color: var(--mdv-red);
-}
-
-.mdv-prose ul,
-.mdv-prose ol {
-  margin: 0.8em 0;
-  padding-left: 1.6em;
-}
-.mdv-prose li {
-  margin: 0.25em 0;
-}
-.mdv-prose ul > li::marker {
-  color: var(--mdv-cyan);
-}
-.mdv-prose ol > li::marker {
-  color: var(--mdv-cyan);
-}
-
-.mdv-prose hr {
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--mdv-gray) 50%, transparent);
-  margin: 2em 0;
-}
-
-.mdv-table-wrap {
-  position: relative;
-  left: 50%;
-  width: calc(100vw - var(--mdv-sidebar-width) - 80px);
-  max-width: none;
-  overflow-x: auto;
-  margin: 1em 0;
-  transform: translateX(-50%);
-  overscroll-behavior-x: contain;
-}
-body.mdv.no-sidebar .mdv-table-wrap {
-  width: calc(100vw - 80px);
-}
-body.mdv--print .mdv-table-wrap {
-  width: calc(100vw - 290px);
-}
-body.mdv--print.no-sidebar .mdv-table-wrap {
-  width: calc(100vw - 80px);
-}
-body.mdv--contained-tables .mdv-table-wrap {
-  left: auto;
-  width: 100%;
-  transform: none;
-}
-.mdv-prose table {
-  border-collapse: collapse;
-  margin: 1em 0;
-  width: 100%;
-}
-.mdv-prose .mdv-table-wrap table {
-  margin: 0;
-  width: max-content;
-  min-width: 100%;
-}
-.mdv-prose th,
-.mdv-prose td {
-  border: 1px solid color-mix(in srgb, var(--mdv-gray) 40%, transparent);
-  padding: 6px 10px;
-  text-align: left;
-}
-.mdv-prose th {
-  background: color-mix(in srgb, var(--mdv-gray) 15%, transparent);
-  color: var(--mdv-fg);
-  font-weight: 600;
-}
-
-@media (max-width: 640px) {
-  .mdv-prose .mdv-table-wrap {
-    left: auto;
-    width: 100%;
-    overflow: visible;
-    transform: none;
-  }
-  /* Only generated Markdown tables have data-labels; raw HTML tables keep
-   * their own thead and native table layout. */
-  .mdv-prose .mdv-table-wrap :is(table, thead, tbody, tr, td) { display: block; }
-  .mdv-prose .mdv-table-wrap thead { display: none; }
-  .mdv-prose .mdv-table-wrap thead:only-child { display: block; }
-  .mdv-prose .mdv-table-wrap thead:only-child th { display: block; overflow-wrap: anywhere; }
-  .mdv-prose .mdv-table-wrap table { width: 100%; min-width: 0; }
-  .mdv-prose .mdv-table-wrap tbody { display: grid; gap: 0.75em; }
-  .mdv-prose .mdv-table-wrap tr {
-    border: 1px solid color-mix(in srgb, var(--mdv-gray) 40%, transparent);
-    border-radius: 6px;
-    overflow: hidden;
-  }
-  .mdv-prose .mdv-table-wrap td {
+@media screen and (min-width: 52rem) {
+  .mdv--directory {
     display: grid;
-    grid-template-columns: minmax(6em, 35%) minmax(0, 1fr);
-    gap: 0.75em;
-    overflow-wrap: anywhere;
-    border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--mdv-gray) 25%, transparent);
-    padding: 0.55em 0.75em;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
   }
-  .mdv-prose .mdv-table-wrap td:last-child { border-bottom: 0; }
-  .mdv-prose .mdv-table-wrap td::before {
-    content: attr(data-label);
-    color: var(--mdv-fg);
-    font-weight: 600;
+  .mdv-sidebar {
+    position: sticky;
+    top: 0;
+  }
+  .mdv-sidebar[open] {
+    width: 16rem;
+    border-inline-end: 1px solid var(--rule);
+  }
+  .mdv-sidebar .mdv-sidebar__tree {
+    max-height: calc(100dvh - 5rem);
   }
 }
 
-.mdv-prose img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-
-/* search highlight injected by client.js */
-.mdv-prose mark.mdv-hit {
-  background: color-mix(in srgb, var(--mdv-orange) 50%, transparent);
-  color: var(--mdv-fg);
-  padding: 0 1px;
-  border-radius: 2px;
-}
-.mdv-prose mark.mdv-hit--active {
-  background: var(--mdv-orange);
-  color: var(--mdv-bg);
-}
-
-/* ============================== search bar ============================== */
-
-.mdv-search {
+.mdv-search:not([hidden]),
+#status-notify:not(:empty) {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--mdv-statusbar-height);
+  z-index: 1;
+  inset: auto 1rem 1rem;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - 3rem);
+  background: var(--paper);
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+  font:
+    0.95rem/1.5 system-ui,
+    sans-serif;
+}
+.mdv-search:not([hidden]) {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--mdv-code-bg);
-  border-top: 1px solid var(--mdv-gray);
-  font-family: var(--mdv-font-mono);
-  font-size: 13px;
-  z-index: 10;
-}
-
-/* `display: flex` above beats the user-agent rule for `[hidden]`, so the
- * search bar would otherwise render permanently. Re-hide it explicitly. */
-.mdv-search[hidden] {
-  display: none;
-}
-
-.mdv-search__sigil {
-  color: var(--mdv-orange);
+  gap: 0.6em;
 }
 .mdv-search input {
-  flex: 1;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  color: var(--mdv-fg);
   font: inherit;
+  min-width: 0;
 }
 .mdv-search__status {
-  color: var(--mdv-gray);
+  white-space: nowrap;
+}
+.mdv-hit,
+[data-match] > .mdv-sidebar__entry[href] {
+  background: Mark;
+  color: MarkText;
+}
+.mdv-hit--active {
+  outline: 2px solid var(--link);
 }
 
-/* ============================== status bar ============================== */
-
-.mdv-statusbar {
-  grid-area: statusbar;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 0 12px;
-  background: var(--mdv-code-bg);
-  border-top: 1px solid color-mix(in srgb, var(--mdv-gray) 30%, transparent);
-  font-family: var(--mdv-font-mono);
-  font-size: 12px;
-  color: var(--mdv-gray);
-}
-
-/* Mode pill: a compact, fixed-height badge with crisp typography. Using
- * inline-flex + a fixed height aligns the pill cleanly against the
- * status bar's vertical center regardless of font metrics, and the
- * tighter font-size + heavier weight + extra letter-spacing reads as
- * "label" rather than "word." */
-.mdv-statusbar__mode {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 7px;
-  background: var(--mdv-cyan);
-  color: var(--mdv-bg);
-  border-radius: 2px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.mdv-statusbar.mode-search .mdv-statusbar__mode {
-  background: var(--mdv-orange);
-}
-.mdv-statusbar.mode-visual .mdv-statusbar__mode {
-  background: var(--mdv-yellow);
-  color: var(--mdv-bg);
-}
-
-.mdv-statusbar__file {
-  color: var(--mdv-fg);
-}
-.mdv-statusbar__pos {
-  margin-left: auto;
-}
-.mdv-statusbar__notify {
-  color: var(--mdv-orange);
-}
-
-/* ============================== print view ============================== */
-
-/* --print is primarily a distraction-free reading mode. The article uses
- * A4 proportions as a familiar visual cue, but remains one continuous page
- * on screen so long documents do not gain artificial gaps between sheets. */
-body.mdv.mdv--print {
-  --mdv-paper-width: 210mm;
-  --mdv-paper-height: 297mm;
-  display: block;
-  background: #2b2b2b;
-  color: #171717;
-  font-family: var(--mdv-font-serif);
-}
-
-body.mdv.mdv--print.mdv--directory {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  grid-template-rows: 1fr;
-  grid-template-areas: "sidebar content";
-}
-
-body.mdv.mdv--print.mdv--directory.no-sidebar {
-  grid-template-columns: 0 minmax(0, 1fr);
-}
-
-body.mdv.mdv--print .mdv-statusbar,
-body.mdv.mdv--print:not(.mdv--directory) .mdv-sidebar {
-  display: none;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar {
-  display: block;
-  border-right: 1px solid #d6d6d6;
-  background: #f7f7f7;
-  color: #222;
-  font-family: var(--mdv-font-serif);
-  font-size: 12px;
-  line-height: 1.25;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__header {
-  background: #f7f7f7;
-  color: #666;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__header::after {
-  background: linear-gradient(to bottom, #f7f7f7, transparent);
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__entry,
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__dir-label {
-  color: #333;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__entry {
-  padding-block: 1px;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__entry:hover {
-  background: #ededed;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-sidebar__node[aria-current="page"] > .mdv-sidebar__entry,
-body.mdv.mdv--print.mdv--directory.mdv--sidebar
-  .mdv-sidebar__node[data-cursor]
-  > .mdv-sidebar__entry {
-  background: #e8e8e8;
-  color: #111;
-  box-shadow: inset 1px 0 0 #555;
-}
-
-body.mdv.mdv--print .mdv-content {
-  height: 100vh;
-  overflow-y: auto;
-  padding: 48px 24px 80px;
-}
-
-body.mdv.mdv--print .mdv-prose {
-  width: min(var(--mdv-paper-width), calc(100vw - 48px));
-  min-height: var(--mdv-paper-height);
-  max-width: none;
-  margin: 0 auto;
-  padding: 15mm 16mm 18mm;
-  background: #fff;
-  color: #111;
-  outline: 1px solid #d8d8d8;
-  box-shadow: none;
-  font-size: 10pt;
-  line-height: 1.32;
-}
-
-body.mdv.mdv--print.mdv--directory .mdv-prose {
-  width: min(var(--mdv-paper-width), calc(100vw - 258px));
-}
-
-body.mdv.mdv--print .mdv-prose h1,
-body.mdv.mdv--print .mdv-prose h2,
-body.mdv.mdv--print .mdv-prose h3,
-body.mdv.mdv--print .mdv-prose h4,
-body.mdv.mdv--print .mdv-prose h5,
-body.mdv.mdv--print .mdv-prose h6,
-body.mdv.mdv--print .mdv-prose strong,
-body.mdv.mdv--print .mdv-prose em {
-  color: #111;
-}
-
-body.mdv.mdv--print .mdv-prose h1,
-body.mdv.mdv--print .mdv-prose h2 {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-/* Print mode is typesetting, not a themed reader. Reset the roomy web-view
- * scale and decoration to compact document typography. */
-body.mdv.mdv--print .mdv-prose h1,
-body.mdv.mdv--print .mdv-prose h2,
-body.mdv.mdv--print .mdv-prose h3,
-body.mdv.mdv--print .mdv-prose h4,
-body.mdv.mdv--print .mdv-prose h5,
-body.mdv.mdv--print .mdv-prose h6 {
-  margin: 1.15em 0 0.3em;
-  line-height: 1.08;
-  letter-spacing: 0;
-}
-
-body.mdv.mdv--print .mdv-prose h1 {
-  font-size: 1.65em;
-}
-body.mdv.mdv--print .mdv-prose h2 {
-  font-size: 1.3em;
-}
-body.mdv.mdv--print .mdv-prose h3 {
-  font-size: 1.12em;
-}
-body.mdv.mdv--print .mdv-prose h4,
-body.mdv.mdv--print .mdv-prose h5,
-body.mdv.mdv--print .mdv-prose h6 {
-  font-size: 1em;
-}
-
-body.mdv.mdv--print .mdv-prose p {
-  margin: 0.5em 0;
-}
-
-body.mdv.mdv--print .mdv-prose ul,
-body.mdv.mdv--print .mdv-prose ol {
-  margin: 0.45em 0;
-  padding-left: 1.35em;
-}
-
-body.mdv.mdv--print .mdv-prose li {
-  margin: 0.08em 0;
-}
-
-body.mdv.mdv--print .mdv-prose a {
-  color: #174ea6;
-  border-bottom-color: rgb(23 78 166 / 35%);
-}
-
-body.mdv.mdv--print .mdv-prose code {
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #111;
-  font-size: 0.88em;
-}
-
-body.mdv.mdv--print .mdv-prose pre {
-  margin: 0.6em 0;
-  padding: 0.55em 0.7em;
-  border: 1px solid #ddd;
-  border-radius: 0;
-  background: #f8f8f8;
-  color: #111;
-  font-size: 0.82em;
-  line-height: 1.3;
-}
-
-body.mdv.mdv--print .mdv-prose pre code,
-body.mdv.mdv--print .mdv-prose pre code span {
-  color: #111 !important;
-}
-
-/* Paper has a fixed width, so horizontal code scrollers would be clipped in
- * print/PDF output. Wrap long source lines while preserving indentation and
- * explicit newlines instead. This applies to the on-screen preview too, so
- * it accurately represents the eventual printed layout. */
-body.mdv.mdv--print .mdv-prose pre {
-  overflow-x: visible;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-body.mdv.mdv--print .mdv-prose pre code,
-body.mdv.mdv--print .mdv-prose pre code span {
-  white-space: inherit;
-}
-
-body.mdv.mdv--print .mdv-prose blockquote,
-body.mdv.mdv--print .mdv-prose .markdown-alert {
-  margin: 0.6em 0;
-  padding: 0.15em 0.75em;
-  border-left: 1px solid #555;
-  background: transparent;
-  color: #222;
-}
-
-body.mdv.mdv--print .mdv-prose .markdown-alert-title {
-  margin-bottom: 0.2em;
-  color: #111;
-}
-
-/* Paper-width pages cannot rely on horizontal scrolling. Present each table
- * record as labeled fields in print mode (preview and actual print alike) so
- * wide tables retain every value within the paper column. */
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap {
-  left: auto;
-  width: 100%;
-  overflow: visible;
-  transform: none;
-}
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap :is(table, thead, tbody, tr, td) { display: block; }
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap thead { display: none; }
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap thead:only-child { display: block; }
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap thead:only-child th { display: block; overflow-wrap: anywhere; }
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap table { width: 100%; min-width: 0; }
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap tbody { display: grid; gap: 0.6em; }
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap tr {
-  border: 1px solid #aaa;
-  break-inside: avoid;
-}
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap td {
-  display: grid;
-  grid-template-columns: minmax(6em, 32%) minmax(0, 1fr);
-  gap: 0.5em;
-  overflow-wrap: anywhere;
-  border: 0;
-  border-bottom: 1px solid #ddd;
-}
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap td::before {
-  content: attr(data-label);
-  color: #111;
-  font-weight: 600;
-}
-body.mdv.mdv--print .mdv-prose .mdv-table-wrap td:last-child { border-bottom: 0; }
-
-body.mdv.mdv--print .mdv-prose table {
-  margin: 0.6em 0;
-  font-size: 0.9em;
-}
-
-body.mdv.mdv--print .mdv-prose th,
-body.mdv.mdv--print .mdv-prose td {
-  border-color: #aaa;
-  padding: 0.2em 0.4em;
-}
-
-body.mdv.mdv--print .mdv-prose th {
-  background: transparent;
-  color: #111;
-}
-
-body.mdv.mdv--print .mdv-prose hr {
-  margin: 1em 0;
-  border-top-color: #aaa;
-}
-
-body.mdv.mdv--print .mdv-prose img {
-  border-radius: 0;
-}
-
-body.mdv.mdv--print .mdv-prose ul > li::marker,
-body.mdv.mdv--print .mdv-prose ol > li::marker {
-  color: #333;
-}
-
-body.mdv.mdv--print .mdv-search {
-  bottom: 0;
-}
-
-@media (max-width: 700px) {
-  body.mdv.mdv--print.mdv--directory {
-    display: block;
+@media screen {
+  .mdv--print {
+    background: #343638;
   }
-
-  body.mdv.mdv--print.mdv--directory .mdv-sidebar {
-    display: none;
-  }
-
-  body.mdv.mdv--print .mdv-content {
-    padding: 0;
-  }
-
-  body.mdv.mdv--print .mdv-prose,
-  body.mdv.mdv--print.mdv--directory .mdv-prose {
-    width: 100%;
-    min-height: 100vh;
-    padding: 32px 24px 64px;
-    outline: 0;
-    box-shadow: none;
+  .mdv--print .mdv-prose {
+    box-sizing: border-box;
+    background: white;
+    width: min(100%, var(--mdv-paper-width));
+    min-height: var(--mdv-paper-height);
+    padding: min(15mm, 10%) min(16mm, 10%);
+    margin-block: 1rem;
   }
 }
-
 @media print {
-  body.mdv.mdv--print {
-    height: auto;
-    background: #fff;
-  }
-
-  /* Match the directory-preview selector's specificity so its screen-only
-   * `display: block` cannot keep the sidebar in print/PDF output. */
-  body.mdv.mdv--print.mdv--directory .mdv-sidebar,
-  body.mdv.mdv--print .mdv-statusbar,
-  body.mdv.mdv--print .mdv-search {
+  .mdv-sidebar,
+  .mdv-skip,
+  #search,
+  #status-notify:not(:empty) {
     display: none;
   }
-
-  body.mdv.mdv--print.mdv--directory {
-    display: block;
-  }
-
-  body.mdv.mdv--print .mdv-content {
-    height: auto;
-    overflow: visible;
-    padding: 0;
-  }
-
-  /* Match the directory preview's higher-specificity width rule. Without the
-   * second selector, `calc(100vw - 258px)` survives after the sidebar is
-   * removed and leaves a sidebar-sized blank column in the printed page. */
-  body.mdv.mdv--print .mdv-prose,
-  body.mdv.mdv--print.mdv--directory .mdv-prose {
-    width: auto;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    outline: 0;
-    box-shadow: none;
-    font-size: 10pt;
-  }
-
-  body.mdv.mdv--print .mdv-prose h1,
-  body.mdv.mdv--print .mdv-prose h2,
-  body.mdv.mdv--print .mdv-prose h3,
-  body.mdv.mdv--print .mdv-prose h4,
-  body.mdv.mdv--print .mdv-prose h5,
-  body.mdv.mdv--print .mdv-prose h6 {
-    break-after: avoid-page;
-  }
-
-  body.mdv.mdv--print .mdv-prose blockquote,
-  body.mdv.mdv--print .mdv-prose table,
-  body.mdv.mdv--print .mdv-prose img {
-    break-inside: avoid-page;
-  }
-
-  /* Long code blocks may span pages. Preventing page breaks here causes
-   * browsers to clip blocks taller than one sheet. */
-  body.mdv.mdv--print .mdv-prose pre {
-    break-inside: auto;
+  .mdv-hit {
+    color: inherit;
+    background: transparent;
+    outline: none;
   }
 }

@@ -12,7 +12,7 @@ import { escapeAttr, escapeHtml } from "../util/escape.js";
 
 type MarkdownProcessor = Processor<undefined, undefined, undefined, undefined, string>;
 
-export type HtmlTarget = "hosted" | "standalone";
+export type HtmlTarget = "hosted" | "standalone" | "print";
 
 export function createMarkdown(
   registry: CodeAdapterRegistry,

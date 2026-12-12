@@ -11,6 +11,7 @@
  * Tab step through every entry — wrong shape).
  */
 
+import { basename } from "node:path";
 import { buildFileTree, type FileTree, type TreeNode } from "../fs/tree.js";
 import { escapeAttr, escapeHtml } from "../util/escape.js";
 
@@ -51,9 +52,12 @@ export function renderSidebar(tree: FileTree, activeRelativePath: string | null)
   // applies cleanly: the focused element holds aria-activedescendant,
   // pointing at whichever leaf the keyboard cursor sits on.
   return (
+    `<a href="#content" class="mdv-skip">Skip to document</a>` +
+    `<details id="sidebar" class="mdv-sidebar" open>` +
+    `<summary>Files <span>${escapeHtml(basename(tree.rootDir))}</span></summary>` +
     `<ul role="tree" class="mdv-sidebar__tree" aria-label="File tree" tabindex="0">` +
     renderNodes(nodes, activeRelativePath, leafIds) +
-    `</ul>`
+    `</ul></details>`
   );
 }
 
@@ -86,7 +90,7 @@ function renderNode(
   return (
     `<li role="treeitem" id="${id}" class="mdv-sidebar__node mdv-sidebar__node--file"` +
     ` data-path="${escapeAttr(path)}"${ariaCurrent}>` +
-    `<a class="mdv-sidebar__entry" href="${escapeAttr(href)}" tabindex="-1">` +
+    `<a class="mdv-sidebar__entry" href="${escapeAttr(href)}">` +
     `${escapeHtml(node.name)}` +
     `</a>` +
     `</li>`

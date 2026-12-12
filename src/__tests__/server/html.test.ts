@@ -12,7 +12,6 @@ import { extractThemeColors } from "../../theme/index.js";
 import type { BundledTheme } from "shiki";
 import { renderMarkdown } from "../../html/markdown.js";
 import { renderSidebar } from "../../server/sidebar.js";
-import { themeColorsToCss } from "../../html/theme-vars.js";
 import { CodeAdapterRegistry } from "../../html/adapters/index.js";
 import { createShikiAdapter } from "../../html/adapters/shiki.js";
 import type { FileTree } from "../../fs/tree.js";
@@ -121,6 +120,9 @@ describe("renderSidebar", () => {
   test("emits a tree container with one leaf per file", () => {
     const html = renderSidebar(tree, null);
     expect(html).toContain('<ul role="tree"');
+    expect(html).toContain('href="#content"');
+    expect(html).toContain('<details id="sidebar"');
+    expect(html).not.toContain('tabindex="-1"');
     const leaves = html.match(/class="mdv-sidebar__node mdv-sidebar__node--file"/g) ?? [];
     expect(leaves.length).toBe(2);
   });
@@ -170,28 +172,5 @@ describe("renderSidebar", () => {
     };
     const html = renderSidebar(t, null);
     expect(html).not.toMatch(/data-path="a"b\.md"/);
-  });
-});
-
-describe("themeColorsToCss", () => {
-  test("emits :root with all variables", () => {
-    const css = themeColorsToCss({
-      fg: "#fff",
-      bg: "#000",
-      link: "#0af",
-      red: "#f00",
-      orange: "#fa0",
-      yellow: "#ff0",
-      green: "#0f0",
-      cyan: "#0ff",
-      blue: "#00f",
-      purple: "#a0f",
-      gray: "#888",
-      codeBg: "#111",
-    });
-    expect(css).toContain(":root {");
-    expect(css).toContain("--mdv-fg: #fff");
-    expect(css).toContain("--mdv-code-bg: #111");
-    expect(css).toMatch(/}\s*$/);
   });
 });

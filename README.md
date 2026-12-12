@@ -191,21 +191,34 @@ Use `-e`/`--exclude` to add custom exclusions (repeatable).
 
 ## Serve Mode
 
-Use `mdv serve` to serve a directory of markdown files over HTTP. The web UI shares the TUI's two-pane layout and Vim-style shortcuts:
+Use `mdv serve` to read Markdown over HTTP. A file or pipe opens directly
+on the document, without a sidebar, status bar or startup hints. A directory
+adds a collapsible **Files** list:
 
 ```bash
 mdv serve ./docs
 ```
 
-Wide tables expand to the available content-pane width while regular prose stays centered. To keep tables within the centered text column instead, use `--contained-tables`:
+The served reader and standalone HTML share one layout. Prose wraps at
+about 70 characters. Code, diagrams and tables can use a wider measure
+(88ch) from the same left edge. To keep tables at the prose width, use
+`--contained-tables`:
 
 ```bash
 mdv serve ./docs --contained-tables
 ```
 
-Default URL is `http://localhost:4280`. The same Shiki theme drives both modes — `mdv serve --theme dracula` recolors the entire web UI from a single CSS-variable block.
+The default URL is `http://localhost:4280`. The reader follows the browser's
+light/dark preference, independent of the host running mdv. With `--theme auto`,
+highlighted code follows that preference too. A named theme such as
+`--theme dracula` changes highlighted code, not prose, diagrams or navigation.
 
-When `--theme=auto` (the default), the web UI ships **both** `github-light` and `github-dark` and the browser picks per `prefers-color-scheme`. This is independent of the host OS — a server reached over `--host 0.0.0.0` matches each viewer's appearance, not the machine running `mdv serve`. Pass `--theme <name>` to lock a single theme for everyone.
+The browser owns scrolling, selection, Tab, Find and modified shortcuts.
+For optional Vim motions in served pages, use `j`/`k` for one line,
+`d`/`u` for half a page, `f`/`b` for a page and `gg`/`G` for the start/end.
+Use `/` to search the current pane and `n`/`N` to cycle results. In directory
+mode, toggle **Files** with `\`, navigate the list with arrows or `j`/`k`,
+press Enter to open a file, and Esc to return to the document.
 
 ### Print view
 
@@ -215,7 +228,14 @@ Use `--print` for a distraction-free, paper-like reading view:
 mdv --print README.md
 ```
 
-It implies `--serve --open` and uses a clean light serif document layout. Directory mode retains a compact matching sidebar for navigation; the sidebar is omitted from printed output. The on-screen article defaults to dense 10pt A4 typesetting without artificial page breaks, and browser printing removes the canvas and reading padding so “Save as PDF” produces a clean document.
+Browser printing from `--html` or `serve` uses the same serif paper styles
+as `--print`. Code wraps, ordinary tables keep their columns and wide Markdown
+tables with labels (six or more columns) print as records. Controls are not
+printed.
+
+`--print` implies `--serve --open`. It also applies the paper styles on screen,
+with a continuous 10pt A4 preview rather than simulated page breaks. The
+browser determines pagination in its print dialog.
 
 Choose another common paper format with `--paper`:
 
@@ -271,7 +291,7 @@ Links are underlined. Links, inline code, dividers and alert labels use your
 terminal palette. The Shiki theme controls code blocks, the sidebar and
 interaction highlights.
 
-In `mdv serve` mode `auto` ships both light and dark CSS and the browser picks per `prefers-color-scheme`.
+In `mdv serve` and `--html`, the browser picks the appearance. `--theme` controls syntax highlighting only.
 
 ```bash
 # Force light/dark for one run regardless of system
@@ -312,7 +332,7 @@ reading without losing your place.
 The browser retains its own line-based navigation. The pager keys and
 on-demand cursor above describe the terminal.
 
-### Directory Mode
+### Terminal directory mode
 
 | Key      | Action                 |
 | -------- | ---------------------- |
@@ -365,8 +385,8 @@ Search works in both the reader pane and the sidebar file list. Matches are high
 - Built on the `unified` / `remark` / `rehype` ecosystem — same parser the web uses
 - Syntax highlighting for code blocks (50+ languages) via shiki
 - Theme support via shiki (auto-detects light/dark from system, 60+ explicit themes available)
-- Two viewing modes from one binary: TUI (default) and HTTP (`mdv serve`)
-- Live reload with `--watch` in both modes; the web mode preserves scroll and cursor across reloads
+- One binary for interactive reading, text pipelines, HTML export, HTTP serving and print preview
+- Live reload with `--watch` in the terminal reader and served pages; the web mode preserves scroll and cursor across reloads
 - Directory browsing with sidebar file tree
 - Pager-style search (`/`, `n`/`N`) with inline match highlighting (works against the active pane in both modes)
 - Vim-style navigation shared between the TUI and the web UI

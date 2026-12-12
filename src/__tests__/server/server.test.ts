@@ -61,6 +61,9 @@ describe("server routes", () => {
         expect(page).toContain("<p>https://example.org</p>");
         expect(page.includes("mdv--print")).toBe(print);
         expect(page).not.toContain("katex.min.css");
+        expect(page).not.toContain('id="sidebar"');
+        expect(page).not.toContain("NORMAL");
+        expect(page).not.toContain("<footer");
         expect(await (await fetch(handle.url + "/stdin.md")).text()).toBe(page);
         expect((await fetch(handle.url + "/_static/app.css")).status).toBe(200);
         expect((await fetch(handle.url + "/README.md")).status).toBe(404);
@@ -123,15 +126,12 @@ describe("server routes", () => {
     expect(res.headers.get("content-type")).toContain("text/css");
     const css = await res.text();
     expect(css).toContain(".mdv-prose");
-    expect(css).toContain("body.mdv.mdv--print.mdv--directory .mdv-sidebar");
+    expect(css).toContain(".mdv-sidebar");
+    expect(css).toContain("@media print");
     expect(css).toContain("white-space: pre-wrap");
     expect(css).toContain("break-inside: auto");
-    expect(css).toContain("font-size: 10pt");
-    expect(css).toContain("line-height: 1.32");
-    expect(css).toContain("body.mdv.mdv--print .mdv-prose .mdv-table-wrap td::before");
-    expect(css).toContain(".mdv-table-wrap thead:only-child { display: block; }");
-    expect(css).toContain(".mdv-prose .mdv-table-wrap thead { display: none; }");
-    expect(css).not.toContain(".mdv-prose thead { display: none; }");
+    expect(css).toContain("content: attr(data-label)");
+    expect(css).not.toContain(".mdv-statusbar");
   });
 
   test("static client.js served", async () => {
@@ -150,11 +150,18 @@ describe("server routes", () => {
     expect(res.status).toBe(404);
   });
 
-  test("theme variables emitted in head", async () => {
-    const res = await fetch(`http://localhost:${port}/`);
-    const html = await res.text();
-    expect(html).toContain("--mdv-fg:");
-    expect(html).toContain("--mdv-code-bg:");
+  test("one file has no application chrome and retains native tab order", async () => {
+    const handle = await startServer({ ...BASE_ARGS, filePath: join(tempDir, "README.md") });
+    try {
+      const html = await (await fetch(handle.url)).text();
+      expect(html).toContain('<meta name="color-scheme" content="light dark">');
+      expect(html).toContain('<main id="content" class="mdv-prose" tabindex="-1">');
+      expect(html).not.toContain('id="sidebar"');
+      expect(html).not.toContain('id="statusbar"');
+      expect(html).not.toContain('id="mdv-theme"');
+    } finally {
+      handle.stop();
+    }
   });
 
   test("contained-tables option adds the corresponding body class", async () => {
@@ -183,7 +190,11 @@ describe("server routes", () => {
       expect(html).toContain("mdv--print mdv--directory");
       expect(html).toContain("--mdv-paper-width: 210mm");
       expect(html).toContain("@page { size: A4");
-      expect(html).toContain("--mdv-bg: #fff");
+      expect(html).toContain('<meta name="color-scheme" content="light">');
+      expect(html).toContain('<details id="sidebar"');
+      const styles = await (await fetch(handle.url + "/_static/app.css")).text();
+      expect(styles.indexOf("10pt/1.32")).toBeGreaterThan(0);
+      expect(styles.indexOf("10pt/1.32")).toBeLessThan(styles.indexOf("@media print"));
     } finally {
       handle.stop();
     }

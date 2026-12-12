@@ -14,56 +14,24 @@ import { bundlePath } from "../assets/paths.js";
 import type { CodeAdapter } from "./index.js";
 import { escapeHtml } from "../../util/escape.js";
 
-export interface MermaidAdapterOptions {
-  /** Shiki theme name; used to pick a matching mermaid theme. */
-  themeName: string;
-  /**
-   * When set, the loader picks the mermaid theme on the client based on
-   * `prefers-color-scheme` and re-renders if the system preference flips.
-   * `themeName` is ignored in dual mode.
-   */
-  dual?: boolean;
-}
-
-type MermaidTheme = "dark" | "default";
-
-/**
- * Map a Shiki theme name to a mermaid theme key. Mermaid only ships a few
- * named themes, so we collapse the long tail of Shiki themes into "dark"
- * (anything mentioning "dark", "night", "dracula", etc.) or "default".
- */
-function pickMermaidTheme(themeName: string): MermaidTheme {
-  const lower = themeName.toLowerCase();
-  if (lower.includes("light") || lower.includes("day")) return "default";
-  if (
-    lower.includes("dark") ||
-    lower.includes("night") ||
-    lower.includes("dracula") ||
-    lower.includes("monokai") ||
-    lower.includes("nord") ||
-    lower.includes("tokyo")
-  ) {
-    return "dark";
-  }
-  return "default";
-}
+export type DiagramAppearance = "auto" | "paper";
 
 export const MERMAID_BUNDLE_URL = "/_static/vendor/mermaid.bundle.mjs";
 
 /**
- * Build the loader script. In dual mode the client decides the theme via
+ * Build the loader script. In auto mode the client decides the theme via
  * `matchMedia("(prefers-color-scheme: dark)")` and re-renders on changes —
  * mermaid SVGs are static, so toggling appearance otherwise leaves stale
  * dark diagrams on a light page.
  */
-function buildLoader(opts: MermaidAdapterOptions, moduleUrl: string): string {
-  const staticTheme = opts.dual ? null : pickMermaidTheme(opts.themeName);
-  const initLogic = staticTheme
-    ? `
-    const theme = ${JSON.stringify(staticTheme)};
+function buildLoader(appearance: DiagramAppearance, moduleUrl: string): string {
+  const initLogic =
+    appearance === "paper"
+      ? `
+    const theme = "default";
     mermaid.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
     await mermaid.run({ querySelector: "pre.mermaid" });`
-    : `
+      : `
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const pickTheme = () => mq.matches ? "dark" : "default";
     // Cache original sources before first render — mermaid.run() replaces
@@ -93,12 +61,15 @@ function buildLoader(opts: MermaidAdapterOptions, moduleUrl: string): string {
 }
 
 /** Base64 keeps arbitrary module bytes out of the HTML parser's script state. */
-export async function inlineMermaidScript(opts: MermaidAdapterOptions): Promise<string> {
+export async function inlineMermaidScript(appearance: DiagramAppearance): Promise<string> {
   const bytes = await Bun.file(bundlePath).bytes();
-  return buildLoader(opts, "data:text/javascript;base64," + Buffer.from(bytes).toString("base64"));
+  return buildLoader(
+    appearance,
+    "data:text/javascript;base64," + Buffer.from(bytes).toString("base64"),
+  );
 }
 
-export function createMermaidAdapter(opts: MermaidAdapterOptions): CodeAdapter {
+export function createMermaidAdapter(appearance: DiagramAppearance = "auto"): CodeAdapter {
   return {
     langs: ["mermaid"],
     render(code) {
@@ -106,7 +77,7 @@ export function createMermaidAdapter(opts: MermaidAdapterOptions): CodeAdapter {
       // keep the markup well-formed but mermaid will parse the source itself.
       return `<pre class="mermaid">${escapeHtml(code)}</pre>`;
     },
-    bodyAssets: `<script type="module">\n${buildLoader(opts, MERMAID_BUNDLE_URL)}\n</script>`,
+    bodyAssets: `<script type="module">\n${buildLoader(appearance, MERMAID_BUNDLE_URL)}\n</script>`,
     staticAssets: {
       [MERMAID_BUNDLE_URL]: bundlePath,
     },
