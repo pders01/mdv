@@ -175,7 +175,7 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
       rootIsDirectory,
       fileCount: initialFileCount,
       theme: html.themeLabel,
-      mermaid,
+      mermaid: !!mermaid,
     });
   }
 

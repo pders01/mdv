@@ -1,0 +1,129 @@
+/* No application shell. Align prose and wider technical blocks on the left. */
+body {
+  margin: 0;
+  background: var(--mdv-bg);
+  color: var(--mdv-fg);
+  font:
+    1.0625rem/1.65 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+main {
+  max-width: 88ch;
+  margin-inline: auto;
+  padding: clamp(1rem, 5vw, 4rem);
+}
+main > :not(pre, table, .mdv-table-wrap, .katex) {
+  max-width: 70ch;
+}
+main > :first-child {
+  margin-block-start: 0;
+}
+:where(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.25;
+  margin-block: 1.75em 0.6em;
+  text-wrap: pretty;
+  break-after: avoid;
+}
+h1 {
+  font-size: 1.9em;
+}
+h2 {
+  font-size: 1.45em;
+}
+h3 {
+  font-size: 1.2em;
+}
+h4,
+h5,
+h6 {
+  font-size: 1em;
+}
+a[href] {
+  color: var(--mdv-link);
+  text-underline-offset: 0.15em;
+}
+blockquote,
+.markdown-alert {
+  margin-inline: 0;
+  padding-inline-start: 1em;
+  border-inline-start: 0.2em solid var(--mdv-gray);
+}
+.markdown-alert-title {
+  font-weight: bold;
+}
+.markdown-alert-title svg {
+  fill: currentColor;
+  vertical-align: middle;
+  margin-right: 0.4em;
+}
+pre,
+code {
+  font:
+    0.92em/1.5 ui-monospace,
+    monospace;
+}
+pre,
+:not(pre) > code {
+  background: var(--mdv-code-bg);
+  border-radius: 0.25em;
+  padding: 0.15em 0.3em;
+}
+pre {
+  padding: 1em;
+}
+pre code {
+  font: inherit;
+}
+pre,
+.mdv-table-wrap,
+.katex:has(> math[display="block"]) {
+  display: block;
+  overflow-x: auto;
+  margin-block: 1.25em;
+}
+table {
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+th,
+td {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  padding: 0.4em 0.75em;
+}
+th:not([align]) {
+  text-align: start;
+}
+@media print {
+  body {
+    color: black;
+    background: white;
+    font: 11pt/1.45 serif;
+  }
+  main {
+    padding: 0;
+  }
+  main,
+  main > :nth-child(n) {
+    max-width: none;
+  }
+  main :is(pre, pre span, a[href], code) {
+    color: black !important;
+    background: transparent !important;
+  }
+  pre,
+  .mdv-table-wrap,
+  .katex:has(> math[display="block"]) {
+    overflow: visible;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+  table {
+    overflow-wrap: anywhere;
+  }
+  tr,
+  math {
+    break-inside: avoid;
+  }
+}

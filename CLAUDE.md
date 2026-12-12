@@ -55,7 +55,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 - `src/source.ts` resolves file, directory or stdin before selecting a view. Stdin snapshots have no filesystem root.
 - `src/markdown.ts` configures one grammar for all views: CommonMark, remark-gfm, or extended (default). `src/util/markdown.ts` walks code fences for extended Mermaid rendering.
-- `src/util/mdast-to-marked.ts` pairs converted tokens with their original node positions in `documentBlocks`. `src/render/document.ts` makes terminal Specs for TUI and stdout. Browser and print use `src/html/markdown.ts`.
+- `src/util/mdast-to-marked.ts` pairs converted tokens with their original node positions in `documentBlocks`. `src/render/document.ts` makes terminal Specs for TUI and stdout. Hosted pages, print and standalone export use `src/html/markdown.ts`.
 - `bun run bench:commonmark` checks all 652 pinned examples offline using the CommonMark grammar and plain HTML. Test terminal presentation and extensions separately.
 
 ### Syntax Highlighting
@@ -102,7 +102,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `scripts/bench-scroll.ts` - Headless `j`-key scroll bench using `@opentui/core/testing` `TestRenderer`
 - `scripts/bench-keys.ts` - Per-action bench (j/k, ctrl-d/u, gg/G, V, search, n/N) with avg/p50/p95/p99/max
 - `scripts/bench-reload.ts` - Measures construction, document replacement and width-only reflow (before painting)
-- `scripts/bench-commonmark.ts` - Runs the CommonMark 0.31.2 spec corpus against the server pipeline; engine in `scripts/lib/commonmark-bench.ts` is shared with the regression-gate test
+- `scripts/bench-commonmark.ts` - Runs the CommonMark 0.31.2 spec corpus against the plain HTML pipeline; engine in `scripts/lib/commonmark-bench.ts` is shared with the regression-gate test
 - `scripts/gen-bench-fixture.ts` - Deterministic markdown generator (seeded mulberry32)
 
 ### Type Definitions
@@ -200,7 +200,10 @@ Custom markdown token renderers in `src/rendering/`:
 - `entities` - HTML entity decode for token text fields
 - `marked` (devDependency) - Token type imports + a few test fixtures using `lexer()`. No longer in the runtime path.
 
-## Server (mdv serve)
+## HTML rendering and delivery
+
+- `src/html/` must not depend on `src/server/`. The caller chooses the delivery target before rendering. Never turn document references into disk or network reads during export.
+- `src/html/export.ts` - One standalone page to stdout. No browser chrome, live reload or routes. Escape raw author HTML, turn images into links after reference resolution, render math as native MathML, and embed the local Mermaid module only for actual diagram blocks. Hosted pages preserve trusted raw HTML and use linked assets instead.
 
 - `src/server/index.ts` - HTTP routes, interactive shell, browser launch and watch lifecycle. Print chooses a light theme before calling the renderer.
 - `src/html/renderer.ts` - Creates a reusable Markdown processor, highlighter, theme CSS and code adapters. No server, paths or watcher required.
@@ -208,7 +211,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/html/theme-vars.ts` - `themeColorsToCss` (single) and `themeColorsToCssDual` (light at `:root`, dark inside `@media (prefers-color-scheme: dark)`, plus a Shiki override block scoped to dual mode so single-theme inline colors aren't broken by undefined `var(--shiki-*)` lookups)
 - `src/html/adapters/shiki.ts` - Code-block adapter; `dual` opt routes to `shikiToHtmlDual`
 - `src/html/adapters/mermaid.ts` - Lazy mermaid loader; in dual mode it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
-- Per request the server calls `loadLangsForContent(ctx.highlighter, source)` so any new fence languages are loaded before the unified processor runs
+- The HTML renderer loads new fence languages before each synchronous Markdown conversion. The server reuses the processor and highlighter across requests; export disposes its renderer after one document.
 - KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); resolved from `node_modules/katex/dist/` at server startup so the binary stays self-contained
 - Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough; CommonMark treats tildes as text.
 

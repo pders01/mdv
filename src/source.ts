@@ -25,6 +25,12 @@ export async function resolveInput(
   return { kind: "file", path };
 }
 
+/** One-shot outputs consume exactly one document and never walk a directory. */
+export async function readSingleDocument(source: DocumentSource, mode: "--html" | "--stdout") {
+  if (source.kind === "directory") throw new Error(`${mode} requires a regular file or stdin`);
+  return source.kind === "stdin" ? source.content : readContent(source.path);
+}
+
 export async function readContent(path: string): Promise<string> {
   return Bun.file(path).text();
 }

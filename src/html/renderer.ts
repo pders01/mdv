@@ -5,7 +5,7 @@
 import type { Dialect } from "../dialect.js";
 import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
 import { extractThemeColors, resolveThemeSpec } from "../theme/index.js";
-import { createMarkdown } from "./markdown.js";
+import { createMarkdown, type HtmlTarget } from "./markdown.js";
 import { themeColorsToCss, themeColorsToCssDual } from "./theme-vars.js";
 import { CodeAdapterRegistry } from "./adapters/index.js";
 import { createShikiAdapter } from "./adapters/shiki.js";
@@ -17,7 +17,10 @@ export interface HtmlOptions {
   noMermaid: boolean;
 }
 
-export async function createHtmlRenderer({ dialect, theme, noMermaid }: HtmlOptions) {
+export async function createHtmlRenderer(
+  { dialect, theme, noMermaid }: HtmlOptions,
+  target: HtmlTarget = "hosted",
+) {
   // Auto follows the viewer, not the machine running mdv.
   const spec = resolveThemeSpec(theme);
   const primary = spec.kind === "dual" ? spec.light : spec.name;
@@ -31,10 +34,11 @@ export async function createHtmlRenderer({ dialect, theme, noMermaid }: HtmlOpti
     : themeColorsToCss(colors);
 
   const registry = new CodeAdapterRegistry();
-  const mermaid = dialect === "extended" && !noMermaid;
-  if (mermaid) registry.register(createMermaidAdapter({ themeName: primary, dual: !!dual }));
+  const mermaid =
+    dialect === "extended" && !noMermaid ? { themeName: primary, dual: !!dual } : null;
+  if (mermaid) registry.register(createMermaidAdapter(mermaid));
   registry.register(createShikiAdapter(instance, { dual }));
-  const markdown = createMarkdown(registry, dialect);
+  const markdown = createMarkdown(registry, dialect, target);
 
   return {
     themeCss,

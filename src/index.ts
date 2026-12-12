@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** Lazy entry dispatcher: help, stdout, TUI, and HTTP server. */
+/** Lazy entry dispatcher: help, text and HTML output, TUI, and HTTP server. */
 import { parseCliArgs, showHelp, listThemes } from "./cli.js";
 
 async function main(): Promise<void> {
@@ -24,6 +24,9 @@ async function main(): Promise<void> {
   if (args.stdout) {
     const { startStdout } = await import("./stdout.js");
     await startStdout(args, source);
+  } else if (args.html) {
+    const { startHtml } = await import("./html/export.js");
+    await startHtml(args, source);
   } else if (args.serve) {
     const { startServer } = await import("./server/index.js");
     await startServer(args, source);

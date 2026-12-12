@@ -12,15 +12,26 @@ import { escapeAttr, escapeHtml } from "../util/escape.js";
 
 type MarkdownProcessor = Processor<undefined, undefined, undefined, undefined, string>;
 
+export type HtmlTarget = "hosted" | "standalone";
+
 export function createMarkdown(
   registry: CodeAdapterRegistry,
   dialect: Dialect = DEFAULT_DIALECT,
+  target: HtmlTarget = "hosted",
 ): MarkdownProcessor {
+  const standalone = target === "standalone";
   const parser = createParser(dialect);
   if (dialect === "extended") parser.use(remarkAlert);
   const html = parser.use(remarkRehype, {
-    allowDangerousHtml: true,
+    allowDangerousHtml: !standalone,
     handlers: {
+      // Only adapter-generated markup may bypass escaping in a portable file.
+      // Keep author HTML visible as text, including inline tags and comments.
+      html(_, node) {
+        return standalone
+          ? { type: "text", value: node.value }
+          : { type: "raw", value: node.value };
+      },
       code(_state, node: Code) {
         const lang = (node.lang ?? "").trim();
         const adapter = registry.resolve(lang);
@@ -31,7 +42,9 @@ export function createMarkdown(
       },
     },
   });
-  if (dialect === "extended") html.use(rehypeKatex);
+  if (standalone) html.use(rehypePortableReferences);
+  if (dialect === "extended")
+    html.use(rehypeKatex, { output: standalone ? "mathml" : "htmlAndMathml" });
   if (dialect !== "commonmark") html.use(rehypeResponsiveTables);
   return html.use(rehypeStringify, {
     allowDangerousHtml: true,
@@ -50,6 +63,34 @@ type HastNode = {
   children?: HastNode[];
   value?: string;
 };
+
+/** Handle links after reference resolution, before adding generated math.
+ * No document URL is ever passed to a filesystem or network API.
+ */
+function rehypePortableReferences() {
+  const visit = (node: HastNode, inLink = false) => {
+    const props = node.properties;
+    if (props && node.tagName === "img") {
+      const src = String(props.src ?? "");
+      const label = String(props.alt || props.title || src || "Image");
+      node.tagName = inLink ? "span" : "a";
+      node.properties = inLink ? {} : { href: src, title: props.title };
+      node.children = [{ type: "text", value: label }];
+    }
+    const link = node.tagName === "a";
+    if (link && node.properties) {
+      // Resolve like a browser so mixed case, whitespace and control characters
+      // cannot disguise non-navigational schemes. Keep relative URLs relative.
+      const href = String(node.properties.href ?? "");
+      const url = URL.parse(href, "https://mdv.invalid/");
+      if (!url || !["http:", "https:", "mailto:", "tel:"].includes(url.protocol)) {
+        delete node.properties.href;
+      }
+    }
+    for (const child of node.children ?? []) visit(child, inLink || link);
+  };
+  return (tree: HastNode) => visit(tree);
+}
 
 /** Add semantic labels and a scroll boundary so tables adapt without clipping prose. */
 function rehypeResponsiveTables() {

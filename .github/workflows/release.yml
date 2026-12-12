@@ -56,6 +56,9 @@ jobs:
         run: |
           ./${{ matrix.artifact }} --version
           test "$(printf '# Hello\n' | ./${{ matrix.artifact }} --stdout --dialect commonmark)" = "Hello"
+          printf '# Hello\n\n```mermaid\ngraph LR\nA --> B\n```\n' | ./${{ matrix.artifact }} --html > smoke.html
+          grep -q '<h1>Hello</h1>' smoke.html
+          grep -q 'data:text/javascript;base64,' smoke.html
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

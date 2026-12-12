@@ -1,5 +1,5 @@
 /** One-shot terminal rendering. No raw input, alternate screen, cursor controls, or UI lifecycle. */
-import { readContent, type DocumentSource } from "./source.js";
+import { readSingleDocument, type DocumentSource } from "./source.js";
 import type { CliArgs } from "./cli.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
 import { extractThemeColors, plainColors } from "./theme/colors.js";
@@ -69,8 +69,7 @@ export async function renderStdout(
 }
 
 export async function startStdout(args: CliArgs, source: DocumentSource): Promise<void> {
-  if (source.kind === "directory") throw new Error("--stdout requires a regular file or stdin");
-  const content = source.kind === "stdin" ? source.content : await readContent(source.path);
+  const content = await readSingleDocument(source, "--stdout");
   const columns = process.stdout.isTTY ? process.stdout.columns : 80;
   const width = args.width ?? (Number.isSafeInteger(columns) && columns > 0 ? columns : 80);
   const color = stdoutColorEnabled(args.color, Boolean(process.stdout.isTTY));

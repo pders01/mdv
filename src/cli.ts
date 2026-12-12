@@ -101,6 +101,12 @@ const OPTIONS: readonly OptionDef[] = [
 
   // stdout
   {
+    name: "html",
+    type: "boolean",
+    description: "Write a standalone HTML document to stdout",
+    group: "stdout",
+  },
+  {
     name: "stdout",
     type: "boolean",
     description: "Render once to stdout instead of opening the TUI",
@@ -204,6 +210,7 @@ export interface CliArgs {
   exclude: string[];
   noMermaid: boolean;
   stdout: boolean;
+  html: boolean;
   width: number | null;
   color: "auto" | "always" | "never";
   serve: boolean;
@@ -260,6 +267,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
     throw new Error("--port must be an integer from 0 to 65535");
   }
   const stdout = values.stdout === true;
+  const html = values.html === true;
+  if (stdout && html) throw new Error("--html cannot be combined with --stdout");
+  const output = html ? "--html" : stdout ? "--stdout" : null;
   const widthArg = values.width as string | undefined;
   const width = widthArg === undefined ? null : Number(widthArg);
   const color = (values.color ?? "auto") as CliArgs["color"];
@@ -275,16 +285,16 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (!stdout && (widthArg !== undefined || values.color !== undefined)) {
     throw new Error("--width and --color require --stdout");
   }
-  if (!stdout && positionals.length > (isServeSubcommand ? 2 : 1)) {
+  if (!output && positionals.length > (isServeSubcommand ? 2 : 1)) {
     throw new Error("expected one file, directory or '-' for stdin");
   }
-  if (stdout) {
-    if (serve) throw new Error("--stdout cannot be combined with serve, --serve, or --print");
-    if (values.watch) throw new Error("--stdout cannot be combined with --watch");
-    if (positionals.length > 1) throw new Error("--stdout accepts one file or '-' for stdin");
+  if (output) {
+    if (serve) throw new Error(`${output} cannot be combined with serve, --serve, or --print`);
+    if (values.watch) throw new Error(`${output} cannot be combined with --watch`);
+    if (positionals.length > 1) throw new Error(`${output} accepts one file or '-' for stdin`);
     const serverOnly = new Set(["open", "quiet", "contained-tables", "port", "host", "paper"]);
     if (tokens.some((token) => token.kind === "option" && serverOnly.has(token.name))) {
-      throw new Error("--stdout cannot be combined with browser/server options");
+      throw new Error(`${output} cannot be combined with browser/server options`);
     }
   }
 
@@ -301,6 +311,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     exclude: (values.exclude as string[] | undefined) ?? [],
     noMermaid: (values["no-mermaid"] as boolean | undefined) ?? false,
     stdout,
+    html,
     width,
     color,
     serve,
@@ -323,6 +334,7 @@ const USAGE = [
   "Usage: mdv [options] <file|directory|->",
   "       mdv serve [options] <file|directory|->",
   "       mdv --print [options] <file|directory|->",
+  "       mdv --html [options] <file|-> > document.html",
   "       cat file.md | mdv [options]",
   "       mdv --stdout [--width <columns>] [--color <mode>] <file|->",
   "With no input path, all views read redirected stdin. An explicit path takes priority.",

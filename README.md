@@ -65,6 +65,9 @@ curl -s https://example.com/doc.md | mdv
 mdv --stdout README.md
 cat README.md | mdv --stdout -
 
+# Save a standalone HTML document
+mdv --html README.md > README.html
+
 # Watch a file for live reload
 mdv -w README.md
 
@@ -123,8 +126,9 @@ mdv serve --dialect extended docs/
 The offline `bun run bench:commonmark` check requires all 652 official examples
 to match plain HTML in CommonMark mode, allowing equivalent text escapes and
 a final newline. The terminal views share the parser but present the document
-as terminal text, not HTML. None of the dialects sanitizes raw HTML for the
-browser; only serve or print documents you trust.
+as terminal text, not HTML. Hosted pages preserve raw HTML in every dialect;
+only serve or print documents you trust. Standalone export has a separate
+policy for author HTML and references.
 
 ## Stdout Mode
 
@@ -147,6 +151,31 @@ so downstream tools can still parse them. Prose still wraps, and the overall
 output is rendered text, not a lossless Markdown export.
 
 Pass one regular file or use stdin. Empty input produces no output. Directories, `--watch`, and browser/server options are rejected; errors go to stderr. Stdout mode is never selected automatically, does not enter the alternate screen, and does not capture keyboard or mouse input. `--print` remains the browser print view.
+
+## Standalone HTML
+
+```sh
+mdv --html README.md > README.html
+git show HEAD:guide.md | mdv --html --theme github-light > guide.html
+mdv --html --no-mermaid - < notes.md > notes.html
+```
+
+Open the file directly in a modern browser. No server, project checkout,
+or network connection is needed to read the document. Like `--stdout`,
+`--html` accepts one file or stdin, not directories or watch mode.
+
+- Styles and syntax highlighting are inline. The default theme follows the
+  reader's light/dark preference. Print from the browser for a paper layout.
+- In extended mode, equations use native MathML. A document with Mermaid
+  diagrams embeds one copy of the renderer (about 4.7 MB after encoding).
+  Use `--no-mermaid` to keep the source instead. Other exports have no scripts.
+- Export never downloads or reads files named by the Markdown. Images become
+  links labeled with their alternative text; linked images keep the outer
+  link. Relative links resolve from the **saved HTML file**, not the original
+  Markdown. Move related files with it if you want those links to work.
+- Raw HTML is shown as text. Links allow relative destinations, fragments,
+  HTTP(S), email and phone numbers. Use `mdv serve` for trusted documents that
+  rely on embedded HTML or adjacent images.
 
 ## Directory Browsing
 
@@ -371,6 +400,7 @@ The table describes the default extended dialect.
 -e, --exclude <dir>   Exclude directory from scan (repeatable)
     --no-mouse        Disable mouse input (TUI only)
     --no-mermaid      Disable mermaid diagram rendering
+    --html            Write a standalone HTML document to stdout
     --stdout          Render once to stdout instead of opening the TUI
     --width <columns> Output width (stdout only; default: terminal columns or 80)
     --color <mode>    auto, always, never (stdout only; default: auto)
