@@ -126,9 +126,19 @@ mdv serve --dialect extended docs/
 The offline `bun run bench:commonmark` check requires all 652 official examples
 to match plain HTML in CommonMark mode, allowing equivalent text escapes and
 a final newline. The terminal views share the parser but present the document
-as terminal text, not HTML. Hosted pages preserve raw HTML in every dialect;
-only serve or print documents you trust. Standalone export has a separate
-policy for author HTML and references.
+as terminal text, not HTML.
+
+`bun run bench:gfm --section '(extension)'` checks all 28 extension examples
+from the [published GFM spec](https://github.github.com/gfm/). The full
+`bun run bench:gfm` reports **665/677** and exits nonzero. We run every example
+with all GFM extensions enabled: five base examples omit automatic links, five
+expect unfiltered script or style tags, and two use older HTML comment rules.
+Tests pin these differences rather than silently skipping them.
+
+Hosted pages accept raw HTML. GFM filters the nine tags specified in
+[§6.11](https://github.github.com/gfm/#disallowed-raw-html-extension-), but
+this is not sanitization. Only serve or print documents you trust. Standalone
+export has a separate policy for author HTML and references.
 
 ## Stdout Mode
 

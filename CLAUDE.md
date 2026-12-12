@@ -203,7 +203,7 @@ Custom markdown token renderers in `src/rendering/`:
 ## HTML rendering and delivery
 
 - `src/html/` must not depend on `src/server/`. The caller chooses the delivery target before rendering. Never turn document references into disk or network reads during export.
-- `src/html/export.ts` - One standalone page to stdout. No browser chrome, live reload or routes. Escape raw author HTML, turn images into links after reference resolution, render math as native MathML, and embed the local Mermaid module only for actual diagram blocks. Hosted pages preserve trusted raw HTML and use linked assets instead.
+- `src/html/export.ts` - One standalone page to stdout. No browser chrome, live reload or routes. Escape raw author HTML, turn images into links after reference resolution, render math as native MathML, and embed the local Mermaid module only for actual diagram blocks. Hosted pages accept trusted raw HTML and linked assets. GFM alone applies §6.11 to author HTML; this is not sanitization.
 
 - `src/server/index.ts` - HTTP routes, interactive shell, browser launch and watch lifecycle. Passes the hosted or print target to the renderer.
 - `src/html/renderer.ts` - Creates a reusable Markdown processor, highlighter and code adapters. No server, paths or watcher required.
@@ -216,7 +216,7 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/html/adapters/mermaid.ts` - Lazy Mermaid loader; paper stays light, otherwise it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
 - The HTML renderer loads new fence languages before each synchronous Markdown conversion. The server reuses the processor and highlighter across requests; export disposes its renderer after one document.
 - KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); resolved from `node_modules/katex/dist/` at server startup so the binary stays self-contained
-- Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough; CommonMark treats tildes as text.
+- Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough and extends literal email links with mailto:/xmpp: protocols before layout; CommonMark treats tildes as text.
 
 ## Performance Notes
 

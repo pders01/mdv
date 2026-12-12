@@ -10,6 +10,7 @@ import remarkDeflist from "remark-deflist";
 import remarkDirective from "remark-directive";
 import remarkMarkers from "remark-flexible-markers";
 import remarkSupersub from "remark-supersub";
+import { gfmProtocolLinks } from "./util/gfm-protocol-links.js";
 import { restoreBareDirectives } from "./util/restore-bare-directives.js";
 import { DEFAULT_DIALECT, type Dialect } from "./dialect.js";
 
@@ -18,6 +19,7 @@ export function createParser(dialect: Dialect) {
   if (dialect === "extended") parser.use(remarkFrontmatter, ["yaml", "toml"]);
   // Only extended syntax reserves a single tilde for subscripts.
   if (dialect !== "commonmark") parser.use(remarkGfm, { singleTilde: dialect === "gfm" });
+  if (dialect === "gfm") parser.use(gfmProtocolLinks);
   if (dialect === "extended") {
     parser
       .use(remarkMath)

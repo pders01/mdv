@@ -11,20 +11,31 @@ test("GFM 0.29-gfm: track every difference from the published HTML", async () =>
   const { results } = await runBench({ dialect: "gfm" });
   expect(results).toHaveLength(677);
   expect(results.filter((r) => r.error !== undefined)).toEqual([]);
-  const differences = results.filter((r) => !r.pass);
-  // No skips or percentage threshold. Report improvements as well as regressions.
-  expect(differences.map((r) => r.example.example)).toEqual([
-    611,
-    615,
-    617,
-    620,
-    621, // base examples without GFM literal autolinks
-    633,
-    634,
-    635, // protocol autolinks
-    649,
-    650, // HTML comments changed after CommonMark 0.29
-    657, // tagfilter
+  const extensions = results.filter((r) => r.example.section.endsWith("(extension)"));
+  expect(extensions).toHaveLength(28);
+  expect(extensions.filter((r) => !r.pass)).toEqual([]);
+  // Pin the actual output too: an unrelated bug on one of these examples
+  // must not be hidden just because its example number already differs.
+  // Five base HTML examples require script/style tags that §6.11 filters.
+  const filtered = [140, 141, 142, 145, 147];
+  for (const id of filtered) {
+    const { example, actual, pass } = results[id - 1]!;
+    expect(pass).toBe(false);
+    expect(normalizeHtml(actual)).toBe(
+      normalizeHtml(example.html.replace(/<(?=\/?(?:script|style))/g, "&lt;")),
+    );
+  }
+  const differences = results.filter((r) => !r.pass && !filtered.includes(r.example.example));
+  expect(differences.map((r) => [r.example.example, r.actual])).toEqual([
+    // Base examples without GFM literal autolinks.
+    [611, '<p>&lt;<a href="http://foo.bar/baz">http://foo.bar/baz</a> bim></p>'],
+    [615, '<p>&lt;<a href="mailto:foo+@bar.example.com">foo+@bar.example.com</a>></p>'],
+    [617, '<p>&lt; <a href="http://foo.bar">http://foo.bar</a> ></p>'],
+    [620, '<p><a href="http://example.com">http://example.com</a></p>'],
+    [621, '<p><a href="mailto:foo@bar.example.com">foo@bar.example.com</a></p>'],
+    // HTML comments changed after CommonMark 0.29.
+    [649, "<p>foo <!-- not a comment -- two hyphens --></p>"],
+    [650, "<p>foo <!--> foo --></p>\n<p>foo <!-- foo---></p>"],
   ]);
 });
 

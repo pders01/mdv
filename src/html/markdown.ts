@@ -14,6 +14,12 @@ type MarkdownProcessor = Processor<undefined, undefined, undefined, undefined, s
 
 export type HtmlTarget = "hosted" | "standalone" | "print";
 
+// GFM §6.11 changes only the leading "<" of nine tag names. This is
+// Markdown semantics, not sanitization: hosted input must still be trusted.
+const filteredTag =
+  /<(?=\/?(?:title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext)[\t\n\f\r />])/gi;
+const filteredInlineTag = new RegExp("^" + filteredTag.source, "i");
+
 export function createMarkdown(
   registry: CodeAdapterRegistry,
   dialect: Dialect = DEFAULT_DIALECT,
@@ -27,10 +33,20 @@ export function createMarkdown(
     handlers: {
       // Only adapter-generated markup may bypass escaping in a portable file.
       // Keep author HTML visible as text, including inline tags and comments.
-      html(_, node) {
-        return standalone
-          ? { type: "text", value: node.value }
-          : { type: "raw", value: node.value };
+      html(_, node, parent) {
+        if (standalone) return { type: "text", value: node.value };
+        // Flow HTML may contain several tags. An inline node is one token;
+        // don't rewrite tag-like strings inside its attributes.
+        let value = node.value;
+        if (dialect === "gfm") {
+          const flow =
+            parent?.type === "root" ||
+            parent?.type === "blockquote" ||
+            parent?.type === "listItem" ||
+            parent?.type === "footnoteDefinition";
+          value = value.replace(flow ? filteredTag : filteredInlineTag, "&lt;");
+        }
+        return { type: "raw", value };
       },
       code(_state, node: Code) {
         const lang = (node.lang ?? "").trim();

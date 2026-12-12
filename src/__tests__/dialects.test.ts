@@ -3,7 +3,7 @@ import { parseCliArgs } from "../cli.js";
 import { parseDocument } from "../markdown.js";
 import { resolveInput } from "../source.js";
 import { renderTuiSnapshot } from "./golden/tui-helper.js";
-import { renderMarkdown } from "../html/markdown.js";
+import { createMarkdown, renderMarkdown } from "../html/markdown.js";
 import { CodeAdapterRegistry } from "../html/adapters/index.js";
 
 const args = (...flags: string[]) => parseCliArgs(["bun", "mdv", ...flags]);
@@ -62,6 +62,57 @@ describe("Markdown dialects", () => {
     expect(html("gfm")).toContain('href="https://example.org"');
     expect(html("gfm")).toContain("[[Page]] and ==mark==");
     expect(html("extended")).toContain("<mark");
+  });
+
+  it("extends literal GFM protocol links without changing source offsets or explicit links", () => {
+    const source = "See xmpp:ada@example.org/desk@home/extra and mailto:a@b.dev";
+    const paragraph = parseDocument(source, "gfm").tree.children[0];
+    if (paragraph?.type !== "paragraph") throw Error("missing paragraph");
+    const links = paragraph.children.filter((node) => node.type === "link");
+    expect(links.map((link) => link.url)).toEqual([
+      "xmpp:ada@example.org/desk@home",
+      "mailto:a@b.dev",
+    ]);
+    for (const node of paragraph.children) {
+      const raw = source.slice(node.position?.start.offset, node.position?.end.offset);
+      if (node.type === "link") expect(node.url).toBe(raw);
+      if (node.type === "text") expect(node.value).toBe(raw);
+    }
+    const md = "xmpp:[x@y.z](mailto:x@y.z) and xmpp:<x@y.z> and `xmpp:x@y.z`";
+    const html = renderMarkdown(new CodeAdapterRegistry(), md, "gfm");
+    expect(html).toBe(
+      '<p>xmpp:<a href="mailto:x@y.z">x@y.z</a> and xmpp:<a href="mailto:x@y.z">x@y.z</a> and <code>xmpp:x@y.z</code></p>',
+    );
+  });
+
+  it("applies the GFM tag filter only to hosted and print author HTML in GFM", () => {
+    const registry = new CodeAdapterRegistry();
+    const tags = [
+      "title",
+      "textarea",
+      "style",
+      "xmp",
+      "iframe",
+      "noembed",
+      "noframes",
+      "script",
+      "plaintext",
+    ];
+    const block =
+      "<div>\n" + tags.map((tag) => `<${tag} id="a">ok</${tag}>`).join("\n") + "\n</div>";
+    for (const target of ["hosted", "print"] as const) {
+      const html = String(createMarkdown(registry, "gfm", target).processSync(block));
+      for (const tag of tags) expect(html).toContain(`&lt;${tag} id="a">ok&lt;/${tag}>`);
+    }
+    expect(renderMarkdown(registry, block, "commonmark")).toBe(block);
+    expect(renderMarkdown(registry, block, "extended")).toBe(block);
+    const inline = 'a <scripture> <span title="<xmp>"> <XmP/> </xmp>';
+    expect(renderMarkdown(registry, inline, "gfm")).toBe(
+      '<p>a <scripture> <span title="<xmp>"> &lt;XmP/> &lt;/xmp></p>',
+    );
+    const portable = String(createMarkdown(registry, "gfm", "standalone").processSync(block));
+    expect(portable).toStartWith("&lt;div");
+    expect(portable).not.toContain("&amp;lt;");
   });
 
   it("keeps the selected syntax and document semantics in real TUI frames", async () => {
