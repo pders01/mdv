@@ -1,14 +1,14 @@
-                                                                               ▀
-                                                                                
-                                                                                
- Marked                                                                         
-                                                                                
- npm (https://www.npmjs.com/package/marked)                                     
- install size (https://packagephobia.now.sh/result?p=marked)                    
- downloads (https://www.npmjs.com/package/marked)                               
- github actions (https://github.com/markedjs/marked/actions)                    
- snyk (https://snyk.io/test/npm/marked)                                         
-                                                                                
+                                                                               █
+                                                                               █
+                                                                               █
+ Marked                                                                        █
+                                                                               █
+ npm (https://www.npmjs.com/package/marked)                                    █
+ install size (https://packagephobia.now.sh/result?p=marked)                   █
+ downloads (https://www.npmjs.com/package/marked)                              █
+ github actions (https://github.com/markedjs/marked/actions)                   █
+ snyk (https://snyk.io/test/npm/marked)                                        █
+                                                                               █
                                                                                 
  • ⚡ built for speed                                                           
  • ⬇️ low-level compiler for parsing markdown without caching or blocking for   

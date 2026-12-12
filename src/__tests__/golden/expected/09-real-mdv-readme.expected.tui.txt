@@ -1,7 +1,7 @@
-                                                                               ▀
-                                                                                
-                                                                                
- mdv                                                                            
+                                                                               █
+                                                                               █
+                                                                               █
+ mdv                                                                           █
                                                                                 
  A terminal markdown viewer with vim keybindings, built with OpenTUI (https://  
  opentui.com) and shiki (https://shiki.style) for syntax highlighting.          
@@ -26,14 +26,14 @@
                                                                                 
                                                                                 
   # macOS (Apple Silicon)                                                       
-  curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-  
-  arm64.tar.gz                                                                  
+  curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-         
+  darwin-arm64.tar.gz                                                           
   tar xzf mdv-darwin-arm64.tar.gz && sudo mv mdv-darwin-arm64 /usr/local/bin/   
   mdv                                                                           
                                                                                 
   # macOS (Intel)                                                               
-  curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-  
-  x64.tar.gz                                                                    
+  curl -LO https://github.com/pders01/mdv/releases/latest/download/mdv-         
+  darwin-x64.tar.gz                                                             
   tar xzf mdv-darwin-x64.tar.gz && sudo mv mdv-darwin-x64 /usr/local/bin/mdv    
                                                                                 
   # Linux (x64)                                                                 

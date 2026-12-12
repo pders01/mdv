@@ -19,22 +19,22 @@
                                                                                █
  Definition list                                                               █
                                                                                █
+                                                                               █
+ Apple                                                                         █
+     A red fruit, sometimes green.                                             █
+     Grows on trees in temperate climates.                                     █
+ Banana                                                                        █
+     A yellow tropical fruit.                                                  █
+ Coffee                                                                        █
+     A brewed drink from roasted beans.                                        █
+     Common breakfast beverage.                                                █
+                                                                               █
+                                                                               █
+                                                                               █
+ Container directive                                                           █
                                                                                ▀
- Apple                                                                          
-     A red fruit, sometimes green.                                              
-     Grows on trees in temperate climates.                                      
- Banana                                                                         
-     A yellow tropical fruit.                                                   
- Coffee                                                                         
-     A brewed drink from roasted beans.                                         
-     Common breakfast beverage.                                                 
-                                                                                
-                                                                                
-                                                                                
- Container directive                                                            
-                                                                                
                                                                                 
    │ ☀ Tip                                                                      
-   │This directive maps onto the GitHub-alert renderer because the name         
-    matches.                                                                    
+   │ This directive maps onto the GitHub-alert renderer because the name        
+     matches.                                                                   
                                                                                 

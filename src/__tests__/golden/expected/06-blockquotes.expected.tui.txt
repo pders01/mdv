@@ -18,11 +18,11 @@
                                                                                █
                                                                                █
    │ First paragraph.                                                          █
-   │                                                                            
-   │ Second paragraph.                                                          
-                                                                                
- Nested:                                                                        
-                                                                                
+   │                                                                           █
+   │ Second paragraph.                                                         █
+                                                                               █
+ Nested:                                                                       █
+                                                                               █
                                                                                 
    │ Outer quote                                                                
    │                                                                            

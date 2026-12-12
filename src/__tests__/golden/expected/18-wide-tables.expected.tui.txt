@@ -1,16 +1,16 @@
-                                                                               ▀
-                                                                                
-                                                                                
- Wide-table stress fixtures                                                     
-                                                                                
- These tables intentionally exceed common desktop widths. Use them to check     
- natural column sizing, horizontal overflow, and readability at viewport        
- widths around 1280, 1920, and 3840 CSS pixels. The TUI fixture should also be  
- tested at 120, 160, and 240 columns.                                           
-                                                                                
-                                                                                
-                                                                                
- Many moderately wide columns (roughly 220+ terminal cells)                     
+                                                                               █
+                                                                               █
+                                                                               █
+ Wide-table stress fixtures                                                    █
+                                                                               █
+ These tables intentionally exceed common desktop widths. Use them to check    █
+ natural column sizing, horizontal overflow, and readability at viewport       █
+ widths around 1280, 1920, and 3840 CSS pixels. The TUI fixture should also be █
+ tested at 120, 160, and 240 columns.                                          █
+                                                                               █
+                                                                               █
+                                                                               █
+ Many moderately wide columns (roughly 220+ terminal cells)                    ▀
                                                                                 
                                                                                 
  12 fields                                                                      

@@ -18,6 +18,8 @@ import { extractThemeColors, resolveTheme } from "../theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../highlighting/shiki.js";
 import { createRenderNode } from "../rendering/index.js";
 import { createMainContainer } from "../ui/container.js";
+import { createSidebar } from "../ui/sidebar.js";
+import { TEST_COLORS } from "./helpers/render-harness.js";
 import { MdvMarkdownRenderable } from "../ui/markdown.js";
 import { createCursorManager } from "../input/cursor.js";
 import { SearchManager } from "../input/search.js";
@@ -37,7 +39,10 @@ async function setup(content: string) {
   const r = await createTestRenderer({ width: WIDTH, height: HEIGHT });
   const cursor = createCursorManager(contentLines.length, () => {});
   const search = new SearchManager();
-  const { container, scrollBox, setupHighlighting } = createMainContainer(r.renderer, contentLines);
+  const { container, scrollBox, setupHighlighting, reloadContent } = createMainContainer(
+    r.renderer,
+    contentLines,
+  );
   const renderNode = createRenderNode(r.renderer, themeColors, highlighter, WIDTH - 2, new Map());
   const markdown = new MdvMarkdownRenderable(r.renderer, {
     id: "md",
@@ -90,7 +95,7 @@ async function setup(content: string) {
 
   await r.renderOnce();
   await r.renderOnce();
-  return { ...r, cursor, fire, themeColors, scrollBox };
+  return { ...r, cursor, fire, search, scrollBox, getContentLineY, reloadContent };
 }
 
 function rowBg(
@@ -121,6 +126,92 @@ function findRowContaining(
 }
 
 describe("cursor row highlight", () => {
+  it("paints search matches and visual selection without replacing the text", async () => {
+    const md = "First\n\nSecond\n\nFind needle here";
+    const ctx = await setup(md);
+    try {
+      ctx.cursor.enterVisual();
+      ctx.cursor.setCursor(2);
+      ctx.search.startInput();
+      ctx.search.appendChar("needle");
+      expect(ctx.search.confirm(md.split("\n"))).toBe(true);
+      await ctx.renderOnce();
+      const frame = ctx.captureSpans();
+      const first = findRowContaining(frame, "First");
+      const second = findRowContaining(frame, "Second");
+      const third = findRowContaining(frame, "Find needle here");
+      expect(Math.min(first, second, third)).toBeGreaterThanOrEqual(0);
+      expect(rowBg(frame, first)).toBe(rowBg(frame, second));
+      expect(rowBg(frame, second)).not.toBe(rowBg(frame, third));
+      const match = frame.lines[third]?.spans.find((span) => span.text === "needle");
+      expect(match?.bg.a).toBe(1);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("tracks document rows through scrolling and reload", async () => {
+    const md = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}.`).join("\n\n");
+    const ctx = await setup(md);
+    try {
+      const line = 90;
+      const before = ctx.getContentLineY(line);
+      expect(before).not.toBeNull();
+      ctx.cursor.setCursor(line);
+      ctx.scrollBox.scrollTo((before ?? 0) - 5);
+      await ctx.renderOnce();
+      expect(ctx.scrollBox.scrollTop).toBeGreaterThan(0);
+      expect(ctx.getContentLineY(line)).toBe(before);
+      const frame = ctx.captureSpans();
+      const y = findRowContaining(frame, "Paragraph 45.");
+      expect(y).toBeGreaterThan(0);
+      const tint = rowBg(frame, y);
+      expect(tint).not.toBe(rowBg(frame, y - 1));
+
+      const next = "First\n\nSecond";
+      ctx.reloadContent(next, next.split("\n"));
+      ctx.cursor.reset(3, 2);
+      await ctx.renderOnce();
+      const updated = ctx.captureSpans();
+      const second = findRowContaining(updated, "Second");
+      expect(second).toBeGreaterThan(0);
+      expect(rowBg(updated, second)).toBe(tint);
+      expect(ctx.scrollBox.scrollTop).toBe(0);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
+  it("paints the sidebar cursor on files, skipping directory headers", async () => {
+    const ctx = await createTestRenderer({ width: 30, height: 8 });
+    try {
+      const entries = ["first.md", "docs/second.md"].map((relativePath) => ({
+        relativePath,
+        path: "/root/" + relativePath,
+        depth: relativePath.includes("/") ? 1 : 0,
+      }));
+      const tree = { rootDir: "/root", entries };
+      const sidebar = createSidebar(ctx.renderer, tree, TEST_COLORS, () => {});
+      ctx.renderer.root.add(sidebar.sidebarBox);
+      await ctx.renderOnce();
+      const frame = ctx.captureSpans();
+      const first = findRowContaining(frame, "first.md");
+      const second = findRowContaining(frame, "second.md");
+      expect(first).toBeGreaterThanOrEqual(0);
+      expect(second).toBe(first + 2);
+      const tint = rowBg(frame, first);
+      expect(tint).not.toBe(rowBg(frame, second));
+      sidebar.highlightEntry("/root/docs/second.md");
+      await ctx.renderOnce();
+      const moved = ctx.captureSpans();
+      expect(rowBg(moved, second)).toBe(tint);
+      expect(rowBg(moved, second - 1)).not.toBe(tint);
+      expect(rowBg(moved, first)).not.toBe(tint);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
   it("paints exactly one row's worth of tint for a single-source-line block", async () => {
     const md = `# Title
 

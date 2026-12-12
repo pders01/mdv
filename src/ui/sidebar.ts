@@ -163,6 +163,7 @@ export function createSidebar(
 
   const scrollBox = new ScrollBoxRenderable(renderer, {
     id: "sidebar-scroll",
+    focusable: false,
     flexGrow: 1,
     scrollY: true,
     scrollX: false,
@@ -185,14 +186,15 @@ export function createSidebar(
   // Cursor highlight overlay. Y maps from leaf index to display row so
   // the rect lands on the right text line — directory headers between
   // file rows get correctly skipped over.
-  if (scrollBox.content) {
-    scrollBox.content.renderAfter = (buffer) => {
-      if (entries.length === 0) return;
-      const y = listText.y + getCursorRow();
-      if (y < 0 || y >= buffer.height) return;
-      buffer.fillRect(0, y, buffer.width, 1, cursorTintRGBA);
-    };
-  }
+  // OpenTUI paints the text leaf natively. The scroll box runs paint hooks,
+  // but its hook is outside the viewport clip, so bound the tint explicitly.
+  scrollBox.renderAfter = (buffer) => {
+    if (!visible || entries.length === 0) return;
+    const { viewport } = scrollBox;
+    const y = listText.y + getCursorRow();
+    if (y < viewport.y || y >= viewport.y + viewport.height) return;
+    buffer.fillRect(viewport.x, y, viewport.width, 1, cursorTintRGBA);
+  };
 
   const scrollToCursor = () => {
     if (entries.length === 0) return;

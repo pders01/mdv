@@ -19,7 +19,7 @@ import type { BundledTheme } from "shiki";
 import { type KeyEvent } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 
-import { extractThemeColors, createSyntaxStyle, resolveTheme } from "../src/theme/index.js";
+import { extractThemeColors, resolveTheme } from "../src/theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "../src/highlighting/shiki.js";
 import { createRenderNode } from "../src/rendering/index.js";
 import { prerenderMermaid } from "../src/rendering/mermaid.js";
@@ -89,7 +89,6 @@ async function main(): Promise<void> {
   );
   highlighter.colors = themeColors;
   await phase("shiki:load-langs", () => loadLangsForContent(highlighter, content));
-  void createSyntaxStyle;
 
   const { renderer, mockInput, renderOnce } = await phase("renderer:create", () =>
     createTestRenderer({ width: flags.width, height: flags.height }),

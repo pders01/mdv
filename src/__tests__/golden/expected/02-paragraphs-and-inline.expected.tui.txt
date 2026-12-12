@@ -12,8 +12,8 @@
  A reference link (https://example.com/ref) and a collapsed reference (https:// 
  example.com/collapsed) and a shortcut (https://example.com/shortcut).          
                                                                                 
- Autolink: https://example.com (https://example.com) and email user@example.    
- com (mailto:user@example.com).                                                 
+ Autolink: https://example.com (https://example.com) and email user@example.com 
+ (mailto:user@example.com).                                                     
                                                                                 
  Bare URL: https://example.com (https://example.com).                           
                                                                                 

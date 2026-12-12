@@ -64,7 +64,6 @@ Custom markdown token renderers in `src/rendering/`:
 ### Theme System
 
 - `src/theme/colors.ts` - Extract theme colors from Shiki theme
-- `src/theme/syntax.ts` - Create OpenTUI syntax styles from theme colors
 - `src/theme/system.ts` - System appearance detection (`MDV_APPEARANCE` > `COLORFGBG` > `defaults` (macOS) > `gsettings` (Linux) > dark fallback) + `resolveTheme`/`resolveThemeSpec`
 - `ThemeColors` type defines the color palette (fg, bg, link, semantic colors)
 - Default `--theme` is `auto`. TUI uses the resolved single theme; `mdv serve` translates `auto` to a `dual` spec so the browser swaps per viewer.
@@ -109,10 +108,9 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### Highlighting System
 
-- Uses OpenTUI's `_blockStates` (private API) to get rendered block positions
-- Line mapping: searches for `tokenRaw` in content to find source line numbers
-- Line height per block: `r.height / linesInBlock` for accurate cursor highlights and scroll positions
-- Viewport clipping prevents drift when blocks scroll above viewport
+- Map source lines from mdast positions to the public `MdvMarkdownRenderable.blockStates` array.
+- `measureBlockLine` uses code wrap offsets or rendered child positions and falls back to proportional heights.
+- Paint cursor, search and selection highlights on the document and sidebar scroll box. `ScrollBox.content` is a geometry facade, not a renderable.
 
 ### Selection Model
 
@@ -166,7 +164,6 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### Heading Rendering
 
-- Headings are rendered explicitly in `renderNode` (required since OpenTUI 0.1.86+ no longer renders them by default when a `renderNode` callback is provided)
 - Depth-based coloring: h1 red, h2 orange, h3 yellow, h4 green, h5 cyan, h6 blue — all bold
 - h1/h2 show clean text, h3+ show `###` prefix markers
 

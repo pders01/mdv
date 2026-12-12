@@ -75,10 +75,7 @@ export interface ContainerSetup {
     markdown: MdvMarkdownRenderable,
   ) => { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY };
   /**
-   * Update the existing MdvMarkdownRenderable's content in place. Avoids a full
-   * rebuild of the renderable tree — OpenTUI's incremental parser reuses
-   * unchanged tokens, so a swap of similar content is two orders of
-   * magnitude cheaper than constructing a new MdvMarkdownRenderable.
+   * Rebuild the document contents without replacing its paint hooks.
    */
   reloadContent: (
     newContent: string,
@@ -122,27 +119,6 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
   // Mutable state for reload support
   let currentContentLines = contentLines;
   let currentMarkdown: MdvMarkdownRenderable | null = null;
-
-  // Highlighting state (set once by setupHighlighting, reused on reload)
-  let highlightState: {
-    getCursorState: () => CursorRenderState;
-    cursorColor: string;
-    selectionColor: string;
-    codeBgColor: string;
-    searchHighlightColor: string;
-    cursorTintRGBA: InstanceType<typeof RGBA>;
-    selectionTintRGBA: InstanceType<typeof RGBA>;
-    // Pre-blended over the code background instead of the page background.
-    // fillRect lays opaque cells, so painting the page-bg-blended tint over
-    // a code block replaces the darker code-bg with a lighter page-bg-toned
-    // cell and the row reads as a second overlay (the "double highlight"
-    // people see when their cursor lands inside a fenced block). Using the
-    // code-bg-blended variant on those rows keeps the code-bg tone intact.
-    cursorTintCodeRGBA: InstanceType<typeof RGBA>;
-    selectionTintCodeRGBA: InstanceType<typeof RGBA>;
-    codeBgRGBA: InstanceType<typeof RGBA>;
-    searchRGBA: InstanceType<typeof RGBA>;
-  } | null = null;
 
   // Line → block index cache, rebuilt on content reload. Source-line
   // ranges come from spec.source (set by MdvMarkdownRenderable from
@@ -194,16 +170,8 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
   };
 
   /**
-   * Render-y of the scroll surface (the inner scrolling node `scrollBox.content`).
-   * Subtracting this from any descendant's `r.y` cancels every parent
-   * translation in the chain — including the scroll translateY — and yields
-   * the descendant's static layout offset within the scroll surface, i.e.
-   * the same coordinate frame `scrollBox.scrollTo` expects.
-   *
-   * Invariant: `MdvMarkdownRenderable` is a direct child of
-   * `scrollBox.content` (set up in `tui.ts` via `scrollBox.add(markdown)`).
-   * If a wrapper box is ever inserted between them, the diff picks up that
-   * wrapper's local y and is no longer the block's layout offset on its own.
+   * The content facade reports the translated origin, including scrolling.
+   * Subtract it to recover coordinates suitable for scrollTo().
    */
   const scrollSurfaceY = (): number => scrollBox.content.y;
 
@@ -259,20 +227,35 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
     return null;
   };
 
-  const setupRenderHooks = () => {
-    const content = scrollBox.content;
-    if (!content || !highlightState) return;
+  function setupHighlighting(
+    getCursorState: () => CursorRenderState,
+    cursorColor: string,
+    selectionColor: string,
+    codeBgColor: string,
+    searchHighlightColor: string,
+    bgColor: string,
+    markdown: MdvMarkdownRenderable,
+  ): { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY } {
+    currentMarkdown = markdown;
 
-    const {
-      getCursorState,
-      cursorTintRGBA,
-      selectionTintRGBA,
-      cursorTintCodeRGBA,
-      selectionTintCodeRGBA,
-      codeBgRGBA,
-      searchRGBA,
-    } = highlightState;
+    // Pre-blended tints so OpenTUI's fillRect lays a fully opaque cell of
+    // the visible blended color on top of an empty buffer; setting alpha
+    // directly led to tint-as-darkened-color artifacts on every theme.
+    const bgRGBA = RGBA.fromHex(bgColor);
+    const cursorRGBA = RGBA.fromHex(cursorColor);
+    const selectionRGBA = RGBA.fromHex(selectionColor);
+    const codeBgRGBA = RGBA.fromHex(codeBgColor);
+    const cursorTintRGBA = blendOver(cursorRGBA, bgRGBA, 0.22);
+    const selectionTintRGBA = blendOver(selectionRGBA, bgRGBA, 0.28);
+    // Variants blended over the code background — used when the active row
+    // is inside a fenced block so the cursor/selection overlay preserves
+    // the darker code-bg tone instead of replacing it with page-bg cells.
+    const cursorTintCodeRGBA = blendOver(cursorRGBA, codeBgRGBA, 0.22);
+    const selectionTintCodeRGBA = blendOver(selectionRGBA, codeBgRGBA, 0.28);
+    const searchRGBA = blendOver(RGBA.fromHex(searchHighlightColor), bgRGBA, 0.55);
 
+    // The scroll surface supplies geometry only. Paint on the document itself
+    // so the hooks follow its lifetime and clip to the scrolling viewport.
     const isLineInCodeBlock = (line: number): boolean => {
       if (!cachedLineToBlock) return false;
       const blockIdx = cachedLineToBlock.get(line);
@@ -281,7 +264,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       return spec?.kind === "box" && spec.block === "code";
     };
 
-    content.renderBefore = (buffer) => {
+    markdown.renderBefore = (buffer) => {
       if (currentContentLines.length === 0) return;
 
       const blockStates = getBlockStates();
@@ -305,7 +288,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       }
     };
 
-    content.renderAfter = (buffer) => {
+    markdown.renderAfter = (buffer) => {
       const state = getCursorState();
       if (currentContentLines.length === 0) return;
 
@@ -356,50 +339,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
         );
       }
     };
-  };
 
-  function setupHighlighting(
-    getCursorState: () => CursorRenderState,
-    cursorColor: string,
-    selectionColor: string,
-    codeBgColor: string,
-    searchHighlightColor: string,
-    bgColor: string,
-    markdown: MdvMarkdownRenderable,
-  ): { getLinePosition: GetLinePosition; getContentLineY: GetContentLineY } {
-    currentMarkdown = markdown;
-
-    // Pre-blended tints so OpenTUI's fillRect lays a fully opaque cell of
-    // the visible blended color on top of an empty buffer; setting alpha
-    // directly led to tint-as-darkened-color artifacts on every theme.
-    const bgRGBA = RGBA.fromHex(bgColor);
-    const cursorRGBA = RGBA.fromHex(cursorColor);
-    const selectionRGBA = RGBA.fromHex(selectionColor);
-    const codeBgRGBA = RGBA.fromHex(codeBgColor);
-    const cursorTintRGBA = blendOver(cursorRGBA, bgRGBA, 0.22);
-    const selectionTintRGBA = blendOver(selectionRGBA, bgRGBA, 0.28);
-    // Variants blended over the code background — used when the active row
-    // is inside a fenced block so the cursor/selection overlay preserves
-    // the darker code-bg tone instead of replacing it with page-bg cells.
-    const cursorTintCodeRGBA = blendOver(cursorRGBA, codeBgRGBA, 0.22);
-    const selectionTintCodeRGBA = blendOver(selectionRGBA, codeBgRGBA, 0.28);
-    const searchRGBA = blendOver(RGBA.fromHex(searchHighlightColor), bgRGBA, 0.55);
-
-    highlightState = {
-      getCursorState,
-      cursorColor,
-      selectionColor,
-      codeBgColor,
-      searchHighlightColor,
-      cursorTintRGBA,
-      selectionTintRGBA,
-      cursorTintCodeRGBA,
-      selectionTintCodeRGBA,
-      codeBgRGBA,
-      searchRGBA,
-    };
-
-    setupRenderHooks();
     return { getLinePosition, getContentLineY };
   }
 
@@ -411,9 +351,6 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       throw new Error("reloadContent called before setupHighlighting wired the markdown ref");
     }
 
-    // Mutating .content drives MdvMarkdownRenderable's incremental parser; the
-    // renderable tree, _blockStates and layout update in place without
-    // tearing down the scrollBox child.
     currentMarkdown.content = newContent;
     currentContentLines = newContentLines;
     invalidateLineMappings();

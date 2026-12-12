@@ -1,22 +1,22 @@
+                                                                               █
+                                                                               █
+                                                                               █
+ Code blocks                                                                   █
+                                                                               █
+ Inline code and code with `backticks` inside.                                 █
+                                                                               █
+ Plain fence:                                                                  █
+                                                                               █
+                                                                               █
+                                                                               █
+  plain text                                                                   █
+  no language                                                                  █
+                                                                               █
+                                                                               █
+ TypeScript:                                                                   █
+                                                                               █
+                                                                               █
                                                                                ▀
-                                                                                
-                                                                                
- Code blocks                                                                    
-                                                                                
- Inline code and code with `backticks` inside.                                  
-                                                                                
- Plain fence:                                                                   
-                                                                                
-                                                                                
-                                                                                
-  plain text                                                                    
-  no language                                                                   
-                                                                                
-                                                                                
- TypeScript:                                                                    
-                                                                                
-                                                                                
-                                                                                
   interface Foo {                                                               
     bar: string;                                                                
     baz?: number;                                                               

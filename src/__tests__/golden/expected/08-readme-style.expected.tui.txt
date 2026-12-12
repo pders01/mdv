@@ -1,16 +1,16 @@
-                                                                               ▀
-                                                                                
-                                                                                
- mdv                                                                            
-                                                                                
-                                                                                
-   │ A terminal markdown viewer with vim keybindings.                           
-                                                                                
-                                                                                
-                                                                                
- Features                                                                       
-                                                                                
-                                                                                
+                                                                               █
+                                                                               █
+                                                                               █
+ mdv                                                                           █
+                                                                               █
+                                                                               █
+   │ A terminal markdown viewer with vim keybindings.                          █
+                                                                               █
+                                                                               █
+                                                                               █
+ Features                                                                      █
+                                                                               █
+                                                                               █
  • Syntax highlighting via Shiki (https://shiki.style/)                         
  • Vim-style keybindings: j/k, gg/G, Ctrl-d/Ctrl-u, yy, V, /, n/N               
  • Mouse support (click, drag, scroll)                                          

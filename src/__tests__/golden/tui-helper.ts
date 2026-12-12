@@ -73,9 +73,7 @@ export async function renderTuiSnapshot(content: string, dialect?: Dialect): Pro
   scrollBox.add(markdown);
   renderer.root.add(container);
 
-  // Two frames: first lays out, second paints final state. Without the
-  // double pump, headings and inline tokens occasionally render half-styled
-  // because OpenTUI's incremental parser hasn't settled yet.
+  // Capture a settled frame after the initial layout pass.
   await renderOnce();
   await renderOnce();
 
