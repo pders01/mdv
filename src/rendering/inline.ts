@@ -28,6 +28,9 @@ function attribute(raw: string, name: string) {
  * destinations. They still need the same breaks, image alternatives and
  * character transformations as prose. */
 export function inlineLabel(colors: DocumentColors, nodes: PhrasingContent[], refs: References) {
+  // Most table cells are already plain labels. Avoid styling and then
+  // immediately discarding thousands of single-text chunks.
+  if (nodes.length === 1 && nodes[0]?.type === "text") return nodes[0].value;
   return inlineChunks(colors, nodes, refs, false)
     .map((chunk) => chunk.text)
     .join("");
