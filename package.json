@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "@opentui/core": "0.4.4",
-    "@shikijs/cli": "4.4.2",
     "mermaid": "^11.16.1",
     "rehype-katex": "^7.0.1",
     "rehype-stringify": "^10.0.1",
@@ -46,8 +45,8 @@
     "remark-rehype": "^11.1.2",
     "remark-supersub": "^1.0.0",
     "remark-wiki-link": "^2.0.1",
-    "shiki": "4.4.2",
-    "string-width": "8.2.2",
+    "shiki": "4.6.1",
+    "string-width": "9.0.0",
     "unified": "^11.0.5"
   },
   "devDependencies": {
