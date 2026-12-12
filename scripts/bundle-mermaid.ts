@@ -3,14 +3,10 @@
  * Bundle mermaid into a single self-contained ESM module that the server can
  * embed and serve from /_static/mermaid.bundle.mjs.
  *
- * mermaid v11 ships as a small entry plus dozens of dynamic-import chunks;
- * shipping the whole node_modules/mermaid/dist/ tree (~38MB) into a compiled
- * binary is wasteful. Bun.build with `splitting: false` inlines the dynamic
- * imports into one file (~600KB), which is the right tradeoff for a feature
- * gated behind explicit opt-in (a ```mermaid fence in user docs).
- *
- * Run this whenever the mermaid version is bumped:
- *   bun run scripts/bundle-mermaid.ts
+ * Use the package entry rather than the prebuilt mermaid.esm.min.mjs:
+ * the latter embeds its own DOMPurify instead of the lockfile version.
+ * Bundle dynamic diagram imports into one lazy-loaded browser asset.
+ * Regenerate after changing Mermaid or its transitive dependencies.
  *
  * The output is committed so the package builds without an install-time
  * postinstall step.
@@ -19,7 +15,7 @@
 import { join } from "path";
 
 const root = join(import.meta.dir, "..");
-const entry = require.resolve("mermaid/dist/mermaid.esm.min.mjs", { paths: [root] });
+const entry = require.resolve("mermaid", { paths: [root] });
 const outDir = join(root, "src/server/assets/vendor");
 
 const result = await Bun.build({
