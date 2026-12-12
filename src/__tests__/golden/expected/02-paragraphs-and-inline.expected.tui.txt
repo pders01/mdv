@@ -17,11 +17,12 @@
                                                                                 
  Bare URL: https://example.com (https://example.com).                           
                                                                                 
- An image: .                                                                    
+ An image: alt.                                                                 
                                                                                 
  Linked image: alt (https://example.com).                                       
                                                                                 
- Hard break before this:this comes after a backslash break.                     
+ Hard break before this:                                                        
+ this comes after a backslash break.                                            
                                                                                 
  Soft                                                                           
  break.                                                                         
@@ -31,7 +32,6 @@
  Entities: © &   # ".                                                           
                                                                                 
  Mixed inline: see code() in bold with link (url) inside.                       
-                                                                                
                                                                                 
                                                                                 
                                                                                 

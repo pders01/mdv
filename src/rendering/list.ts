@@ -47,6 +47,13 @@ export function inlineTokensToSegments(colors: ThemeColors, tokens: Token[]): St
   return segments;
 }
 
+function itemMarker(list: ListToken, index: number): string {
+  const start = typeof list.start === "number" ? list.start : 1;
+  const marker = list.ordered ? `${start + index}.` : "•";
+  const checked = list.items[index]?.checked;
+  return checked === undefined ? marker : `${marker} [${checked ? "x" : " "}]`;
+}
+
 /**
  * Convert a list token to RenderBlocks (pure function, no OpenTUI dependency)
  */
@@ -72,7 +79,7 @@ export function listToBlocks(
     }
 
     const indent = "  ".repeat(depth);
-    const bulletText = token.ordered ? `${index + 1}.` : "\u2022";
+    const bulletText = itemMarker(token, index);
     const bulletSegment: StyledSegment = {
       text: indent + bulletText + " ",
       fg: colors.cyan,
@@ -126,7 +133,6 @@ export function listToBlocks(
  */
 export function listToSpec(colors: ThemeColors, token: ListToken, depth: number = 0): BoxSpec {
   const indent = "  ".repeat(depth);
-  const marker = token.ordered ? "1." : "\u2022";
 
   const itemSpecs: BoxSpec[] = token.items.map((item, index) => {
     let nestedList: ListToken | null = null;
@@ -142,7 +148,7 @@ export function listToSpec(colors: ThemeColors, token: ListToken, depth: number 
       }
     }
 
-    const bulletText = token.ordered ? `${index + 1}.` : marker;
+    const bulletText = itemMarker(token, index);
     const chunks: TextChunk[] = [
       { __isChunk: true, text: indent + bulletText + " ", fg: RGBA.fromHex(colors.cyan) },
     ];

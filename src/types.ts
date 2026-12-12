@@ -110,6 +110,7 @@ export type InlineToken =
  */
 export interface ListItem {
   type: "list_item";
+  checked?: boolean;
   text: string;
   tokens?: Token[];
 }

@@ -1,0 +1,2 @@
+# An 80-column character frame includes its right-hand padding.
+src/__tests__/golden/expected/*.expected.tui.txt whitespace=-blank-at-eol

@@ -171,6 +171,13 @@ export function convertInlineToken(token: Token, colors: ThemeColors): InlineTok
       };
     }
 
+    case "br":
+      return { segment: { text: "\n", fg: colors.fg, bold: false, italic: false } };
+    case "image":
+      return {
+        segment: { text: token.text || "", fg: colors.gray, bold: false, italic: false },
+      };
+
     case "strong": {
       const t = token as StrongToken;
       return {
