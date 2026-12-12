@@ -13,7 +13,7 @@ import type { BundledTheme } from "shiki";
 // Local modules
 import type { CliArgs } from "./cli.js";
 import { readContent, type DocumentSource } from "./source.js";
-import { extractThemeColors, createSyntaxStyle, resolveTheme } from "./theme/index.js";
+import { extractThemeColors, resolveTheme } from "./theme/index.js";
 import { createHighlighterInstance, loadLangsForContent } from "./highlighting/shiki.js";
 import { createRenderNode } from "./rendering/index.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
@@ -122,9 +122,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     }),
   );
 
-  // Create syntax style from theme colors
-  const syntaxStyle = phaseSync("theme:syntax-style", () => createSyntaxStyle(themeColors));
-
   // =============================================================================
   // Cursor Manager Setup
   // =============================================================================
@@ -171,16 +168,18 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // wrapper adds, recomputed on each call so width changes flow through.
   const mermaidAvailableWidth = () => Math.max(20, contentWidth - 2);
   const mermaidRenders = new Map<string, string>();
+  const diagramsEnabled = !args.noMermaid && args.dialect === "extended";
+  let hasDiagrams = false;
   let mermaidToolWasMissing = false;
   let mermaidInitialOverflow = 0;
-  {
+  if (diagramsEnabled) {
     const result = await phase("mermaid:prerender", () =>
       prerenderMermaid(currentContent, {
-        disabled: args.noMermaid || args.dialect !== "extended",
         availableWidth: mermaidAvailableWidth(),
       }),
     );
     for (const [k, v] of result.renders) mermaidRenders.set(k, v);
+    hasDiagrams = result.hadBlocks;
     mermaidToolWasMissing = result.toolMissing;
     mermaidInitialOverflow = result.overflowed;
   }
@@ -204,7 +203,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
         renderNode,
       }),
   );
-  void syntaxStyle;
   scrollBox.add(markdown);
 
   // Setup cursor and selection highlighting (AFTER markdown is added to scrollBox)
@@ -255,11 +253,16 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
   // Refresh mermaidRenders for a new content buffer. Mutates the shared map
   // in place so the renderNode closure stays valid across reloads.
-  const refreshMermaidRenders = async (text: string): Promise<void> => {
-    const result = await prerenderMermaid(text, {
-      disabled: args.noMermaid || args.dialect !== "extended",
-      availableWidth: mermaidAvailableWidth(),
-    });
+  let diagramRequest = 0;
+  const refreshMermaidRenders = async (text: string): Promise<boolean> => {
+    if (!diagramsEnabled) return false;
+    const request = ++diagramRequest;
+    const result = await prerenderMermaid(text, { availableWidth: mermaidAvailableWidth() });
+    if (request !== diagramRequest) return false;
+    hasDiagrams = result.hadBlocks;
+    const changed =
+      result.renders.size !== mermaidRenders.size ||
+      [...result.renders].some(([key, value]) => mermaidRenders.get(key) !== value);
     mermaidRenders.clear();
     for (const [k, v] of result.renders) mermaidRenders.set(k, v);
     if (result.toolMissing && result.hadBlocks) {
@@ -268,6 +271,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       const n = result.overflowed;
       showNotification(`${n} mermaid diagram${n > 1 ? "s" : ""} too wide — showing source`, 3000);
     }
+    return changed;
   };
 
   // Initial notifications: tool missing or oversized diagrams.
@@ -285,7 +289,9 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // Layout reflows immediately with the existing mermaid cache; the second
   // rebuild after the async refresh swaps in regenerated diagrams.
   const reflowMarkdown = (): void => {
-    contentWidth = computeContentWidth();
+    const width = computeContentWidth();
+    if (width === contentWidth) return;
+    contentWidth = width;
     const rebuild = () => {
       renderNode = createRenderNode(
         renderer,
@@ -297,7 +303,11 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       markdown.setRenderNode(renderNode);
     };
     rebuild();
-    void refreshMermaidRenders(currentContent).then(rebuild);
+    if (hasDiagrams) {
+      void refreshMermaidRenders(currentContent).then((changed) => {
+        if (changed) rebuild();
+      });
+    }
   };
 
   renderer.on("resize", reflowMarkdown);
@@ -393,9 +403,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
           // Reload the currently viewed file
           try {
-            showNotification("Reloading...", 500);
-            await new Promise((r) => setTimeout(r, 80));
-
             const newContent = await readContent(fullPath);
             if (newContent === currentContent) return;
 
@@ -582,11 +589,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
     const reloadFile = async () => {
       try {
-        showNotification("Reloading...", 500);
-
-        // Brief delay so the "Reloading..." notification is visible
-        await new Promise((r) => setTimeout(r, 80));
-
         const newContent = await readContent(watchPath);
 
         // Skip reload if content hasn't actually changed
