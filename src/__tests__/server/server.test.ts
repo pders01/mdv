@@ -98,6 +98,17 @@ describe("server routes", () => {
     expect(html).toMatch(/<span style="color:/);
   });
 
+  test("auto emits real syntax colors for both browser appearances", async () => {
+    const handle = await startServer({ ...BASE_ARGS, theme: "auto", filePath: tempDir });
+    try {
+      const html = await (await fetch(handle.url + "/README.md")).text();
+      expect(html).toContain("--shiki-light:");
+      expect(html).toContain("--shiki-dark:");
+    } finally {
+      handle.stop();
+    }
+  });
+
   test("sidebar lists only .md files", async () => {
     const res = await fetch(`http://localhost:${port}/`);
     const html = await res.text();

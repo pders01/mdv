@@ -21,7 +21,8 @@ export async function createHtmlRenderer({ dialect, theme, noMermaid }: HtmlOpti
   // Auto follows the viewer, not the machine running mdv.
   const spec = resolveThemeSpec(theme);
   const primary = spec.kind === "dual" ? spec.light : spec.name;
-  const dual = spec.kind === "dual" ? spec : undefined;
+  // Shiki interprets every key as a theme slot, including a leaked "kind".
+  const dual = spec.kind === "dual" ? { light: spec.light, dark: spec.dark } : undefined;
   const instance = await createHighlighterInstance(dual ? [primary, dual.dark] : primary);
   const colors = extractThemeColors(instance.highlighter, primary);
   instance.colors = colors;
