@@ -2,8 +2,9 @@
  * Recursive directory scanner for markdown files
  */
 
+import type { Dirent } from "fs";
 import { readdir } from "fs/promises";
-import { resolve, relative, sep } from "path";
+import { resolve, join } from "path";
 
 export interface FileEntry {
   path: string;
@@ -56,27 +57,37 @@ export async function scanDirectory(dirPath: string, options?: ScanOptions): Pro
   const rootDir = resolve(dirPath);
   const isExcluded = makeExclusionFilter(options?.exclude);
 
-  const dirEntries = await readdir(rootDir, { withFileTypes: true, recursive: true });
-
   const entries: FileEntry[] = [];
-  for (const entry of dirEntries) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+  const { compare } = new Intl.Collator(undefined, { sensitivity: "base" });
 
-    const parentPath = entry.parentPath ?? (entry as unknown as { path: string }).path ?? rootDir;
-    const fullPath = resolve(parentPath, entry.name);
-    const relPath = relative(rootDir, fullPath);
+  // Sort siblings once, not full paths at every comparison. Visiting files
+  // before subdirectories gives the sidebar its display order directly.
+  const read = (dir: string) => readdir(dir, { withFileTypes: true });
 
-    if (isExcluded(relPath)) continue;
-
-    entries.push({
-      path: fullPath,
-      relativePath: relPath,
-      depth: relPath.split(sep).length - 1,
-    });
+  async function visit(prefix: string, depth: number, children: Dirent[]) {
+    const files: string[] = [];
+    const folders: string[] = [];
+    for (const child of children) {
+      if (isExcluded(child.name)) continue;
+      if (child.isDirectory()) folders.push(child.name);
+      else if (child.isFile() && child.name.endsWith(".md")) files.push(child.name);
+    }
+    for (const name of files.sort(compare)) {
+      const relativePath = join(prefix, name);
+      entries.push({ path: join(rootDir, relativePath), relativePath, depth });
+    }
+    // Overlap sibling reads in wide trees, but never schedule the whole
+    // tree at once. Descend in sorted order regardless of completion order.
+    folders.sort(compare);
+    const batchSize = 16;
+    for (let i = 0; i < folders.length; i += batchSize) {
+      const paths = folders.slice(i, i + batchSize).map((name) => join(prefix, name));
+      const batch = await Promise.all(paths.map((path) => read(join(rootDir, path))));
+      for (const [j, path] of paths.entries()) await visit(path, depth + 1, batch[j]!);
+    }
   }
 
-  entries.sort((a, b) => compareTreeOrder(a.relativePath, b.relativePath));
-
+  await visit("", 0, await read(rootDir));
   return { rootDir, entries };
 }
 
@@ -102,9 +113,8 @@ export type TreeNode = TreeDir | TreeFile;
 
 /**
  * Reshape a flat list of FileEntry into a nested tree of directories and
- * files. The input is assumed pre-sorted by `compareTreeOrder` (which is
- * what `scanDirectory` returns) — under that ordering, linear iteration
- * naturally yields children in files-before-subdirs order at each level.
+ * files. scanDirectory returns each directory's descendants consecutively,
+ * files first. The only possible existing parent is the last sibling.
  *
  * Used by both the web sidebar and the TUI sidebar, so that the tree
  * structure of the file listing is identical across modes.
@@ -116,8 +126,8 @@ export function buildFileTree(entries: FileEntry[]): TreeNode[] {
     let level = root;
     for (let i = 0; i < parts.length - 1; i++) {
       const segment = parts[i]!;
-      let dir = level.find((n): n is TreeDir => n.type === "dir" && n.name === segment);
-      if (!dir) {
+      let dir = level.at(-1);
+      if (dir?.type !== "dir" || dir.name !== segment) {
         dir = { type: "dir", name: segment, children: [] };
         level.push(dir);
       }
@@ -126,36 +136,4 @@ export function buildFileTree(entries: FileEntry[]): TreeNode[] {
     level.push({ type: "file", name: parts[parts.length - 1]!, entry });
   }
   return root;
-}
-
-/**
- * Comparator that orders paths file-first within each directory level:
- *
- *   notes.md           ┐ root files come before
- *   README.md          ┘ any subdirectory contents
- *   docs/guide.md      ┐ files inside docs/ come before
- *   docs/nested/...    ┘ docs/'s subdirectories
- *   drafts/wip.md
- *
- * Within a level, names compare case-insensitively via `localeCompare`.
- *
- * The trick: at each shared segment index `i`, if A's i-th segment is its
- * last (so A is a file at this level) but B's is not (B keeps descending
- * into a subdirectory), A wins — and vice versa. Otherwise both segments
- * are the same kind and we just compare names.
- */
-function compareTreeOrder(a: string, b: string): number {
-  const sa = a.split(sep);
-  const sb = b.split(sep);
-  const shared = Math.min(sa.length, sb.length);
-  for (let i = 0; i < shared; i++) {
-    const aIsFile = i === sa.length - 1;
-    const bIsFile = i === sb.length - 1;
-    if (aIsFile !== bIsFile) return aIsFile ? -1 : 1;
-    const cmp = sa[i]!.localeCompare(sb[i]!, undefined, { sensitivity: "base" });
-    if (cmp !== 0) return cmp;
-  }
-  // One is a strict prefix of the other — shouldn't occur for unique file
-  // paths, but break the tie by length so the comparator is total.
-  return sa.length - sb.length;
 }

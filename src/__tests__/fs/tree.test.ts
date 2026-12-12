@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { buildFileTree, scanDirectory, type FileEntry, type TreeDir } from "../../fs/tree.js";
@@ -101,6 +101,31 @@ describe("scanDirectory", () => {
     expect(idx("docs/guide.md")).toBeLessThan(idx("docs/nested/deep.md"));
   });
 
+  test("keeps sibling subtrees together across batches and skips directory links", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mdv-wide-"));
+    try {
+      const names = Array.from({ length: 40 }, (_, i) => "section-" + String(i).padStart(2, "0"));
+      for (const name of [...names].reverse()) {
+        mkdirSync(join(dir, name, "private"), { recursive: true });
+        writeFileSync(join(dir, name, "private", "skip.md"), "");
+        writeFileSync(join(dir, name, "b.md"), "");
+        writeFileSync(join(dir, name, "A.md"), "");
+      }
+      symlinkSync(join(dir, names[0]!), join(dir, "alias"), "junction");
+      const tree = await scanDirectory(dir, { exclude: ["private"] });
+      expect(tree.entries.map((e) => e.relativePath)).toEqual(
+        names.flatMap((name) => [join(name, "A.md"), join(name, "b.md")]),
+      );
+      const nodes = buildFileTree(tree.entries);
+      expect(nodes.map((n) => n.name)).toEqual(names);
+      expect(nodes.flatMap((n) => (n.type === "dir" ? n.children : [])).map((n) => n.name)).toEqual(
+        names.flatMap(() => ["A.md", "b.md"]),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("sets correct depth", async () => {
     const tree = await scanDirectory(tempDir);
     const depths = Object.fromEntries(tree.entries.map((e) => [e.relativePath, e.depth]));
@@ -153,7 +178,7 @@ describe("buildFileTree", () => {
   });
 
   test("preserves the input order within each directory", () => {
-    // Input is already in compareTreeOrder (files first, then subdirs).
+    // Input is already in scan order (files first, then subdirs).
     const out = buildFileTree([file("a.md"), file("b.md"), file("z/c.md")]);
     expect(out.map((n) => n.name)).toEqual(["a.md", "b.md", "z"]);
   });
