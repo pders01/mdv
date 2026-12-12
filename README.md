@@ -137,7 +137,7 @@ mdv --stdout --color always README.md | less -R
 mdv --stdout --color never README.md > rendered.txt
 ```
 
-This mode shares the TUI's Markdown rendering rules, theme palette, Shiki syntax highlighting, adaptive tables, and Mermaid ASCII rendering. `--no-mermaid` keeps diagrams as source code; the optional `mermaid-ascii` binary is used otherwise, with source fallback when unavailable or too wide.
+This mode shares the TUI's Markdown parser, Shiki syntax highlighting, adaptive tables, and Mermaid ASCII rendering. Colored stdout uses the selected theme for prose as well as code. `--no-mermaid` keeps diagrams as source code; the optional `mermaid-ascii` binary is used otherwise, with source fallback when unavailable or too wide.
 
 Width defaults to the terminal's columns, or **80** when redirected. Override it with `--width <positive integer>`. `--color auto` (the default) enables truecolor ANSI only on a terminal, honors `NO_COLOR` and `FORCE_COLOR` (`0` disables), and emits plain text when redirected. Explicit `always` or `never` overrides those environment variables. `--theme auto` detects system appearance only for colored output. Plain output skips syntax highlighting but still validates explicit theme names.
 
@@ -236,7 +236,13 @@ Default `--theme=auto` picks `github-light` or `github-dark` based on system app
 4. Linux: `gsettings get org.gnome.desktop.interface color-scheme`
 5. Falls back to `dark`
 
-In TUI mode the resolved theme is used directly. In `mdv serve` mode `auto` ships both light and dark CSS and the browser picks per `prefers-color-scheme`.
+In the terminal reader, body text uses your terminal's foreground and
+background. Headings use bold rather than a different color for each level.
+Links are underlined. Links, inline code, dividers and alert labels use your
+terminal palette. The Shiki theme controls code blocks, the sidebar and
+interaction highlights.
+
+In `mdv serve` mode `auto` ships both light and dark CSS and the browser picks per `prefers-color-scheme`.
 
 ```bash
 # Force light/dark for one run regardless of system

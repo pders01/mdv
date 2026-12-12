@@ -7,7 +7,7 @@
  * coloured bar plus a labelled header so the alert reads at a glance.
  */
 
-import type { ThemeColors, RenderBlock, TextChunk } from "../types.js";
+import type { DocumentColors, ThemeColors, RenderBlock, TextChunk } from "../types.js";
 import type { BoxSpec, Spec } from "../render/spec.js";
 
 /**
@@ -111,7 +111,7 @@ export function blockquoteToBlock(colors: ThemeColors, token: ContentToken): Ren
 }
 
 /** One-row rendering of a single non-blockquote child token. */
-function childTextChunks(colors: ThemeColors, child: ContentToken): TextChunk[] {
+function childTextChunks(colors: DocumentColors, child: ContentToken): TextChunk[] {
   let text: string;
   if (child.type === "paragraph" || child.type === "text") {
     text = child.text || child.raw || "";
@@ -121,7 +121,7 @@ function childTextChunks(colors: ThemeColors, child: ContentToken): TextChunk[] 
   return [
     {
       text,
-      fg: colors.gray,
+      fg: colors.quote ?? colors.gray,
       italic: true,
     },
   ];
@@ -138,9 +138,9 @@ function childTextChunks(colors: ThemeColors, child: ContentToken): TextChunk[] 
  * This lets line measurement match a source row to a rendered child.
  * Style individual chunks so a prefix and its text can differ.
  */
-export function blockquoteToSpec(colors: ThemeColors, token: ContentToken): BoxSpec {
+export function blockquoteToSpec(colors: DocumentColors, token: ContentToken): BoxSpec {
   const alert = token.alertKind ? ALERT_STYLES[token.alertKind] : null;
-  const barColor = alert ? colors[alert.color] : colors.purple;
+  const barColor = colors.rail ?? (alert ? colors[alert.color] : colors.purple);
 
   const barTextSpec = (): Spec => ({
     kind: "text",
@@ -180,7 +180,7 @@ export function blockquoteToSpec(colors: ThemeColors, token: ContentToken): BoxS
       rowSpec([
         {
           text: `${alert.icon} ${alert.label}`,
-          fg: barColor,
+          fg: colors[alert.color],
           bold: true,
         },
       ]),
@@ -203,7 +203,7 @@ export function blockquoteToSpec(colors: ThemeColors, token: ContentToken): BoxS
       rowSpec([
         {
           text: extractBlockquoteText(token),
-          fg: colors.gray,
+          fg: colors.quote ?? colors.gray,
           italic: true,
         },
       ]),

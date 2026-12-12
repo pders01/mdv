@@ -11,10 +11,11 @@ import type { Token } from "marked";
 /** Terminal text and optional style. Only the TUI adapter creates native colors. */
 export interface TextChunk {
   text: string;
-  /** CSS hex notation, including shorthand and alpha. */
+  /** CSS hex, or a terminal palette name in the interactive reader. */
   fg?: string;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
 }
 
 // =============================================================================
@@ -162,7 +163,7 @@ export interface InlineHtmlState {
 /**
  * Styled text segment for paragraph rendering
  */
-export type StyledSegment = Required<TextChunk>;
+export type StyledSegment = TextChunk & { fg: string; bold: boolean; italic: boolean };
 
 // =============================================================================
 // Render Block IR Types
@@ -200,6 +201,14 @@ export interface ThemeColors {
   purple: string;
   gray: string;
   codeBg: string;
+}
+
+/** Terminal-only roles. When omitted, retain the original theme palette. */
+export interface DocumentColors extends ThemeColors {
+  heading?: string;
+  inlineCode?: string;
+  rail?: string;
+  quote?: string;
 }
 
 // =============================================================================

@@ -2,7 +2,13 @@
  * HTML parsing and rendering utilities
  */
 
-import type { ThemeColors, StyledSegment, RenderBlock, TextChunk } from "../types.js";
+import type {
+  DocumentColors,
+  ThemeColors,
+  StyledSegment,
+  RenderBlock,
+  TextChunk,
+} from "../types.js";
 import { decodeHtmlEntities } from "./text.js";
 import { calculateColumnWidths, padCell, buildSeparatorLine, CELL_PADDING } from "./table-utils.js";
 import type { BoxSpec, TextSpec, Spec } from "../render/spec.js";
@@ -336,7 +342,7 @@ function htmlListToSpec(colors: ThemeColors, html: string): BoxSpec {
   return wrapper;
 }
 
-function htmlHeadingToSpec(colors: ThemeColors, html: string, level: number): BoxSpec | null {
+function htmlHeadingToSpec(colors: DocumentColors, html: string, level: number): BoxSpec | null {
   const content = extractHtmlBlockContent(html);
   if (!content) return null;
   const palette = [
@@ -347,7 +353,7 @@ function htmlHeadingToSpec(colors: ThemeColors, html: string, level: number): Bo
     colors.cyan,
     colors.purple,
   ];
-  const fg = palette[level - 1] || colors.blue;
+  const fg = colors.heading ?? (palette[level - 1] || colors.blue);
   return {
     kind: "box",
     block: "html",
@@ -363,7 +369,7 @@ function htmlHeadingToSpec(colors: ThemeColors, html: string, level: number): Bo
  * paths build structured trees, fallthrough extracts text and wraps it
  * in a margin-bottom box.
  */
-export function htmlBlockToSpec(colors: ThemeColors, html: string): BoxSpec | null {
+export function htmlBlockToSpec(colors: DocumentColors, html: string): BoxSpec | null {
   if (/<table/i.test(html)) return htmlTableToSpec(colors, html);
   if (/<ul|<ol/i.test(html)) return htmlListToSpec(colors, html);
   const headingMatch = html.match(/<h([1-6])[^>]*>/i);

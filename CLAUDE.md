@@ -70,7 +70,8 @@ Custom markdown token renderers in `src/rendering/`:
 - `src/theme/colors.ts` - Extract theme colors from Shiki theme
 - `src/theme/system.ts` - System appearance detection (`MDV_APPEARANCE` > `COLORFGBG` > `defaults` (macOS) > `gsettings` (Linux) > dark fallback) + `resolveTheme`/`resolveThemeSpec`
 - `ThemeColors` type defines the color palette (fg, bg, link, semantic colors)
-- Default `--theme` is `auto`. TUI uses the resolved single theme; `mdv serve` translates `auto` to a `dual` spec so the browser swaps per viewer.
+- TUI prose uses terminal-native colors from `rendering/reader.ts`. Only `mountSpec` translates these into default or indexed OpenTUI colors. Code, overlays and UI use the resolved theme. Colored stdout retains its Shiki palette.
+- Default `--theme` is `auto`; `mdv serve` translates `auto` to a `dual` spec so the browser swaps per viewer.
 
 ### Input Handling
 
@@ -168,7 +169,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 ### Heading Rendering
 
-- Depth-based coloring: h1 red, h2 orange, h3 yellow, h4 green, h5 cyan, h6 blue — all bold
+- All headings are bold. TUI headings use the terminal foreground, with h1 underlined. Colored stdout retains its depth-based theme colors.
 - h1/h2 show clean text, h3+ show `###` prefix markers
 
 ### Directory Browsing Mode

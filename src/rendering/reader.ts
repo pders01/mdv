@@ -1,19 +1,45 @@
-/** Interactive reading measure, in terminal cells. Stdout has its own width contract. */
+/** Interactive presentation. The syntax theme only colors code and diagrams. */
 import type { HighlighterInstance } from "../highlighting/shiki.js";
+import type { TerminalInk } from "../render/spec.js";
 import type { RenderNode } from "../render/document.js";
-import type { ThemeColors } from "../types.js";
+import type { ThemeColors, DocumentColors } from "../types.js";
 import { createSpecRenderer } from "./index.js";
 
 export const PROSE_COLUMNS = 84;
 
+// Terminal color names refer to the user's palette, not the Shiki theme.
+// Plain text, table headers and list markers inherit the terminal foreground.
+const prose: Record<keyof DocumentColors, TerminalInk> = {
+  fg: "default",
+  bg: "default",
+  codeBg: "default",
+  gray: "brightBlack",
+  link: "blue",
+  cyan: "default",
+  red: "red",
+  orange: "yellow",
+  yellow: "yellow",
+  green: "green",
+  blue: "blue",
+  purple: "magenta",
+  heading: "default",
+  inlineCode: "cyan",
+  quote: "default",
+  rail: "brightBlack",
+};
+
 export function createReaderRenderer(
-  colors: ThemeColors,
+  syntax: ThemeColors,
   highlighter: HighlighterInstance | undefined,
   contentWidth: number,
   diagrams?: Map<string, string>,
 ): RenderNode {
   const measure = Math.max(1, Math.min(contentWidth, PROSE_COLUMNS));
-  const render = createSpecRenderer(colors, highlighter, contentWidth, diagrams, measure);
+  const render = createSpecRenderer(prose, highlighter, contentWidth, {
+    mermaidRenders: diagrams,
+    maxProseWidth: measure,
+    codeColors: syntax,
+  });
   return (token, context) => {
     const spec = render(token, context);
     if (spec?.kind !== "box") return spec;

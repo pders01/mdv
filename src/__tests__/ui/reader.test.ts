@@ -1,10 +1,49 @@
 import { expect, test } from "bun:test";
+import { TextAttributes } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 import { parseDocument } from "../../markdown.js";
 import { createReaderRenderer, PROSE_COLUMNS } from "../../rendering/reader.js";
 import { createMainContainer } from "../../ui/container.js";
 import { MdvMarkdownRenderable } from "../../ui/markdown.js";
 import { TEST_COLORS as colors } from "../helpers/render-harness.js";
+
+test("the terminal owns prose color while code still follows the chosen theme", async () => {
+  const ctx = await createTestRenderer({ width: 90, height: 45 });
+  try {
+    const source = [
+      "# Title",
+      "## Section",
+      "Plain **bold** *em* [link](https://site.test) `inline`",
+      "> [!TIP]\n> advice",
+      "~~~\ncode\n~~~",
+    ].join("\n\n");
+    const md = new MdvMarkdownRenderable(ctx.renderer, {
+      document: parseDocument(source),
+      renderNode: createReaderRenderer(colors, undefined, 88),
+    });
+    ctx.renderer.root.add(md);
+    for (const fg of ["#ff0000", "#00ff00"]) {
+      md.setRenderNode(createReaderRenderer({ ...colors, fg }, undefined, 88));
+      await ctx.renderOnce();
+      const spans = ctx.captureSpans().lines.flatMap((line) => line.spans);
+      const span = (text: string) => spans.find((s) => s.text.trim() === text);
+      expect(span("Title")?.attributes).toBe(TextAttributes.BOLD | TextAttributes.UNDERLINE);
+      expect(span("Section")?.attributes).toBe(TextAttributes.BOLD);
+      for (const word of ["Title", "Section", "Plain", "bold", "em", "advice"]) {
+        expect(span(word)?.fg.intent).toBe("default");
+      }
+      expect(span("Plain")?.bg.a).toBe(0);
+      expect(span("link")?.attributes).toBe(TextAttributes.UNDERLINE);
+      for (const word of ["link", "inline", "☀ Tip", "│"]) {
+        expect(span(word)?.fg.intent).toBe("indexed");
+      }
+      expect(span("code")?.fg.intent).toBe("rgb");
+      expect(span("code")?.fg.r).toBe(fg === "#ff0000" ? 1 : 0);
+    }
+  } finally {
+    ctx.renderer.destroy();
+  }
+});
 
 test("prose wraps independently of wide blocks and cursor geometry survives reflow", async () => {
   const prose = "A paragraph to read. ".repeat(6);

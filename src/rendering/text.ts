@@ -5,7 +5,7 @@
 
 import type { Token } from "marked";
 import type {
-  ThemeColors,
+  DocumentColors,
   StyledSegment,
   TextToken,
   EscapeToken,
@@ -161,7 +161,7 @@ export interface InlineTokenResult {
  * Convert a markdown inline token to styled segment(s)
  * Returns null for unsupported token types
  */
-export function convertInlineToken(token: Token, colors: ThemeColors): InlineTokenResult | null {
+export function convertInlineToken(token: Token, colors: DocumentColors): InlineTokenResult | null {
   switch (token.type) {
     case "text":
     case "escape": {
@@ -197,7 +197,7 @@ export function convertInlineToken(token: Token, colors: ThemeColors): InlineTok
       return {
         segment: {
           text: decodeHtmlEntities(t.text || ""),
-          fg: colors.cyan,
+          fg: colors.inlineCode ?? colors.cyan,
           bold: false,
           italic: false,
         },
@@ -207,7 +207,13 @@ export function convertInlineToken(token: Token, colors: ThemeColors): InlineTok
     case "link": {
       const t = token as LinkToken;
       const result: InlineTokenResult = {
-        segment: { text: t.text || "", fg: colors.link, bold: false, italic: false },
+        segment: {
+          text: t.text || "",
+          fg: colors.link,
+          bold: false,
+          italic: false,
+          underline: true,
+        },
       };
       if (t.href) {
         result.urlSegment = {

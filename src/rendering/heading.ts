@@ -1,14 +1,5 @@
-/**
- * Heading rendering — depth-based color + bold, with `### ` prefix
- * markers retained for h3+.
- *
- * Headings used to be inlined in the renderNode dispatcher; pulling
- * them into their own file mirrors the other renderers and keeps the
- * spec emission close to the depth/color/prefix decisions that define
- * the heading visually.
- */
-
-import type { ThemeColors } from "../types.js";
+/** The reader uses weight and underline; colored stdout retains depth colors. */
+import type { DocumentColors, ThemeColors } from "../types.js";
 import type { BoxSpec } from "../render/spec.js";
 
 export interface HeadingToken {
@@ -33,9 +24,9 @@ function headingColor(colors: ThemeColors, depth: number): string {
   return palette[Math.min(Math.max(depth, 1) - 1, palette.length - 1)]!;
 }
 
-export function headingToSpec(colors: ThemeColors, token: HeadingToken): BoxSpec {
-  const color = headingColor(colors, token.depth);
-  // h1/h2 read as clean uppercase text. h3+ keep the `###` prefix so
+export function headingToSpec(colors: DocumentColors, token: HeadingToken): BoxSpec {
+  const color = colors.heading ?? headingColor(colors, token.depth);
+  // h1/h2 read as clean text. h3+ keep the `###` prefix so
   // depth is legible without color cues — accessibility for low-contrast
   // themes.
   const prefix = token.depth <= 2 ? "" : "#".repeat(token.depth) + " ";
@@ -54,6 +45,7 @@ export function headingToSpec(colors: ThemeColors, token: HeadingToken): BoxSpec
             text: prefix + token.text,
             fg: color,
             bold: true,
+            ...(token.depth === 1 ? { underline: true } : {}),
           },
         ],
         source: null,

@@ -1,7 +1,13 @@
 /** Shared terminal presentation. Neither parsing nor mounting belongs here. */
 import type { RenderNode, RenderNodeContext } from "../render/document.js";
 import type { Token } from "marked";
-import type { ThemeColors, ListToken, TableToken, ParagraphToken } from "../types.js";
+import type {
+  DocumentColors,
+  ThemeColors,
+  ListToken,
+  TableToken,
+  ParagraphToken,
+} from "../types.js";
 
 import type { HighlighterInstance } from "../highlighting/shiki.js";
 import { codeBlockToSpec } from "./code.js";
@@ -16,11 +22,18 @@ import type { Spec } from "../render/spec.js";
 
 /** Capture presentation inputs. Both backends use the same token-to-Spec factories. */
 export function createSpecRenderer(
-  colors: ThemeColors,
+  colors: DocumentColors,
   highlighterInstance: HighlighterInstance | undefined,
   contentWidth: number,
-  mermaidRenders?: Map<string, string>,
-  maxProseWidth = Infinity,
+  {
+    mermaidRenders,
+    maxProseWidth = Infinity,
+    codeColors = colors,
+  }: {
+    mermaidRenders?: Map<string, string>;
+    maxProseWidth?: number;
+    codeColors?: ThemeColors;
+  } = {},
 ): RenderNode {
   // Empty box spec — used to render hidden link definitions and HTML
   // blocks that we don't know how to handle. Mounting still gives the
@@ -43,14 +56,14 @@ export function createSpecRenderer(
       // diagrams clip at the right edge instead of fragmenting line-by-line.
       if (codeToken.lang === "mermaid" && mermaidRenders?.has(codeToken.text)) {
         return codeBlockToSpec(
-          colors,
+          codeColors,
           highlighterInstance,
           { ...codeToken, text: mermaidRenders.get(codeToken.text)!, lang: "" },
           sourceStart,
           "none",
         );
       }
-      return codeBlockToSpec(colors, highlighterInstance, codeToken, sourceStart);
+      return codeBlockToSpec(codeColors, highlighterInstance, codeToken, sourceStart);
     }
 
     if (token.type === "hr") {

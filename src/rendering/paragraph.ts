@@ -4,6 +4,7 @@
 
 import type { Token } from "marked";
 import type {
+  DocumentColors,
   ThemeColors,
   ParagraphToken,
   InlineHtmlState,
@@ -19,7 +20,10 @@ import type { BoxSpec } from "../render/spec.js";
 /**
  * Extract styled segments from a paragraph token (pure function, no OpenTUI dependency)
  */
-export function paragraphToSegments(colors: ThemeColors, token: ParagraphToken): StyledSegment[] {
+export function paragraphToSegments(
+  colors: DocumentColors,
+  token: ParagraphToken,
+): StyledSegment[] {
   if (!token.tokens) return [];
 
   const segments: StyledSegment[] = [];
@@ -55,7 +59,7 @@ export function paragraphToSegments(colors: ThemeColors, token: ParagraphToken):
     if (state.link) {
       fg = colors.link;
     } else if (state.code || state.kbd) {
-      fg = colors.cyan;
+      fg = colors.inlineCode ?? colors.cyan;
     } else if (state.strikethrough) {
       fg = colors.gray;
     } else if (state.highlight) {
@@ -69,6 +73,7 @@ export function paragraphToSegments(colors: ThemeColors, token: ParagraphToken):
       fg: fg,
       bold: state.bold,
       italic: state.italic,
+      ...(state.link || state.underline ? { underline: true } : {}),
     });
   };
 
@@ -201,7 +206,7 @@ function emitInline(
   t: Token,
   parentStyle: ParentStyle,
   segments: StyledSegment[],
-  colors: ThemeColors,
+  colors: DocumentColors,
 ): void {
   const children = (t as Token & { tokens?: Token[] }).tokens;
 
@@ -269,7 +274,7 @@ export function paragraphToBlock(colors: ThemeColors, token: ParagraphToken): Re
  * Returns null when the paragraph has no segments — the dispatcher skips
  * empty blocks rather than mounting an empty wrapper.
  */
-export function paragraphToSpec(colors: ThemeColors, token: ParagraphToken): BoxSpec | null {
+export function paragraphToSpec(colors: DocumentColors, token: ParagraphToken): BoxSpec | null {
   const segments = paragraphToSegments(colors, token);
   if (segments.length === 0) return null;
 

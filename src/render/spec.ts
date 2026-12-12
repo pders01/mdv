@@ -7,6 +7,18 @@
 
 import type { TextChunk } from "../types.js";
 
+/** Standard terminal palette slots, resolved by the user's terminal. */
+export const terminalPalette = {
+  red: 1,
+  green: 2,
+  yellow: 3,
+  blue: 4,
+  magenta: 5,
+  cyan: 6,
+  brightBlack: 8,
+} as const;
+export type TerminalInk = "default" | keyof typeof terminalPalette;
+
 /**
  * Inclusive, zero-based source lines for the cursor map. Decorative
  * wrappers that do not represent source content carry a null span.

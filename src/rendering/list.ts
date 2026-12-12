@@ -5,6 +5,7 @@
 import type { Token } from "marked";
 import type {
   ThemeColors,
+  DocumentColors,
   TextChunk,
   ListToken,
   ParagraphToken,
@@ -17,7 +18,7 @@ import type { BoxSpec, Spec } from "../render/spec.js";
 /**
  * Convert inline tokens to styled segments (pure function, no OpenTUI dependency)
  */
-export function inlineTokensToSegments(colors: ThemeColors, tokens: Token[]): StyledSegment[] {
+export function inlineTokensToSegments(colors: DocumentColors, tokens: Token[]): StyledSegment[] {
   const segments: StyledSegment[] = [];
 
   for (const token of tokens) {
@@ -117,7 +118,7 @@ export function listToBlocks(
  * source positions will flow in from the same place and we can populate
  * `SourceSpan` here instead of leaving it null.
  */
-export function listToSpec(colors: ThemeColors, token: ListToken, depth: number = 0): BoxSpec {
+export function listToSpec(colors: DocumentColors, token: ListToken, depth: number = 0): BoxSpec {
   const indent = "  ".repeat(depth);
 
   const itemSpecs: BoxSpec[] = token.items.map((item, index) => {

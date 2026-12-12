@@ -53,7 +53,7 @@ export async function renderStdout(
         : undefined;
     const specs = layoutDocument(
       document,
-      createSpecRenderer(colors, instance, width, diagrams?.renders),
+      createSpecRenderer(colors, instance, width, { mermaidRenders: diagrams?.renders }),
     );
     return specsToAnsi(specs, {
       width,
