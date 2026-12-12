@@ -1,65 +1,53 @@
-/**
- * Full-pipeline rendering tests
- */
-
 import { describe, test, expect } from "bun:test";
 import { at } from "../helpers/at.js";
-import {
-  TEST_COLORS,
-  renderToBlocks,
-  flattenToText,
-  flattenToSegments,
-  serializeBlocks,
-  expectText,
-  segmentAt,
-} from "../helpers/render-harness.js";
+import { TEST_COLORS, renderSpecs, chunks, plain } from "../helpers/render-harness.js";
 
-describe("renderMarkdownToBlocks", () => {
+describe("terminal Spec layout", () => {
   test("renders empty string to empty blocks", () => {
-    const blocks = renderToBlocks("");
+    const blocks = renderSpecs("");
     expect(blocks.length).toBe(0);
   });
 
   test("renders single paragraph", () => {
-    const blocks = renderToBlocks("Hello world");
+    const blocks = renderSpecs("Hello world");
     expect(blocks.length).toBe(1);
-    expect(at(blocks, 0).type).toBe("paragraph");
+    expect(at(blocks, 0).block).toBe("paragraph");
   });
 
   test("renders heading", () => {
-    const blocks = renderToBlocks("# Title");
+    const blocks = renderSpecs("# Title");
     expect(blocks.length).toBe(1);
-    expect(at(blocks, 0).type).toBe("heading");
-    expectText(blocks, "Title");
+    expect(at(blocks, 0).block).toBe("heading");
+    expect(plain("# Title")).toContain("Title");
   });
 
   test("heading level affects color", () => {
-    const h1 = renderToBlocks("# H1");
-    const h2 = renderToBlocks("## H2");
-    const h3 = renderToBlocks("### H3");
+    const h1 = renderSpecs("# H1");
+    const h2 = renderSpecs("## H2");
+    const h3 = renderSpecs("### H3");
 
-    expect(segmentAt(at(h1, 0)).fg).toBe(TEST_COLORS.red);
-    expect(segmentAt(at(h2, 0)).fg).toBe(TEST_COLORS.orange);
-    expect(segmentAt(at(h3, 0)).fg).toBe(TEST_COLORS.yellow);
+    expect(at(chunks(at(h1, 0)), 0).fg).toBe(TEST_COLORS.red);
+    expect(at(chunks(at(h2, 0)), 0).fg).toBe(TEST_COLORS.orange);
+    expect(at(chunks(at(h3, 0)), 0).fg).toBe(TEST_COLORS.yellow);
   });
 
   test("headings are bold", () => {
-    const blocks = renderToBlocks("## Heading");
-    expect(segmentAt(at(blocks, 0)).bold).toBe(true);
+    const blocks = renderSpecs("## Heading");
+    expect(at(chunks(at(blocks, 0)), 0).bold).toBe(true);
   });
 
   test("renders horizontal rule", () => {
-    const blocks = renderToBlocks("---");
+    const blocks = renderSpecs("---");
     expect(blocks.length).toBe(1);
-    expect(at(blocks, 0).type).toBe("hr");
-    expect(segmentAt(at(blocks, 0)).text).toContain("\u2500");
+    expect(at(blocks, 0).block).toBe("hr");
+    expect(at(chunks(at(blocks, 0)), 0).text).toContain("\u2500");
   });
 
   test("renders code block", () => {
-    const blocks = renderToBlocks("```\nconst x = 1;\n```");
-    const codeBlocks = blocks.filter((b) => b.type === "code");
+    const blocks = renderSpecs("```\nconst x = 1;\n```");
+    const codeBlocks = blocks.filter((b) => b.block === "code");
     expect(codeBlocks.length).toBe(1);
-    expectText(blocks, "const x = 1;");
+    expect(chunks(at(codeBlocks, 0))[0]?.text).toBe("const x = 1;");
   });
 
   test("renders multiple block types in order", () => {
@@ -73,14 +61,10 @@ A paragraph.
 > A quote
 
 ---`;
-    const blocks = renderToBlocks(markdown);
-    const types = blocks.map((b) => b.type);
+    const blocks = renderSpecs(markdown);
+    const types = blocks.map((b) => b.block);
 
-    expect(types).toContain("heading");
-    expect(types).toContain("paragraph");
-    expect(types).toContain("list");
-    expect(types).toContain("blockquote");
-    expect(types).toContain("hr");
+    expect(types).toEqual(["heading", "paragraph", "list", "blockquote", "hr"]);
   });
 
   test("preserves all text content in complex document", () => {
@@ -101,8 +85,11 @@ First paragraph with **bold** and *italic*.
 
 Last paragraph.`;
 
-    const blocks = renderToBlocks(markdown);
-    const text = flattenToText(blocks);
+    const blocks = renderSpecs(markdown);
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
 
     expect(text).toContain("Main Title");
     expect(text).toContain("bold");
@@ -116,11 +103,11 @@ Last paragraph.`;
   });
 
   test("code block without language produces plain text segments", () => {
-    const blocks = renderToBlocks("```\nplain code\n```");
-    const codeBlock = blocks.find((b) => b.type === "code");
+    const blocks = renderSpecs("```\nplain code\n```");
+    const codeBlock = blocks.find((b) => b.block === "code");
     expect(codeBlock).toBeDefined();
     if (codeBlock) {
-      const allSegments = codeBlock.lines.flatMap((l) => l);
+      const allSegments = chunks(codeBlock);
       expect(allSegments.length).toBeGreaterThan(0);
       // All segments should use fg color since no highlighting
       for (const seg of allSegments) {
@@ -131,52 +118,41 @@ Last paragraph.`;
 
   test("link definitions are excluded", () => {
     const markdown = "[example]: http://example.com\n\nSome text.";
-    const blocks = renderToBlocks(markdown);
-    const text = flattenToText(blocks);
+    const blocks = renderSpecs(markdown);
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
     // Link definitions should not appear in output
     expect(text).not.toContain("[example]:");
   });
 
-  test("renders space tokens without error", () => {
-    const blocks = renderToBlocks("A\n\n\n\nB");
-    const text = flattenToText(blocks);
+  test("keeps content across runs of blank lines", () => {
+    const blocks = renderSpecs("A\n\n\n\nB");
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
     expect(text).toContain("A");
     expect(text).toContain("B");
   });
 });
 
-describe("serializeBlocks", () => {
-  test("produces deterministic output for simple paragraph", () => {
-    const blocks = renderToBlocks("Hello");
-    const serialized = serializeBlocks(blocks);
-
-    expect(serialized).toContain("[paragraph]");
-    expect(serialized).toContain("Hello");
-    expect(serialized).toContain(`fg:${TEST_COLORS.fg}`);
-  });
-
-  test("produces deterministic output for list", () => {
-    const blocks = renderToBlocks("* Item");
-    const serialized = serializeBlocks(blocks);
-
-    expect(serialized).toContain("[list]");
-    expect(serialized).toContain("\u2022");
-    expect(serialized).toContain("Item");
-  });
-
-  test("marks bold and italic in serialization", () => {
-    const blocks = renderToBlocks("**bold** *italic*");
-    const serialized = serializeBlocks(blocks);
-
-    expect(serialized).toContain("bold");
-    expect(serialized).toContain("italic");
+describe("deterministic Specs", () => {
+  test.each([
+    ["Hello", "Hello\n"],
+    ["* Item", "• Item\n"],
+    ["**bold** *italic*", "bold italic\n"],
+  ])("%s", (source, expected) => {
+    expect(renderSpecs(source)).toEqual(renderSpecs(source));
+    expect(plain(source)).toBe(expected);
   });
 });
 
-describe("flattenToSegments", () => {
+describe("chunks", () => {
   test("returns all segments from all blocks", () => {
-    const blocks = renderToBlocks("Hello\n\n* Item");
-    const segments = flattenToSegments(blocks);
+    const blocks = renderSpecs("Hello\n\n* Item");
+    const segments = blocks.flatMap(chunks);
 
     expect(segments.length).toBeGreaterThan(2);
     const allText = segments.map((s) => s.text).join("");
@@ -188,8 +164,11 @@ describe("flattenToSegments", () => {
 describe("HTML block rendering", () => {
   test("renders HTML table", () => {
     const markdown = "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>";
-    const blocks = renderToBlocks(markdown);
-    const text = flattenToText(blocks);
+    const blocks = renderSpecs(markdown);
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
     expect(text).toContain("A");
     expect(text).toContain("B");
     expect(text).toContain("1");
@@ -198,24 +177,33 @@ describe("HTML block rendering", () => {
 
   test("renders HTML list", () => {
     const markdown = "<ul><li>Alpha</li><li>Beta</li></ul>";
-    const blocks = renderToBlocks(markdown);
-    const text = flattenToText(blocks);
+    const blocks = renderSpecs(markdown);
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
     expect(text).toContain("Alpha");
     expect(text).toContain("Beta");
   });
 
   test("renders HTML heading", () => {
     const markdown = "<h1>Big Title</h1>";
-    const blocks = renderToBlocks(markdown);
+    const blocks = renderSpecs(markdown);
     expect(blocks.length).toBeGreaterThan(0);
-    const text = flattenToText(blocks);
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
     expect(text).toContain("Big Title");
   });
 
   test("renders generic HTML block", () => {
     const markdown = "<div>Some content</div>";
-    const blocks = renderToBlocks(markdown);
-    const text = flattenToText(blocks);
+    const blocks = renderSpecs(markdown);
+    const text = blocks
+      .flatMap(chunks)
+      .map((c) => c.text)
+      .join("");
     expect(text).toContain("Some content");
   });
 });

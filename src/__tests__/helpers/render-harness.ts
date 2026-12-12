@@ -1,30 +1,13 @@
-/**
- * Test utilities for character-level rendering assertions
- */
-
+/** Inspect the same Specs consumed by the interactive and ANSI backends. */
 import { expect } from "bun:test";
-import { at } from "./at.js";
-import type { ThemeColors, RenderBlock, StyledSegment } from "../../types.js";
-import { renderMarkdownToBlocks } from "../../rendering/segments.js";
+import type { ThemeColors, TextChunk } from "../../types.js";
+import type { BoxSpec, Spec } from "../../render/spec.js";
 import { parseDocument } from "../../markdown.js";
-import { collectReferences } from "../../render/document.js";
-import { inlineContent } from "../../render/inline.js";
+import { layoutDocument } from "../../render/document.js";
+import { createSpecRenderer } from "../../rendering/index.js";
+import { specsToAnsi } from "../../render/ansi.js";
+import { at } from "./at.js";
 
-/** Exercise the reader's parser, including its character reference rules. */
-export function getParagraphToken(markdown: string) {
-  const { tree } = parseDocument(markdown);
-  const paragraph = tree.children.find((node) => node.type === "paragraph");
-  if (!paragraph) throw new Error("Expected a Markdown paragraph");
-  return inlineContent(paragraph.children, collectReferences(tree));
-}
-
-export function segmentAt(block: RenderBlock, line = 0, column = 0): StyledSegment {
-  return at(at(block.lines, line), column);
-}
-
-/**
- * Deterministic test theme colors (no Shiki dependency)
- */
 export const TEST_COLORS: ThemeColors = {
   fg: "#e1e4e8",
   bg: "#24292e",
@@ -40,91 +23,33 @@ export const TEST_COLORS: ThemeColors = {
   codeBg: "#1d1f21",
 };
 
-/**
- * Render markdown to RenderBlocks using test colors
- */
-export function renderToBlocks(markdown: string, colors: ThemeColors = TEST_COLORS): RenderBlock[] {
-  return renderMarkdownToBlocks(markdown, colors);
+export function renderSpecs(markdown: string, width = 80): BoxSpec[] {
+  return layoutDocument(
+    parseDocument(markdown),
+    createSpecRenderer(TEST_COLORS, undefined, width),
+  ).map((spec) => {
+    if (spec.kind !== "box") throw new Error("Expected a block box");
+    return spec;
+  });
 }
 
-/**
- * Flatten all blocks into a single text string (for content preservation checks)
- */
-export function flattenToText(blocks: RenderBlock[]): string {
-  return blocks
-    .flatMap((block) => block.lines.map((line) => line.map((seg) => seg.text).join("")))
-    .join("\n");
+export function renderBox(markdown: string, width = 80): BoxSpec {
+  const specs = renderSpecs(markdown, width);
+  expect(specs).toHaveLength(1);
+  return at(specs, 0);
 }
 
-/**
- * Get all segments with their styles from all blocks
- */
-export function flattenToSegments(blocks: RenderBlock[]): StyledSegment[] {
-  return blocks.flatMap((block) => block.lines.flatMap((line) => line));
+/** Inspect styles before wrapping; use plain() for indentation and line breaks. */
+export function chunks(spec: Spec): TextChunk[] {
+  return spec.kind === "text" ? spec.chunks : spec.children.flatMap(chunks);
 }
 
-/**
- * Assert that a segment with the given text exists and has the expected style properties
- */
-export function expectSegment(
-  segments: StyledSegment[],
-  text: string,
-  style?: Partial<{ fg: string; bold: boolean; italic: boolean }>,
-): void {
-  const found = segments.find((s) => s.text.includes(text));
-  expect(found).toBeDefined();
-
-  if (style && found) {
-    if (style.fg !== undefined) expect(found.fg).toBe(style.fg);
-    if (style.bold !== undefined) expect(found.bold).toBe(style.bold);
-    if (style.italic !== undefined) expect(found.italic).toBe(style.italic);
-  }
+export function plain(markdown: string, width = 80): string {
+  return specsToAnsi(renderSpecs(markdown, width), { width, color: false });
 }
 
-/**
- * Assert the flattened text of blocks contains the expected string
- */
-export function expectText(blocks: RenderBlock[], expected: string): void {
-  const text = flattenToText(blocks);
-  expect(text).toContain(expected);
-}
-
-/**
- * Pretty-print segments for debugging (shows text + color + style annotations)
- */
-export function debugSegments(segments: StyledSegment[]): string {
-  return segments
-    .map((seg) => {
-      const styles: string[] = [];
-      if (seg.bold) styles.push("bold");
-      if (seg.italic) styles.push("italic");
-      const styleStr = styles.length > 0 ? ` ${styles.join(" ")}` : "";
-      return `[${seg.fg}${styleStr}]${seg.text}[/]`;
-    })
-    .join("");
-}
-
-/**
- * Serialize blocks to a deterministic, human-readable format for snapshot testing
- */
-export function serializeBlocks(blocks: RenderBlock[]): string {
-  const lines: string[] = [];
-
-  for (const block of blocks) {
-    lines.push(
-      `[${block.type}] (indent: ${block.indent}, margin: ${block.marginTop}/${block.marginBottom})`,
-    );
-    for (const line of block.lines) {
-      for (const seg of line) {
-        const styles: string[] = [`fg:${seg.fg}`];
-        if (seg.bold) styles.push("bold");
-        if (seg.italic) styles.push("italic");
-        // Escape newlines in text for display
-        const displayText = seg.text.replace(/\n/g, "\\n");
-        lines.push(`  "${displayText}" {${styles.join(", ")}}`);
-      }
-    }
-  }
-
-  return lines.join("\n");
+export function expectSegment(segments: TextChunk[], text: string, style: Partial<TextChunk> = {}) {
+  expect(segments, text).toContainEqual(
+    expect.objectContaining({ ...style, text: expect.stringContaining(text) }),
+  );
 }

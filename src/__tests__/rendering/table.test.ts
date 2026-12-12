@@ -1,95 +1,37 @@
-/**
- * Table rendering tests
- */
+import { test, expect } from "bun:test";
+import { parseDocument } from "../../markdown.js";
+import { plain } from "../helpers/render-harness.js";
 
-import { describe, test, expect } from "bun:test";
-import { at } from "../helpers/at.js";
-import { lexer } from "marked";
-import type { TableToken } from "../../types.js";
+function table(source: string) {
+  const node = parseDocument(source).tree.children[0];
+  if (node?.type !== "table") throw Error("Expected table");
+  return node;
+}
 
-describe("table token parsing", () => {
-  test("parses simple table", () => {
-    const markdown = `| Name | Value |
-| ---- | ----- |
-| Foo  | 100   |
-| Bar  | 200   |`;
-
-    const tokens = lexer(markdown);
-    const table = tokens.find((t) => t.type === "table") as TableToken;
-
-    expect(table).toBeDefined();
-    expect(table.header.length).toBe(2);
-    expect(table.rows.length).toBe(2);
-  });
-
-  test("parses table headers correctly", () => {
-    const markdown = `| Column A | Column B | Column C |
-| -------- | -------- | -------- |
-| Data     | More     | Info     |`;
-
-    const tokens = lexer(markdown);
-    const table = tokens.find((t) => t.type === "table") as TableToken;
-
-    expect(table).toBeDefined();
-    expect(at(table.header, 0).text).toBe("Column A");
-    expect(at(table.header, 1).text).toBe("Column B");
-    expect(at(table.header, 2).text).toBe("Column C");
-  });
-
-  test("parses table rows correctly", () => {
-    const markdown = `| Name | Age |
-| ---- | --- |
-| John | 25  |
-| Jane | 30  |`;
-
-    const tokens = lexer(markdown);
-    const table = tokens.find((t) => t.type === "table") as TableToken;
-
-    expect(table).toBeDefined();
-    expect(at(at(table.rows, 0), 0).text).toBe("John");
-    expect(at(at(table.rows, 0), 1).text).toBe("25");
-    expect(at(at(table.rows, 1), 0).text).toBe("Jane");
-    expect(at(at(table.rows, 1), 1).text).toBe("30");
-  });
-
-  test("parses table alignment", () => {
-    const markdown = `| Left | Center | Right |
-| :--- | :----: | ----: |
-| L    | C      | R     |`;
-
-    const tokens = lexer(markdown);
-    const table = tokens.find((t) => t.type === "table") as TableToken;
-
-    expect(table).toBeDefined();
-    expect(table.align).toBeDefined();
-    expect(table.align?.[0]).toBe("left");
-    expect(table.align?.[1]).toBe("center");
-    expect(table.align?.[2]).toBe("right");
-  });
-
-  test("handles empty cells", () => {
-    const markdown = `| Col1 | Col2 |
-| ---- | ---- |
-| Data |      |
-|      | More |`;
-
-    const tokens = lexer(markdown);
-    const table = tokens.find((t) => t.type === "table") as TableToken;
-
-    expect(table).toBeDefined();
-    expect(table.rows.length).toBe(2);
-  });
-
-  test("handles table with formatting", () => {
-    const markdown = `| Feature | Status |
-| ------- | ------ |
-| **Bold** | Done   |
-| *Italic* | WIP    |`;
-
-    const tokens = lexer(markdown);
-    const table = tokens.find((t) => t.type === "table") as TableToken;
-
-    expect(table).toBeDefined();
-    expect(table.rows.length).toBe(2);
-  });
+const source = "| Name | Age |\n| ---- | --- |\n| John | 25 |\n| Jane | 30 |";
+test("simple table", () => {
+  const rows = table(source).children;
+  expect(rows).toHaveLength(3);
+  for (const row of rows) expect(row.children).toHaveLength(2);
+});
+test("header text", () => expect(plain(source)).toMatch(/^\| Name +\| Age +\|/));
+test("records in source order", () =>
+  expect(plain(source)).toMatch(/John +\| 25 +\|\n\| Jane +\| 30/));
+test("column alignment", () =>
+  expect(
+    table("| Left | Center | Right |\n| :--- | :----: | ----: |\n| L | C | R |").align,
+  ).toEqual(["left", "center", "right"]));
+test("empty cells retain their column", () => {
+  const rows = table("| Col1 | Col2 |\n| ---- | ---- |\n| Data | |\n| | More |").children;
+  expect(rows.map((row) => row.children.map((c) => c.children.length))).toEqual([
+    [1, 1],
+    [1, 0],
+    [0, 1],
+  ]);
+});
+test("inline formatting is parsed but markers stay hidden", () => {
+  const md = "| Feature | Status |\n|---|---|\n| **Bold** | Done |\n| *Italic* | WIP |";
+  const rows = table(md).children.slice(1);
+  expect(rows.map((r) => r.children[0]?.children[0]?.type)).toEqual(["strong", "emphasis"]);
+  expect(plain(md)).not.toContain("*");
 });

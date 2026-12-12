@@ -164,25 +164,7 @@ export function shikiToChunks(
       theme: theme as BundledTheme,
     });
 
-    const chunks: TextChunk[] = [];
-    for (let i = 0; i < result.tokens.length; i++) {
-      const line = result.tokens[i]!;
-      for (const token of line) {
-        const chunk: TextChunk = {
-          text: token.content,
-          fg: token.color || "#E1E4E8",
-        };
-        if (token.fontStyle) {
-          if (token.fontStyle & 1) chunk.italic = true;
-          if (token.fontStyle & 2) chunk.bold = true;
-        }
-        chunks.push(chunk);
-      }
-      if (i < result.tokens.length - 1) {
-        chunks.push({ text: "\n" });
-      }
-    }
-    return chunks;
+    return themedTokensToChunks(result.tokens);
   } catch (error) {
     // Log error in debug mode to aid troubleshooting
     if (process.env.DEBUG) {
@@ -190,6 +172,31 @@ export function shikiToChunks(
     }
     return [{ text: code, fg: fallbackFg }];
   }
+}
+
+/** Preserve Shiki token colors, style bits and line breaks in terminal Specs. */
+export function themedTokensToChunks(
+  lines: { content: string; color?: string; fontStyle?: number }[][],
+): TextChunk[] {
+  const chunks: TextChunk[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    for (const token of line) {
+      const chunk: TextChunk = {
+        text: token.content,
+        fg: token.color || "#E1E4E8",
+      };
+      if (token.fontStyle) {
+        if (token.fontStyle & 1) chunk.italic = true;
+        if (token.fontStyle & 2) chunk.bold = true;
+      }
+      chunks.push(chunk);
+    }
+    if (i < lines.length - 1) {
+      chunks.push({ text: "\n" });
+    }
+  }
+  return chunks;
 }
 
 /**

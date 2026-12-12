@@ -4,7 +4,7 @@
 
 import { describe, test, expect } from "bun:test";
 import { markdownPermutations } from "../helpers/markdown-gen.js";
-import { renderToBlocks, flattenToSegments } from "../helpers/render-harness.js";
+import { renderSpecs, chunks, plain } from "../helpers/render-harness.js";
 
 describe("markdown permutation smoke tests", () => {
   const permutations = [...markdownPermutations()];
@@ -15,7 +15,7 @@ describe("markdown permutation smoke tests", () => {
 
   for (const { markdown, description } of permutations) {
     test(`renders without throwing: ${description}`, () => {
-      expect(() => renderToBlocks(markdown)).not.toThrow();
+      expect(() => plain(markdown)).not.toThrow();
     });
   }
 });
@@ -32,53 +32,34 @@ describe("content preservation", () => {
 
   for (const { markdown, description } of contentPermutations) {
     test(`preserves text content: ${description}`, () => {
-      const blocks = renderToBlocks(markdown);
+      const blocks = renderSpecs(markdown);
       if (blocks.length === 0) return; // empty/whitespace-only is valid
 
-      const segments = flattenToSegments(blocks);
+      const segments = blocks.flatMap(chunks);
       expect(segments.length).toBeGreaterThan(0);
     });
   }
 });
 
-describe("segment integrity", () => {
+describe("Spec integrity", () => {
   const allPermutations = [...markdownPermutations()];
 
   for (const { markdown, description } of allPermutations) {
-    test(`segments have valid structure: ${description}`, () => {
-      const blocks = renderToBlocks(markdown);
+    test(`Specs have valid structure: ${description}`, () => {
+      const blocks = renderSpecs(markdown);
 
       for (const block of blocks) {
-        // Block type is valid
-        expect([
-          "paragraph",
-          "code",
-          "list",
-          "table",
-          "blockquote",
-          "hr",
-          "heading",
-          "html",
-        ]).toContain(block.type);
-
-        // Lines is an array
-        expect(Array.isArray(block.lines)).toBe(true);
-
-        // Each line is an array of segments
-        for (const line of block.lines) {
-          expect(Array.isArray(line)).toBe(true);
-          for (const seg of line) {
-            expect(typeof seg.text).toBe("string");
-            expect(typeof seg.fg).toBe("string");
-            expect(typeof seg.bold).toBe("boolean");
-            expect(typeof seg.italic).toBe("boolean");
+        expect(block.source?.start).toBeGreaterThanOrEqual(0);
+        expect(block.source?.end).toBeLessThan(markdown.split("\n").length);
+        expect(block.marginTop ?? 0).toBeGreaterThanOrEqual(0);
+        expect(block.marginBottom ?? 0).toBeGreaterThanOrEqual(0);
+        for (const chunk of chunks(block)) {
+          expect(typeof chunk.text).toBe("string");
+          if (chunk.fg !== undefined) expect(typeof chunk.fg).toBe("string");
+          for (const flag of [chunk.bold, chunk.italic, chunk.underline]) {
+            if (flag !== undefined) expect(typeof flag).toBe("boolean");
           }
         }
-
-        // Indent is a non-negative number
-        expect(block.indent).toBeGreaterThanOrEqual(0);
-        expect(block.marginTop).toBeGreaterThanOrEqual(0);
-        expect(block.marginBottom).toBeGreaterThanOrEqual(0);
       }
     });
   }

@@ -3,49 +3,25 @@
  */
 
 import { describe, test, expect } from "bun:test";
-import { lexer } from "marked";
+import { parseDocument } from "../../markdown.js";
 import { resolveLanguage, langAliases } from "../../highlighting/shiki.js";
 
-describe("code block token parsing", () => {
-  test("parses fenced code block", () => {
-    const markdown = "```javascript\nconst x = 1;\n```";
-    const tokens = lexer(markdown);
-    const code = tokens.find((t) => t.type === "code") as any;
-
-    expect(code).toBeDefined();
-    expect(code.lang).toBe("javascript");
-    expect(code.text).toBe("const x = 1;");
-  });
-
-  test("parses code block without language", () => {
-    const markdown = "```\nplain code\n```";
-    const tokens = lexer(markdown);
-    const code = tokens.find((t) => t.type === "code") as any;
-
-    expect(code).toBeDefined();
-    expect(code.lang).toBe("");
-    expect(code.text).toBe("plain code");
-  });
-
-  test("parses multi-line code block", () => {
-    const markdown = "```python\ndef hello():\n    print('hello')\n```";
-    const tokens = lexer(markdown);
-    const code = tokens.find((t) => t.type === "code") as any;
-
-    expect(code).toBeDefined();
-    expect(code.lang).toBe("python");
-    expect(code.text).toContain("def hello():");
-    expect(code.text).toContain("print");
-  });
-
-  test("parses indented code block", () => {
-    const markdown = "    const x = 1;\n    const y = 2;";
-    const tokens = lexer(markdown);
-    const code = tokens.find((t) => t.type === "code") as any;
-
-    expect(code).toBeDefined();
-    expect(code.text).toContain("const x = 1");
-  });
+describe("code block parsing", () => {
+  for (const [label, source, lang, value] of [
+    ["fenced", "~~~javascript\nconst x = 1;\n~~~", "javascript", "const x = 1;"],
+    ["no language", "~~~\nplain code\n~~~", null, "plain code"],
+    [
+      "multi-line",
+      "~~~python\ndef hello():\n    print('hello')\n~~~",
+      "python",
+      "def hello():\n    print('hello')",
+    ],
+    ["indented", "    const x = 1;\n    const y = 2;", null, "const x = 1;\nconst y = 2;"],
+  ] as const) {
+    test(label, () => {
+      expect(parseDocument(source).tree.children).toMatchObject([{ type: "code", lang, value }]);
+    });
+  }
 });
 
 describe("language aliases", () => {
