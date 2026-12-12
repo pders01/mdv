@@ -10,7 +10,7 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "dev": "bun run --watch src/index.ts",
-    "build:binary": "bun build src/index.ts --compile --splitting --asset=node_modules/katex/dist/katex.min.css --asset=node_modules/katex/dist/fonts",
+    "build:binary": "bun build src/index.ts --compile --splitting --define 'process.env.OPENTUI_LIBC=\"glibc\"' --asset=node_modules/katex/dist/katex.min.css --asset=node_modules/katex/dist/fonts",
     "build": "bun run build:binary --outfile mdv",
     "build:darwin-arm64": "bun run build:binary --target=bun-darwin-arm64 --outfile mdv-darwin-arm64",
     "build:darwin-x64": "bun run build:binary --target=bun-darwin-x64 --outfile mdv-darwin-x64",

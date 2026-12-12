@@ -33,7 +33,7 @@ browser assets. **You don't need Bun to run it.**
 | --- | --- |
 | macOS, Apple Silicon | [mdv-darwin-arm64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-arm64.tar.gz) |
 | macOS, Intel | [mdv-darwin-x64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-darwin-x64.tar.gz) |
-| Linux, x86-64 | [mdv-linux-x64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-linux-x64.tar.gz) |
+| Linux, x86-64 (glibc) | [mdv-linux-x64.tar.gz](https://github.com/pders01/mdv/releases/latest/download/mdv-linux-x64.tar.gz) |
 
 In the download directory, set `name` to the archive name without `.tar.gz`:
 

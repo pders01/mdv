@@ -24,8 +24,10 @@ bun scripts/check-assets.ts ./mdv
 `bun run build` replaces `./mdv`. To keep an existing local binary use
 `bun run build:binary --outfile /path/to/other-mdv`. Use the project scripts:
 `--splitting` preserves lazy imports inside one executable and `--asset`
-embeds the KaTeX stylesheet and fonts. Source-mode and unsplit builds do
-not represent release startup costs.
+embeds the KaTeX stylesheet and fonts. The Linux target uses glibc. Define
+`process.env.OPENTUI_LIBC` at build time so Bun drops OpenTUI's musl import
+before resolving optional packages. Source-mode and unsplit builds do not
+represent release startup costs.
 
 ## Ownership and boundaries
 
