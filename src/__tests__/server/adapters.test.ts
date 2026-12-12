@@ -6,10 +6,10 @@ import { describe, test, expect, beforeAll } from "bun:test";
 import { createHighlighterInstance, type HighlighterInstance } from "../../highlighting/shiki.js";
 import { extractThemeColors } from "../../theme/index.js";
 import type { BundledTheme } from "shiki";
-import { CodeAdapterRegistry, type CodeAdapter } from "../../server/adapters/index.js";
-import { createShikiAdapter } from "../../server/adapters/shiki.js";
-import { createMermaidAdapter, MERMAID_BUNDLE_URL } from "../../server/adapters/mermaid.js";
-import { renderMarkdown } from "../../server/html.js";
+import { CodeAdapterRegistry, type CodeAdapter } from "../../html/adapters/index.js";
+import { createShikiAdapter } from "../../html/adapters/shiki.js";
+import { createMermaidAdapter, MERMAID_BUNDLE_URL } from "../../html/adapters/mermaid.js";
+import { renderMarkdown } from "../../html/markdown.js";
 
 let highlighter: HighlighterInstance;
 

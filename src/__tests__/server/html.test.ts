@@ -10,11 +10,11 @@ import { describe, test, expect, beforeAll } from "bun:test";
 import { createHighlighterInstance, type HighlighterInstance } from "../../highlighting/shiki.js";
 import { extractThemeColors } from "../../theme/index.js";
 import type { BundledTheme } from "shiki";
-import { renderMarkdown } from "../../server/html.js";
+import { renderMarkdown } from "../../html/markdown.js";
 import { renderSidebar } from "../../server/sidebar.js";
-import { themeColorsToCss } from "../../server/theme-vars.js";
-import { CodeAdapterRegistry } from "../../server/adapters/index.js";
-import { createShikiAdapter } from "../../server/adapters/shiki.js";
+import { themeColorsToCss } from "../../html/theme-vars.js";
+import { CodeAdapterRegistry } from "../../html/adapters/index.js";
+import { createShikiAdapter } from "../../html/adapters/shiki.js";
 import type { FileTree } from "../../fs/tree.js";
 
 let highlighter: HighlighterInstance;

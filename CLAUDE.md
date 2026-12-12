@@ -55,7 +55,7 @@ Custom markdown token renderers in `src/rendering/`:
 
 - `src/source.ts` resolves file, directory or stdin before selecting a view. Stdin snapshots have no filesystem root.
 - `src/markdown.ts` configures one grammar for all views: CommonMark, remark-gfm, or extended (default). `src/util/markdown.ts` walks code fences for extended Mermaid rendering.
-- `src/util/mdast-to-marked.ts` pairs converted tokens with their original node positions in `documentBlocks`. `src/render/document.ts` makes terminal Specs for TUI and stdout. Browser and print use `src/server/html.ts`.
+- `src/util/mdast-to-marked.ts` pairs converted tokens with their original node positions in `documentBlocks`. `src/render/document.ts` makes terminal Specs for TUI and stdout. Browser and print use `src/html/markdown.ts`.
 - `bun run bench:commonmark` checks all 652 pinned examples offline using the CommonMark grammar and plain HTML. Test terminal presentation and extensions separately.
 
 ### Syntax Highlighting
@@ -202,11 +202,12 @@ Custom markdown token renderers in `src/rendering/`:
 
 ## Server (mdv serve)
 
-- `src/server/index.ts` - Bun.serve HTTP server; resolves `args.theme` to a `ThemeSpec` (single or dual) and configures the highlighter, theme CSS, and adapters accordingly
+- `src/server/index.ts` - HTTP routes, interactive shell, browser launch and watch lifecycle. Print chooses a light theme before calling the renderer.
+- `src/html/renderer.ts` - Creates a reusable Markdown processor, highlighter, theme CSS and code adapters. No server, paths or watcher required.
 - `--print` implies `--serve --open`, forces the `github-light` Shiki palette, and adds `mdv--print` for the paper-like serif reading layout; directory mode keeps a matching serif sidebar on screen but hides it in `@media print`; `--paper` supports A3/A4/A5/Letter/Legal/Tabloid with A4 as default
-- `src/server/theme-vars.ts` - `themeColorsToCss` (single) and `themeColorsToCssDual` (light at `:root`, dark inside `@media (prefers-color-scheme: dark)`, plus a Shiki override block scoped to dual mode so single-theme inline colors aren't broken by undefined `var(--shiki-*)` lookups)
-- `src/server/adapters/shiki.ts` - Code-block adapter; `dual` opt routes to `shikiToHtmlDual`
-- `src/server/adapters/mermaid.ts` - Lazy mermaid loader; in dual mode it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
+- `src/html/theme-vars.ts` - `themeColorsToCss` (single) and `themeColorsToCssDual` (light at `:root`, dark inside `@media (prefers-color-scheme: dark)`, plus a Shiki override block scoped to dual mode so single-theme inline colors aren't broken by undefined `var(--shiki-*)` lookups)
+- `src/html/adapters/shiki.ts` - Code-block adapter; `dual` opt routes to `shikiToHtmlDual`
+- `src/html/adapters/mermaid.ts` - Lazy mermaid loader; in dual mode it uses `matchMedia("(prefers-color-scheme: dark)")` and re-renders SVGs on system flips
 - Per request the server calls `loadLangsForContent(ctx.highlighter, source)` so any new fence languages are loaded before the unified processor runs
 - KaTeX assets (CSS + 60 fonts) are mounted under `/_static/vendor/katex/` via `collectKatexStaticAssets` (`src/server/assets/katex.ts`); resolved from `node_modules/katex/dist/` at server startup so the binary stays self-contained
 - Only extended syntax reserves `~text~` for subscripts. GFM enables single-tilde strikethrough; CommonMark treats tildes as text.

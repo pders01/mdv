@@ -1,5 +1,5 @@
 # Vendored bundles must round-trip byte-for-byte
-src/server/assets/vendor/
+src/html/assets/vendor/
 
 # Server template uses {{handlebars}} placeholders that confuse formatters
 src/server/assets/template.html

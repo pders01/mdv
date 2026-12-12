@@ -16,7 +16,7 @@ import { join } from "path";
 
 const root = join(import.meta.dir, "..");
 const entry = require.resolve("mermaid", { paths: [root] });
-const outDir = join(root, "src/server/assets/vendor");
+const outDir = join(root, "src/html/assets/vendor");
 
 const result = await Bun.build({
   entrypoints: [entry],

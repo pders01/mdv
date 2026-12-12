@@ -3,8 +3,8 @@ import { parseCliArgs } from "../cli.js";
 import { parseDocument } from "../markdown.js";
 import { resolveInput } from "../source.js";
 import { renderTuiSnapshot } from "./golden/tui-helper.js";
-import { renderMarkdown } from "../server/html.js";
-import { CodeAdapterRegistry } from "../server/adapters/index.js";
+import { renderMarkdown } from "../html/markdown.js";
+import { CodeAdapterRegistry } from "../html/adapters/index.js";
 
 const args = (...flags: string[]) => parseCliArgs(["bun", "mdv", ...flags]);
 

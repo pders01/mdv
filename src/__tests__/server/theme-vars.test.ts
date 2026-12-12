@@ -10,7 +10,7 @@ import { describe, test, expect, beforeAll } from "bun:test";
 import type { BundledTheme } from "shiki";
 import { createHighlighterInstance, type HighlighterInstance } from "../../highlighting/shiki.js";
 import { extractThemeColors } from "../../theme/index.js";
-import { themeColorsToCss, themeColorsToCssDual } from "../../server/theme-vars.js";
+import { themeColorsToCss, themeColorsToCssDual } from "../../html/theme-vars.js";
 
 let hl: HighlighterInstance;
 

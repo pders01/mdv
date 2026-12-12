@@ -1,23 +1,11 @@
 /** HTTP delivery for browser and print. A stdin snapshot has no filesystem root. */
 import { basename, dirname, join, resolve, relative, sep } from "path";
-import type { BundledTheme } from "shiki";
+import { createHtmlRenderer, type HtmlRenderer } from "../html/renderer.js";
 
 import type { CliArgs } from "../cli.js";
 import { resolveInput, type DocumentSource } from "../source.js";
 import { scanDirectory, makeExclusionFilter, type FileTree } from "../fs/tree.js";
-import {
-  createHighlighterInstance,
-  loadLangsForContent,
-  type HighlighterInstance,
-} from "../highlighting/shiki.js";
-import { extractThemeColors, resolveThemeSpec } from "../theme/index.js";
-
-import { createMarkdown } from "./html.js";
 import { renderSidebar } from "./sidebar.js";
-import { themeColorsToCss, themeColorsToCssDual } from "./theme-vars.js";
-import { CodeAdapterRegistry } from "./adapters/index.js";
-import { createShikiAdapter } from "./adapters/shiki.js";
-import { createMermaidAdapter } from "./adapters/mermaid.js";
 import { escapeHtml, escapeAttr } from "../util/escape.js";
 import { printBanner, logAccess } from "./log.js";
 import { startWatching, type FileWatcher } from "./watch.js";
@@ -62,13 +50,10 @@ import { collectKatexStaticAssets, katexHeadAssets } from "./assets/katex.js";
 
 interface ServerContext {
   source: DocumentSource;
-  highlighter: HighlighterInstance;
-  themeCss: string;
+  html: HtmlRenderer;
   template: string;
   appCss: string;
   clientJs: string;
-  /** One unified processor for the lifetime of the server — stateless between requests. */
-  markdown: ReturnType<typeof createMarkdown>;
   excludes: string[];
   headAssets: string;
   bodyAssets: string;
@@ -93,51 +78,14 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
   const source = input ?? (await resolveInput(args));
   const rootIsDirectory = source.kind === "directory";
 
-  // Web UI supports dual-theme: when --theme=auto, ship both light and dark
-  // and let the browser pick via prefers-color-scheme. Independent of the
-  // host OS the server runs on — important for `--host 0.0.0.0` use.
-  // Print view deliberately stays light and paper-like even when the system
-  // or requested editor theme is dark. Code still gets a readable light
-  // Shiki palette while prose colors are tightened further by print CSS.
-  const themeSpec = resolveThemeSpec(args.print ? "github-light" : args.theme);
-  const isDual = themeSpec.kind === "dual";
-  const themesToLoad =
-    themeSpec.kind === "single" ? [themeSpec.name] : [themeSpec.light, themeSpec.dark];
-  const primaryThemeName = themesToLoad[0]!;
-
-  const highlighter = await createHighlighterInstance(themesToLoad);
-  const primaryColors = extractThemeColors(
-    highlighter.highlighter,
-    primaryThemeName as BundledTheme,
-  );
-  highlighter.colors = primaryColors;
-
-  const themeCss = isDual
-    ? themeColorsToCssDual(
-        primaryColors,
-        extractThemeColors(highlighter.highlighter, themeSpec.dark as BundledTheme),
-      )
-    : themeColorsToCss(primaryColors);
-
-  // Order matters: specific-language adapters register first so they win
-  // over the default Shiki adapter when a fence claims their lang.
-  const registry = new CodeAdapterRegistry();
+  const paper = resolvePaperSize(args.paper);
+  const html = await createHtmlRenderer({
+    dialect: args.dialect,
+    theme: args.print ? "github-light" : args.theme,
+    noMermaid: args.noMermaid,
+  });
+  const { registry, mermaid } = html;
   const extended = args.dialect === "extended";
-  const mermaid = extended && !args.noMermaid;
-  if (mermaid) {
-    registry.register(
-      createMermaidAdapter(
-        isDual ? { themeName: primaryThemeName, dual: true } : { themeName: primaryThemeName },
-      ),
-    );
-  }
-  registry.register(
-    createShikiAdapter(
-      highlighter,
-      isDual ? { dual: { light: themeSpec.light, dark: themeSpec.dark } } : {},
-    ),
-  );
-
   const [template, appCss, clientJs] = await Promise.all([
     Bun.file(templatePath).text(),
     Bun.file(appCssPath).text(),
@@ -146,12 +94,10 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
 
   const ctx: ServerContext = {
     source,
-    highlighter,
-    themeCss,
+    html,
     template,
     appCss,
     clientJs,
-    markdown: createMarkdown(registry, args.dialect),
     excludes: args.exclude,
     headAssets: registry.collectHeadAssets() + (extended ? "\n" + katexHeadAssets() : ""),
     bodyAssets: registry.collectBodyAssets(),
@@ -164,7 +110,7 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
     watch: args.watch,
     print: args.print,
     containedTables: args.containedTables,
-    paper: resolvePaperSize(args.paper),
+    paper,
     clients: new Set(),
   };
 
@@ -228,7 +174,7 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
       rootDir: source.kind === "stdin" ? "<stdin>" : source.path,
       rootIsDirectory,
       fileCount: initialFileCount,
-      theme: isDual ? `auto (${themeSpec.light} / ${themeSpec.dark})` : primaryThemeName,
+      theme: html.themeLabel,
       mermaid,
     });
   }
@@ -241,7 +187,7 @@ export async function startServer(args: CliArgs, input?: DocumentSource): Promis
     url,
     stop() {
       watcher?.close();
-      server.stop();
+      void server.stop().then(() => html.dispose());
     },
   };
 }
@@ -395,10 +341,7 @@ async function renderDocument(
   relativePath: string,
   source: string,
 ): Promise<Response> {
-  // Lazy-load any fence langs this file uses before the markdown pass —
-  // the shiki adapter is sync and would fall back to plain text otherwise.
-  await loadLangsForContent(ctx.highlighter, source);
-  const html = String(ctx.markdown.processSync(source));
+  const html = await ctx.html.render(source);
   const sidebar = renderSidebar(tree, relativePath);
   const page = renderTemplate(ctx, {
     title: relativePath,
@@ -431,7 +374,7 @@ function renderTemplate(
   // are inserted literally regardless of content.
   const slots: Record<string, string> = {
     title: escapeHtml(vars.title || "mdv"),
-    themeVars: ctx.themeCss,
+    themeVars: ctx.html.themeCss,
     headAssets: ctx.headAssets,
     focus: "content",
     viewClass: `${ctx.print ? " mdv--print" : ""}${ctx.source.kind === "directory" ? " mdv--directory" : ""}${ctx.containedTables ? " mdv--contained-tables" : ""}`,

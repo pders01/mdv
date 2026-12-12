@@ -1,7 +1,7 @@
 node_modules/
 dist/
 out/
-src/server/assets/vendor/
+src/html/assets/vendor/
 *.bundle.mjs
 *.min.js
 *.min.mjs

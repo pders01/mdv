@@ -1,4 +1,4 @@
-/** Compile the shared Markdown grammar to HTML for browser and print. */
+/** Compile the shared Markdown grammar to HTML independently of delivery. */
 import type { Processor } from "unified";
 import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
 import { createParser } from "../markdown.js";

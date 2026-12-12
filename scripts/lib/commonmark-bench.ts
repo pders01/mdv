@@ -1,7 +1,7 @@
 /** CommonMark 0.31.2: shared by the CLI benchmark and the offline conformance gate. */
 import { createHash } from "node:crypto";
-import { CodeAdapterRegistry } from "../../src/server/adapters/index.js";
-import { createMarkdown } from "../../src/server/html.js";
+import { CodeAdapterRegistry } from "../../src/html/adapters/index.js";
+import { createMarkdown } from "../../src/html/markdown.js";
 
 const SPEC = new URL("../../src/__tests__/fixtures/commonmark/0.31.2.json", import.meta.url);
 const SHA256 = "d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20";

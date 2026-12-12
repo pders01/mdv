@@ -10,8 +10,8 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CodeAdapterRegistry, type CodeAdapter } from "../../server/adapters/index.js";
-import { renderMarkdown } from "../../server/html.js";
+import { CodeAdapterRegistry, type CodeAdapter } from "../../html/adapters/index.js";
+import { renderMarkdown } from "../../html/markdown.js";
 
 export const GOLDEN_INPUTS_DIR = join(import.meta.dir, "inputs");
 export const GOLDEN_EXPECTED_DIR = join(import.meta.dir, "expected");

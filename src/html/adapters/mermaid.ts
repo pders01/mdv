@@ -11,7 +11,7 @@
  *     which beats CDN cold-start latency on the rare cache miss
  *
  * The bundle itself is built once via scripts/bundle-mermaid.ts and lives
- * in src/server/assets/vendor/. The `with { type: "file" }` import lets
+ * in src/html/assets/vendor/. The `with { type: "file" }` import lets
  * Bun resolve the path in dev and embed the file in compiled binaries.
  */
 
