@@ -92,37 +92,6 @@ export interface HtmlToken {
 }
 
 /**
- * Union of inline token types
- */
-export type InlineToken =
-  | TextToken
-  | EscapeToken
-  | StrongToken
-  | EmToken
-  | CodespanToken
-  | LinkToken
-  | DelToken;
-
-/**
- * List item within a list token
- */
-export interface ListItem {
-  type: "list_item";
-  checked?: boolean;
-  text: string;
-  tokens?: Token[];
-}
-
-/**
- * List token with items
- */
-export interface ListToken {
-  ordered: boolean;
-  start?: number | string;
-  items: ListItem[];
-}
-
-/**
  * Paragraph token with inline tokens
  */
 export interface ParagraphToken {
@@ -164,22 +133,6 @@ export interface InlineHtmlState {
  * Styled text segment for paragraph rendering
  */
 export type StyledSegment = TextChunk & { fg: string; bold: boolean; italic: boolean };
-
-// =============================================================================
-// Render Block IR Types
-// =============================================================================
-
-/**
- * Intermediate representation of a rendered block.
- * Captures styled segments plus layout metadata without depending on OpenTUI.
- */
-export interface RenderBlock {
-  type: "paragraph" | "code" | "list" | "table" | "blockquote" | "hr" | "heading" | "html";
-  lines: StyledSegment[][];
-  indent: number;
-  marginTop: number;
-  marginBottom: number;
-}
 
 // =============================================================================
 // Theme Types

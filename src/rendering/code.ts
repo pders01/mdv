@@ -5,7 +5,7 @@
  * using _blockStates for accurate scroll-aware positioning.
  */
 
-import type { ThemeColors, TextChunk, StyledSegment, RenderBlock } from "../types.js";
+import type { ThemeColors, TextChunk } from "../types.js";
 import { shikiToChunks, resolveLanguage, type HighlighterInstance } from "../highlighting/shiki.js";
 import type { BoxSpec, TextLine } from "../render/spec.js";
 import { cellWidth } from "../util/width.js";
@@ -14,53 +14,6 @@ import { cellWidth } from "../util/width.js";
 interface CodeToken {
   text: string;
   lang?: string;
-}
-
-/**
- * Convert a code token to a RenderBlock (pure function, no OpenTUI dependency)
- * When highlighterInstance is provided, uses Shiki for syntax highlighting.
- * Otherwise, produces plain text segments.
- */
-export function codeToBlock(
-  colors: ThemeColors,
-  token: CodeToken,
-  highlighterInstance?: HighlighterInstance,
-): RenderBlock {
-  const lang = token.lang ? resolveLanguage(token.lang) : "";
-
-  let segments: StyledSegment[];
-
-  if (lang && highlighterInstance) {
-    const chunks = shikiToChunks(highlighterInstance, token.text, lang);
-    segments = chunks.map((chunk) => ({
-      text: chunk.text,
-      fg: chunk.fg ?? colors.fg,
-      bold: chunk.bold || false,
-      italic: chunk.italic || false,
-    }));
-  } else {
-    segments = [{ text: token.text, fg: colors.fg, bold: false, italic: false }];
-  }
-
-  // Split segments into lines at \n boundaries.
-  // `lines` is seeded with [[]] and we only ever push, so lines[last] is
-  // always defined — the `!` is safe by construction.
-  const lines: StyledSegment[][] = [[]];
-  for (const seg of segments) {
-    if (seg.text === "\n") {
-      lines.push([]);
-    } else {
-      lines[lines.length - 1]!.push(seg);
-    }
-  }
-
-  return {
-    type: "code",
-    lines,
-    indent: 0,
-    marginTop: 1,
-    marginBottom: 1,
-  };
 }
 
 /** The opening fence line anchors the code row map, even in a container. */

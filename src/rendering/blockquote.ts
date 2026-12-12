@@ -2,20 +2,8 @@
 import type { Blockquote, RootContent } from "mdast";
 import type { Dialect } from "../dialect.js";
 import { sourceSpan, type RenderChild } from "../render/document.js";
-import type { DocumentColors, ThemeColors, RenderBlock } from "../types.js";
+import type { DocumentColors, ThemeColors } from "../types.js";
 import type { BoxSpec, Spec } from "../render/spec.js";
-
-/**
- * Token with optional text content (for recursive extraction).
- * Structural shape — deliberately not extending marked's Token union.
- */
-interface ContentToken {
-  type?: string;
-  tokens?: ContentToken[];
-  text?: string;
-  raw?: string;
-  alertKind?: AlertKind;
-}
 
 interface AlertStyle {
   label: string;
@@ -24,75 +12,13 @@ interface AlertStyle {
 }
 
 /** Visual treatment per alert kind — labels match the GitHub web UI casing. */
-const ALERT_STYLES: Record<NonNullable<ContentToken["alertKind"]>, AlertStyle> = {
+const ALERT_STYLES: Record<AlertKind, AlertStyle> = {
   note: { label: "Note", icon: "ⓘ", color: "blue" }, // ⓘ
   tip: { label: "Tip", icon: "☀", color: "green" }, // ☀
   important: { label: "Important", icon: "❖", color: "purple" }, // ❖
   warning: { label: "Warning", icon: "⚠", color: "yellow" }, // ⚠
   caution: { label: "Caution", icon: "✖", color: "red" }, // ✖
 };
-
-/**
- * Extract text from blockquote tokens recursively
- */
-export function extractBlockquoteText(token: ContentToken): string {
-  if (token.text) return token.text;
-  if (!token.tokens) return token.raw || "";
-
-  return token.tokens
-    .map((t) => {
-      if (t.type === "paragraph" || t.type === "text") {
-        return t.text || t.raw || "";
-      }
-      if (t.type === "blockquote") {
-        return "> " + extractBlockquoteText(t);
-      }
-      return extractBlockquoteText(t);
-    })
-    .join("\n")
-    .trim();
-}
-
-/**
- * Convert a blockquote token to a RenderBlock (pure function, no OpenTUI dependency)
- */
-export function blockquoteToBlock(colors: ThemeColors, token: ContentToken): RenderBlock {
-  const textContent = extractBlockquoteText(token);
-  const alert = token.alertKind ? ALERT_STYLES[token.alertKind] : null;
-  const barColor = alert ? colors[alert.color] : colors.purple;
-
-  if (alert) {
-    return {
-      type: "blockquote",
-      lines: [
-        [
-          { text: "│ ", fg: barColor, bold: false, italic: false },
-          { text: `${alert.icon} ${alert.label}`, fg: barColor, bold: true, italic: false },
-        ],
-        [
-          { text: "│ ", fg: barColor, bold: false, italic: false },
-          { text: textContent, fg: colors.gray, bold: false, italic: true },
-        ],
-      ],
-      indent: 0,
-      marginTop: 1,
-      marginBottom: 1,
-    };
-  }
-
-  return {
-    type: "blockquote",
-    lines: [
-      [
-        { text: "│ ", fg: barColor, bold: false, italic: false },
-        { text: textContent, fg: colors.gray, bold: false, italic: true },
-      ],
-    ],
-    indent: 0,
-    marginTop: 1,
-    marginBottom: 1,
-  };
-}
 
 /** Recognized GitHub alert kinds. Lower-case for renderer dispatch. */
 export type AlertKind = "note" | "tip" | "important" | "warning" | "caution";

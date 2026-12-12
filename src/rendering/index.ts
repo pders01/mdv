@@ -104,18 +104,3 @@ export function createSpecRenderer(
 
   return (node, context) => render(node, context, contentWidth);
 }
-
-// Re-export segment/block helpers for tests + downstream consumers.
-export { codeToBlock } from "./code.js";
-export {
-  htmlTableToBlock,
-  htmlListToBlocks,
-  htmlHeadingToBlock,
-  htmlBlockToBlocks,
-  hrToBlock,
-} from "./html.js";
-export { extractBlockquoteText, blockquoteToBlock } from "./blockquote.js";
-export { listToBlocks, inlineTokensToSegments } from "./list.js";
-export { tableToBlock } from "./table.js";
-export { paragraphToSegments, paragraphToBlock } from "./paragraph.js";
-export { decodeHtmlEntities, toSubscript, toSuperscript } from "./text.js";

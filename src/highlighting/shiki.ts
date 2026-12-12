@@ -104,9 +104,8 @@ export async function createHighlighterInstance(
 
 /**
  * Scan markdown content for fenced code-block languages. Returns canonical
- * (alias-resolved) names that are in the supported set. Cheap regex pass —
- * no marked.lex dependency, so safe to call before MarkdownRenderable
- * construction without paying the parse cost twice.
+ * (alias-resolved) names that are in the supported set. This cheap regex pass runs before layout
+ * without paying for a second parse.
  */
 const FENCE_LANG_RE = /^[ \t]*(?:```|~~~)[ \t]*([A-Za-z0-9_+-]+)/gm;
 

@@ -5,11 +5,9 @@
 import type { Token } from "marked";
 import type {
   DocumentColors,
-  ThemeColors,
   ParagraphToken,
   InlineHtmlState,
   StyledSegment,
-  RenderBlock,
   HtmlToken,
   TextToken,
   EscapeToken,
@@ -248,22 +246,6 @@ function emitInline(
   if (result.urlSegment) {
     segments.push(result.urlSegment);
   }
-}
-
-/**
- * Convert paragraph segments to a RenderBlock
- */
-export function paragraphToBlock(colors: ThemeColors, token: ParagraphToken): RenderBlock | null {
-  const segments = paragraphToSegments(colors, token);
-  if (segments.length === 0) return null;
-
-  return {
-    type: "paragraph",
-    lines: [segments],
-    indent: 0,
-    marginTop: 0,
-    marginBottom: 1,
-  };
 }
 
 /**

@@ -108,8 +108,7 @@ a nested source line already includes its enclosing Markdown markers.
 
 `render/inline.ts` still adapts phrasing nodes for the existing inline style
 helpers. The adapter does not build a parallel block tree, call a lexer or
-cache tokens. The legacy `marked` lexer in `src/rendering/segments.ts` serves
-tests, not stdout or the TUI.
+cache tokens. Rendering tests inspect the same Specs, ANSI output and mounted frames as the reader; there is no separate test lexer or block representation.
 
 Text chunks carry text, optional foreground and style flags. Reader prose
 uses the terminal default foreground and indexed colors, not RGB values

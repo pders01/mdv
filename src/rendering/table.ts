@@ -2,7 +2,7 @@
  * Markdown table rendering
  */
 
-import type { ThemeColors, TableToken, StyledSegment, RenderBlock } from "../types.js";
+import type { ThemeColors, TableToken, TextChunk } from "../types.js";
 import {
   calculateColumnWidths,
   padCell,
@@ -13,105 +13,6 @@ import {
   tableKeyValueEntries,
 } from "./table-utils.js";
 import type { BoxSpec, Spec } from "../render/spec.js";
-
-/**
- * Convert a table token to a RenderBlock (pure function, no OpenTUI dependency)
- */
-export function tableToBlock(
-  colors: ThemeColors,
-  token: TableToken,
-  availableWidth?: number,
-): RenderBlock {
-  const headerCells = token.header.map((h) => h.text);
-  const dataCells = token.rows.map((row) => row.map((cell) => cell.text));
-  const allRows = [headerCells, ...dataCells];
-  const colCount = token.header.length;
-
-  if (availableWidth !== undefined && shouldUseKeyValueLayout(allRows, availableWidth)) {
-    if (dataCells.length === 0) {
-      // A header-only table has no records to label; keep its headings visible.
-      return {
-        type: "table",
-        lines: [
-          ...headerCells.map((text) => [{ text, fg: colors.cyan, bold: true, italic: false }]),
-          [{ text: "────────────────", fg: colors.gray, bold: false, italic: false }],
-        ],
-        indent: 0,
-        marginTop: 1,
-        marginBottom: 1,
-      };
-    }
-    const lines: StyledSegment[][] = [];
-    for (const [rowIndex, entry] of tableKeyValueEntries(headerCells, dataCells).entries()) {
-      if (rowIndex > 0)
-        lines.push([{ text: "────────────────", fg: colors.gray, bold: false, italic: false }]);
-      for (const [label, value] of entry) {
-        lines.push([
-          { text: `${label}: `, fg: colors.cyan, bold: true, italic: false },
-          { text: value, fg: colors.fg, bold: false, italic: false },
-        ]);
-      }
-    }
-    return { type: "table", lines, indent: 0, marginTop: 1, marginBottom: 1 };
-  }
-
-  const layout = chooseLayout(allRows, availableWidth);
-  const colWidths = calculateColumnWidths(allRows, availableWidth, layout);
-  const paddedWidths = colWidths.map((w) => w + layout.cellPadding);
-
-  const lines: StyledSegment[][] = [];
-
-  // Header row. i < colCount === token.header.length === colWidths.length,
-  // so indexed access is always defined.
-  const headerLine: StyledSegment[] = [
-    { text: layout.leftBorder, fg: colors.gray, bold: false, italic: false },
-  ];
-  for (let i = 0; i < colCount; i++) {
-    const align = token.align?.[i] || "left";
-    const cellText = padCell(
-      truncateCell(token.header[i]!.text, colWidths[i]!),
-      paddedWidths[i]!,
-      align,
-    );
-    headerLine.push({ text: cellText, fg: colors.cyan, bold: true, italic: false });
-    if (i < colCount - 1) {
-      headerLine.push({ text: layout.innerSep, fg: colors.gray, bold: false, italic: false });
-    }
-  }
-  headerLine.push({ text: layout.rightBorder, fg: colors.gray, bold: false, italic: false });
-  lines.push(headerLine);
-
-  // Separator row
-  lines.push([
-    { text: buildSeparatorLine(paddedWidths, layout), fg: colors.gray, bold: false, italic: false },
-  ]);
-
-  // Data rows
-  for (const row of token.rows) {
-    const dataLine: StyledSegment[] = [
-      { text: layout.leftBorder, fg: colors.gray, bold: false, italic: false },
-    ];
-    for (let i = 0; i < colCount; i++) {
-      const align = token.align?.[i] || "left";
-      const cellContent = i < row.length ? row[i]!.text : "";
-      const cellText = padCell(truncateCell(cellContent, colWidths[i]!), paddedWidths[i]!, align);
-      dataLine.push({ text: cellText, fg: colors.fg, bold: false, italic: false });
-      if (i < colCount - 1) {
-        dataLine.push({ text: layout.innerSep, fg: colors.gray, bold: false, italic: false });
-      }
-    }
-    dataLine.push({ text: layout.rightBorder, fg: colors.gray, bold: false, italic: false });
-    lines.push(dataLine);
-  }
-
-  return {
-    type: "table",
-    lines,
-    indent: 0,
-    marginTop: 1,
-    marginBottom: 1,
-  };
-}
 
 /**
  * Build a pure Spec for a table. One column-flex BoxSpec wrapping:
@@ -199,8 +100,8 @@ export function tableToSpec(colors: ThemeColors, token: TableToken, contentWidth
   const colWidths = calculateColumnWidths(allRows, availableWidth, layout);
   const paddedWidths = colWidths.map((w) => w + layout.cellPadding);
 
-  const rowToSegments = (cells: string[], headerRow: boolean): StyledSegment[] => {
-    const segs: StyledSegment[] = [
+  const rowToSegments = (cells: string[], headerRow: boolean): TextChunk[] => {
+    const segs: TextChunk[] = [
       { text: layout.leftBorder, fg: colors.gray, bold: false, italic: false },
     ];
     for (let i = 0; i < colCount; i++) {

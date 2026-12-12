@@ -18,8 +18,7 @@ export const GOLDEN_EXPECTED_DIR = join(import.meta.dir, "expected");
 
 /**
  * Stable adapter — escapes the source and wraps in `<pre><code>` with the
- * language as a class. Mirrors what marked's default code renderer would
- * do, just without Shiki's per-token color spans.
+ * language as a class, without Shiki's per-token color spans.
  */
 const plainAdapter: CodeAdapter = {
   langs: ["*"],

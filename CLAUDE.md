@@ -197,7 +197,7 @@ Markdown block renderers in `src/rendering/`:
 - `shiki` - Syntax highlighting engine
 - `unified` + `remark-parse` + `remark-gfm` + `remark-rehype` + `rehype-stringify` - Markdown pipeline shared between the TUI and `mdv serve`
 - `remark-frontmatter`, `remark-github-blockquote-alert`, `remark-math` + `rehype-katex`, `remark-wiki-link`, `remark-deflist`, `remark-directive`, `remark-flexible-markers`, `remark-supersub` - Plugin set; full coverage matrix in `README.md`
-- `marked` (devDependency) - Token type imports + a few test fixtures using `lexer()`. No longer in the runtime path.
+- `marked` (devDependency) - Temporary inline token types only.
 
 ## HTML rendering and delivery
 
@@ -225,7 +225,7 @@ Markdown block renderers in `src/rendering/`:
 
 ## Testing
 
-Tests use `bun:test` and are in `src/__tests__/`. Most tests focus on rendering helpers (segment generation, table sizing, etc.) and utility functions; `src/__tests__/golden/` holds HTML and TUI snapshots regenerated via `bun run regen-golden` whenever rendering output legitimately changes.
+Tests use `bun:test` and are in `src/__tests__/`. Use `src/__tests__/helpers/render-harness.ts` to check the production Spec tree, unwrapped chunks and ANSI layout; `src/__tests__/golden/` holds HTML and TUI snapshots regenerated via `bun run regen-golden` whenever rendering output legitimately changes.
 
 ## Commits
 

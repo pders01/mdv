@@ -1,7 +1,7 @@
 /**
  * Server-side HTML rendering smoke tests.
  *
- * These exercise the marked + Shiki pipeline directly, without booting
+ * These exercise the remark + Shiki pipeline directly, without booting
  * Bun.serve. The server route layer is thin (just template fill-in and path
  * resolution), so verifying renderMarkdown covers the bulk of the logic.
  */
