@@ -25,6 +25,7 @@
 import type {
   Root,
   RootContent,
+  Parent,
   PhrasingContent,
   Heading,
   Paragraph,
@@ -67,7 +68,7 @@ interface MarkedListItem {
 /** Definition lookup table keyed by normalized identifier (mdast convention). */
 type DefMap = Map<string, { url: string; title?: string }>;
 
-/** Footnote identifier → 1-based index in source order, used to render
+/** Footnote identifier → 1-based index in reference order, used to render
  *  references as `[N]` and definitions as `[N]: ...` without hash links. */
 type FootnoteMap = Map<string, number>;
 
@@ -86,8 +87,7 @@ export interface ConvertContext {
 
 export function* documentBlocks({ tree: root, source, dialect }: ParsedDocument) {
   const ctx: ConvertContext = {
-    defs: collectDefinitions(root),
-    footnotes: collectFootnoteIndex(root),
+    ...collectReferences(root),
     dialect,
     source,
   };
@@ -112,37 +112,40 @@ function nodeSource(
   return source.slice(start, end);
 }
 
-function collectFootnoteIndex(root: Root): FootnoteMap {
-  const map: FootnoteMap = new Map();
-  let n = 1;
-  for (const node of walk(root.children)) {
-    if (node.type === "footnoteDefinition") {
-      const id = (node as FootnoteDefinition).identifier;
-      if (!map.has(id)) map.set(id, n++);
+/** Resolve references before layout so forward references work. Definition
+ * order must not override earlier links or renumber notes in the text. */
+function collectReferences(root: Root) {
+  const defs: DefMap = new Map();
+  const footnotes: FootnoteMap = new Map();
+  const notes = new Map<string, FootnoteDefinition>();
+
+  function visit(parent: Parent, inNote = false) {
+    for (const node of parent.children) {
+      if (node.type === "definition" && !defs.has(node.identifier)) {
+        defs.set(node.identifier, { url: node.url, title: node.title ?? undefined });
+      }
+      if (node.type === "footnoteDefinition" && !notes.has(node.identifier)) {
+        notes.set(node.identifier, node);
+      }
+      if (!inNote && node.type === "footnoteReference" && !footnotes.has(node.identifier)) {
+        footnotes.set(node.identifier, footnotes.size + 1);
+      }
+      if ("children" in node) visit(node, inNote || node.type === "footnoteDefinition");
     }
   }
-  return map;
-}
 
-function collectDefinitions(root: Root): DefMap {
-  const map: DefMap = new Map();
-  for (const node of walk(root.children)) {
-    if (node.type === "definition") {
-      const def = node as Definition;
-      map.set(def.identifier, { url: def.url, title: def.title ?? undefined });
-    }
+  visit(root);
+  // As in HTML, follow references inside notes after numbering the body.
+  // Map iteration includes newly discovered notes, even for cyclic references.
+  for (const id of footnotes.keys()) {
+    const note = notes.get(id);
+    if (note) visit(note);
   }
-  return map;
-}
-
-function* walk(
-  nodes: readonly { type: string; children?: unknown }[],
-): Generator<{ type: string }> {
-  for (const n of nodes) {
-    yield n;
-    const kids = (n as { children?: unknown[] }).children;
-    if (Array.isArray(kids)) yield* walk(kids as { type: string }[]);
+  // The terminal keeps unused definitions visible at their source location.
+  for (const id of notes.keys()) {
+    if (!footnotes.has(id)) footnotes.set(id, footnotes.size + 1);
   }
+  return { defs, footnotes };
 }
 
 function convertBlock(node: RootContent, ctx: ConvertContext): Token | null {
