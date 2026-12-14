@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.2
+
+- The browser sidebar now adjusts indentation to the deepest directory
+  so nested files stay readable without losing the folder hierarchy.
+
 ## 0.32.1
 
 - Fix the Linux x86-64 release build. It now bundles OpenTUI's glibc
