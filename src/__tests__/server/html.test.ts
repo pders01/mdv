@@ -136,6 +136,22 @@ describe("renderSidebar", () => {
     );
   });
 
+  test("sizes indentation for the deepest branch, not just the active file", () => {
+    const relativePath = "dir/".repeat(18) + "LICENSE.md";
+    const html = renderSidebar(
+      {
+        rootDir: tree.rootDir,
+        entries: [
+          { path: `${tree.rootDir}/${relativePath}`, relativePath, depth: 18 },
+          ...tree.entries,
+        ],
+      },
+      "README.md",
+    );
+    expect(html).toContain('style="--tree-depth: 18"');
+    expect(html).toContain(`href="/${relativePath}">LICENSE.md</a>`);
+  });
+
   test("displays only the basename in the leaf label", () => {
     const html = renderSidebar(tree, null);
     // The leaf <a> contains just the filename, not the full path.

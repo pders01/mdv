@@ -43,7 +43,9 @@ export function renderSidebar(tree: FileTree, activeRelativePath: string | null)
   // would also let us preserve cursor position later.
   const leafIds = new Map<string, string>();
   let leafIndex = 0;
+  let maxDepth = 1; // The CSS divides the available indentation by this value.
   walkLeaves(nodes, (file) => {
+    maxDepth = Math.max(maxDepth, file.entry.depth);
     leafIds.set(file.entry.relativePath, ENTRY_ID_PREFIX + leafIndex);
     leafIndex += 1;
   });
@@ -55,7 +57,7 @@ export function renderSidebar(tree: FileTree, activeRelativePath: string | null)
     `<a href="#content" class="mdv-skip">Skip to document</a>` +
     `<details id="sidebar" class="mdv-sidebar" open>` +
     `<summary>${escapeHtml(basename(tree.rootDir) || tree.rootDir)}</summary>` +
-    `<ul role="tree" class="mdv-sidebar__tree" aria-label="File tree" tabindex="0">` +
+    `<ul role="tree" class="mdv-sidebar__tree" aria-label="File tree" tabindex="0" style="--tree-depth: ${maxDepth}">` +
     renderNodes(nodes, activeRelativePath, leafIds) +
     `</ul></details>`
   );

@@ -40,7 +40,8 @@
   outline-offset: -3px;
 }
 .mdv-sidebar .mdv-sidebar__group {
-  padding-inline-start: 1em;
+  /* Share 5em across all levels so even the deepest children stay indented. */
+  padding-inline-start: min(0.75em, 5em / var(--tree-depth));
 }
 .mdv-sidebar__dir-label {
   color: var(--subtle);
