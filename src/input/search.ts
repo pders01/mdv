@@ -41,11 +41,20 @@ export function stripMarkdownInline(line: string): string {
 
 export interface SearchMatch {
   line: number;
+  /** Index within this source row's mounted labels, not a retained widget. */
+  label?: number;
   col: number;
   length: number;
 }
 
+interface SearchLabel {
+  view: { readonly plainText: string };
+  skip: number;
+}
+
 export class SearchManager {
+  constructor(private readonly labels?: ReadonlyMap<number, readonly SearchLabel[]>) {}
+
   private _isInputActive = false;
   private _inputBuffer = "";
   private _pattern = "";
@@ -133,7 +142,9 @@ export class SearchManager {
    */
   refresh(lines: string[]): void {
     if (!this._pattern) return;
+    const previous = this._currentIndex;
     this.findMatches(lines);
+    this._currentIndex = Math.min(previous, this._matches.length - 1);
   }
 
   /**
@@ -182,14 +193,9 @@ export class SearchManager {
 
     const lowerPattern = this._pattern.toLowerCase();
 
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!;
-
-      // Search the stripped (conceal-simulated) text so column offsets
-      // match what the renderer actually displays.
-      const stripped = stripMarkdownInline(line);
+    const scan = (line: number, stripped: string, start = 0, label?: number) => {
       const lowerLine = stripped.toLowerCase();
-      let col = 0;
+      let col = start;
 
       while (true) {
         const idx = lowerLine.indexOf(lowerPattern, col);
@@ -200,8 +206,21 @@ export class SearchManager {
         const displayCol = cellColumn(stripped, idx);
         const matchedSlice = stripped.slice(idx, idx + this._pattern.length);
         const displayLen = cellWidth(matchedSlice);
-        this._matches.push({ line: i, col: displayCol, length: displayLen });
+        this._matches.push({
+          line,
+          col: displayCol,
+          length: displayLen,
+          ...(label !== undefined ? { label } : {}),
+        });
         col = idx + 1;
+      }
+    };
+    for (let line = 0; line < lines.length; line++) {
+      const labels = this.labels?.get(line);
+      if (labels) {
+        labels.forEach(({ view, skip }, index) => scan(line, view.plainText, skip, index));
+      } else {
+        scan(line, stripMarkdownInline(lines[line]!));
       }
     }
   }

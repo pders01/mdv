@@ -84,6 +84,9 @@ export interface BoxSpec {
 export interface TextSpec {
   kind: "text";
   id?: string;
+  /** Compact labels show literal deletion markers. Search the displayed
+   * row, excluding any repeated key prefix (in UTF-16 string indices). */
+  searchLabel?: { line: number; skip?: number };
   /** Text chunks, already styled. */
   chunks: TextChunk[];
   /** OpenTUI wrap mode; omit to use the default (word wrap). */

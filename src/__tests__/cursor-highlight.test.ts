@@ -43,7 +43,6 @@ async function setup(content: string) {
 
   const r = await createTestRenderer({ width: WIDTH, height: HEIGHT });
   const cursor = createCursorManager(contentLines.length, () => {});
-  const search = new SearchManager();
   const {
     container,
     scrollBox,
@@ -60,6 +59,7 @@ async function setup(content: string) {
     renderNode,
   });
   scrollBox.add(markdown);
+  const search = new SearchManager(markdown.searchLabels);
   const { getContentLineY } = setupHighlighting(
     () => ({
       mode: cursor.mode,
@@ -115,6 +115,7 @@ async function setup(content: string) {
   await r.renderOnce();
   return {
     ...r,
+    markdown,
     cursor,
     fire,
     search,
@@ -303,6 +304,41 @@ describe("reading and selecting", () => {
 });
 
 describe("cursor row highlight", () => {
+  it("matches visible deletion labels, not concealed prose syntax or unpadded cells", async () => {
+    const source =
+      "# ~~old~~ next\n\n~~old~~ next\n\n| key | value |\n|---|---|\n| ~~old~~ | next |";
+    const ctx = await setup(source);
+    try {
+      const lines = source.split("\n");
+      ctx.search.startInput();
+      ctx.search.appendChar("next");
+      expect(ctx.search.confirm(lines)).toBe(true);
+      expect(ctx.search.matches.map((m) => m.line)).toEqual([0, 2, 6]);
+      expect(ctx.search.matches[0]?.col).toBe(8);
+      expect(ctx.search.matches[1]?.col).toBe(4);
+      await ctx.renderOnce();
+      const hits = () =>
+        ctx
+          .captureSpans()
+          .lines.flatMap((line) => line.spans.filter((s) => s.text === "next" && s.bg.a === 1));
+      expect(hits()).toHaveLength(3);
+      ctx.search.firstMatchFrom(6);
+      ctx.markdown.setRenderNode(createReaderRenderer(TEST_COLORS, undefined, 20));
+      ctx.search.refresh(lines);
+      await ctx.renderOnce();
+      expect(ctx.search.currentMatch?.line).toBe(6);
+      expect(ctx.search.currentMatch?.label).toBe(1);
+      expect(ctx.search.currentMatch?.col).toBe("value: ".length);
+      expect(hits()).toHaveLength(3);
+      ctx.search.startInput();
+      ctx.search.appendChar("value");
+      ctx.search.confirm(lines);
+      expect(ctx.search.matchCount).toBe(1);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
   it("paints search matches and visual selection without replacing the text", async () => {
     const md = "First\n\nSecond\n\nFind needle here";
     const ctx = await setup(md);

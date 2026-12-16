@@ -13,7 +13,13 @@ import {
   type Renderable,
   type RenderContext,
 } from "@opentui/core";
-import { terminalPalette, type BoxSpec, type Spec } from "./spec.js";
+import { terminalPalette, type Spec } from "./spec.js";
+
+/** Record references during the existing traversal, never cached coordinates. */
+export interface MountIndex {
+  codeBlocks: BoxRenderable[];
+  labels: Map<number, { view: TextRenderable; skip: number }[]>;
+}
 
 // Leaving fg undefined would paint RGB white in OpenTUI, not the user's
 // foreground. Keep the native color intent all the way to the terminal.
@@ -22,11 +28,7 @@ for (const [name, index] of Object.entries(terminalPalette)) {
   terminalInks.set(name, RGBA.fromIndex(index));
 }
 
-export function mountSpec(
-  renderer: RenderContext,
-  spec: Spec,
-  onBox?: (spec: BoxSpec, box: BoxRenderable) => void,
-): Renderable {
+export function mountSpec(renderer: RenderContext, spec: Spec, index?: MountIndex): Renderable {
   if (spec.kind === "text") {
     const styled = new StyledText(
       spec.chunks.map(({ text, fg, bold, italic, underline, strikethrough }) => ({
@@ -40,11 +42,18 @@ export function mountSpec(
           (strikethrough ? TextAttributes.STRIKETHROUGH : 0),
       })),
     );
-    return new TextRenderable(renderer, {
+    const view = new TextRenderable(renderer, {
       ...(spec.id ? { id: spec.id } : {}),
       content: styled,
       ...(spec.wrapMode ? { wrapMode: spec.wrapMode } : {}),
     });
+    if (index && spec.searchLabel) {
+      const { line, skip = 0 } = spec.searchLabel;
+      const labels = index.labels.get(line) ?? [];
+      labels.push({ view, skip });
+      index.labels.set(line, labels);
+    }
+    return view;
   }
 
   // BoxSpec
@@ -61,9 +70,9 @@ export function mountSpec(
     ...(spec.flexDirection ? { flexDirection: spec.flexDirection } : {}),
   });
 
-  onBox?.(spec, box);
+  if (spec.block === "code") index?.codeBlocks.push(box);
   for (const child of spec.children) {
-    box.add(mountSpec(renderer, child, onBox));
+    box.add(mountSpec(renderer, child, index));
   }
 
   return box;

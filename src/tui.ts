@@ -136,9 +136,6 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // Overlay changes need a frame even when nothing scrolls or changes size.
   const cursor = createCursorManager(currentContentLines.length, () => renderer.requestRender());
 
-  // Create search manager
-  const search = new SearchManager();
-
   // =============================================================================
   // UI Components
   // =============================================================================
@@ -206,6 +203,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       }),
   );
   scrollBox.add(markdown);
+  const search = new SearchManager(markdown.searchLabels);
 
   // Paint overlays and map viewport rows using the same mounted blocks.
   const { getLinePosition, getContentLineY } = phaseSync("highlighting:setup", () =>
@@ -317,6 +315,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
         mermaidRenders,
       );
       markdown.setRenderNode(renderNode);
+      search.refresh(currentContentLines);
     };
     rebuild();
     // A replacement may still be discovering its diagrams at the old width.

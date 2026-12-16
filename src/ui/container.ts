@@ -289,6 +289,19 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
 
       // Draw search match highlights (before cursor so cursor overlays)
       for (const match of state.searchMatches) {
+        if (match.label !== undefined) {
+          const view = markdown.searchLabels.get(match.line)?.[match.label]?.view;
+          if (!view) continue;
+          const { lineStartCols, lineWidthCols } = view.lineInfo;
+          for (let row = 0; row < lineStartCols.length; row++) {
+            const start = lineStartCols[row]!;
+            const left = Math.max(start, match.col);
+            const end = Math.min(start + lineWidthCols[row]!, match.col + match.length);
+            if (end > left && view.y + row >= 0)
+              buffer.fillRect(view.x + left - start, view.y + row, end - left, 1, searchRGBA);
+          }
+          continue;
+        }
         const pos = getLinePosition(match.line);
         if (!pos) continue;
 

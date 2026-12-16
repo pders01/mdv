@@ -70,6 +70,9 @@ Tables, code and diagrams can use the full pane.
 
 ### Copy Markdown or rendered text
 
+Search highlights follow the displayed heading and table text, including
+visible deletion markers and table padding.
+
 To copy a passage, search for it, press **`V`** at the match, extend the
 selection with `j` / `k` or the arrows, then press **`y`**. You get the
 original Markdown, including formatting and intervening blank lines.

@@ -4,7 +4,7 @@ import { BoxRenderable, type Renderable, type RenderContext } from "@opentui/cor
 import type { BoxOptions } from "@opentui/core";
 import { layoutDocument, type RenderNode, type RenderNodeContext } from "../render/document.js";
 import type { Spec } from "../render/spec.js";
-import { mountSpec } from "../render/mount.js";
+import { mountSpec, type MountIndex } from "../render/mount.js";
 
 /** The callback describes a block as a Spec. Only mountSpec creates its widgets. */
 export type MdvRenderNodeContext = RenderNodeContext;
@@ -27,11 +27,15 @@ export class MdvMarkdownRenderable extends BoxRenderable {
   private _conceal = true;
   private _renderNode?: MdvRenderNode;
   private _blockStates: MdvBlockState[] = [];
-  private readonly _codeBlocks: BoxRenderable[] = [];
+  private readonly index: MountIndex = { codeBlocks: [], labels: new Map() };
 
   /** Includes nested fences. Read positions from the live boxes at paint time. */
   get codeBlocks(): readonly BoxRenderable[] {
-    return this._codeBlocks;
+    return this.index.codeBlocks;
+  }
+
+  get searchLabels() {
+    return this.index.labels;
   }
 
   /**
@@ -90,14 +94,13 @@ export class MdvMarkdownRenderable extends BoxRenderable {
       block.renderable.destroyRecursively();
     }
     this._blockStates = [];
-    this._codeBlocks.length = 0;
+    this.index.codeBlocks.length = 0;
+    this.index.labels.clear();
 
     if (!this._renderNode) return;
 
     for (const spec of layoutDocument(this._document, this._renderNode, this._conceal)) {
-      const renderable = mountSpec(this.ctx, spec, (child, box) => {
-        if (child.block === "code") this._codeBlocks.push(box);
-      });
+      const renderable = mountSpec(this.ctx, spec, this.index);
       this.add(renderable);
       this._blockStates.push({ renderable, spec });
     }

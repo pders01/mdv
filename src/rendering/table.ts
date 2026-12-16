@@ -39,9 +39,17 @@ export function tableToSpec(
   const [headerCells = [], ...dataCells] = allRows;
   const colCount = headerCells.length;
   const availableWidth = Math.max(20, contentWidth);
+  const sourceLine = (row: number) => (node.children[row]?.position?.start.line ?? 1) - 1;
   if (shouldUseKeyValueLayout(allRows, availableWidth)) {
-    const textSpec = (text: string, label?: string, header = false): Spec => ({
+    const textSpec = (text: string, row?: number, label?: string): Spec => ({
       kind: "text",
+      searchLabel:
+        row === undefined
+          ? undefined
+          : {
+              line: sourceLine(row),
+              skip: label ? label.length + 2 : 0,
+            },
       wrapMode: "char",
       chunks: label
         ? [
@@ -51,8 +59,8 @@ export function tableToSpec(
         : [
             {
               text,
-              fg: header ? colors.cyan : colors.gray,
-              bold: header,
+              fg: row === 0 ? colors.cyan : colors.gray,
+              bold: row === 0,
             },
           ],
       source: null,
@@ -72,7 +80,7 @@ export function tableToSpec(
             kind: "box",
             flexDirection: "column",
             source: null,
-            children: headerCells.map((header) => textSpec(header, undefined, true)),
+            children: headerCells.map((header) => textSpec(header, 0)),
           },
           textSpec("────────────────"),
         ],
@@ -91,7 +99,7 @@ export function tableToSpec(
         flexDirection: "column" as const,
         marginTop: rowIndex > 0 ? 1 : 0,
         source: null,
-        children: entry.map(([label, value]) => textSpec(value, label)),
+        children: entry.map(([label, value]) => textSpec(value, rowIndex + 1, label)),
       })),
     ];
     return {
@@ -131,7 +139,12 @@ export function tableToSpec(
   };
 
   const children: Spec[] = [
-    { kind: "text", chunks: rowToSegments(headerCells, true), source: null },
+    {
+      kind: "text",
+      chunks: rowToSegments(headerCells, true),
+      source: null,
+      searchLabel: { line: sourceLine(0) },
+    },
     {
       kind: "text",
       chunks: [
@@ -144,8 +157,13 @@ export function tableToSpec(
     },
   ];
 
-  for (const cells of dataCells) {
-    children.push({ kind: "text", chunks: rowToSegments(cells, false), source: null });
+  for (const [index, cells] of dataCells.entries()) {
+    children.push({
+      kind: "text",
+      chunks: rowToSegments(cells, false),
+      source: null,
+      searchLabel: { line: sourceLine(index + 1) },
+    });
   }
 
   return {

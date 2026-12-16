@@ -33,6 +33,7 @@ export function headingToSpec(colors: DocumentColors, node: Heading, refs: Refer
     children: [
       {
         kind: "text",
+        searchLabel: { line: (node.position?.start.line ?? 1) - 1 },
         chunks: [
           {
             text: prefix + inlineLabel(colors, node.children, refs),
