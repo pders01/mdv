@@ -196,6 +196,12 @@ describe("server routes", () => {
       const preview = styles.split("@media print")[0]!;
       expect(preview).toContain("11pt/1.45");
       expect(preview).toContain("min(20mm, 15%)");
+      const closed = ".mdv--print .mdv-sidebar:not([open])";
+      const rule = (selector: string) => preview.split(selector + " {")[1]?.split("}")[0];
+      expect(rule(closed)).toContain("background: transparent");
+      expect(rule(closed)).toContain("position: static");
+      expect(rule(closed + " + .mdv-prose")).toContain("grid-column: 1 / -1");
+      expect(styles).toMatch(/@media print\s*\{\s*\.mdv-sidebar,[^{]+\{\s*display: none;/);
     } finally {
       handle.stop();
     }

@@ -131,6 +131,23 @@
   .mdv--print {
     background: #343638;
   }
+  /* Use a separate row, not a sticky column or an overlay on the paper. */
+  .mdv--print .mdv-sidebar:not([open]) {
+    grid-column: 1 / -1;
+    position: static;
+    width: fit-content;
+    margin-inline-start: 0.5rem;
+    color: white;
+    background: transparent;
+  }
+  .mdv--print .mdv-sidebar:not([open]) summary {
+    padding: 0.5rem;
+    outline-color: currentColor;
+  }
+  .mdv--print .mdv-sidebar:not([open]) + .mdv-prose {
+    grid-column: 1 / -1;
+    margin-block-start: 0;
+  }
   .mdv--print .mdv-prose {
     box-sizing: border-box;
     background: white;
