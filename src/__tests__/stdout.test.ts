@@ -166,6 +166,17 @@ describe("stdout CLI", () => {
     expect(invalid.stderr).toContain("not-a-real-theme");
   });
 
+  it("marks deletions across nested styles before wrapping plain text", async () => {
+    const source = "~~not **safe**~~ and <del>old</del>\n\n- ~~remove~~";
+    const options = args("--stdout");
+    const plain = await renderStdout(source, options, 80, false);
+    expect(plain).toBe("~~not safe~~ and ~~old~~\n\n• ~~remove~~\n");
+    expect(await renderStdout("~~old~~", options, 5, false)).toBe("~~old\n~~\n");
+    const ansi = await renderStdout(source, options, 80, true);
+    expect(ansi).toContain("\x1b[0;1;9;38;5;8msafe");
+    expect(terminalText(ansi)).toBe("not safe and old\n\n• remove\n");
+  });
+
   it("uses native prose, indexed accents and reader gaps regardless of Shiki theme", async () => {
     const source = "# Title\n\nBody [link](url) and `code`\n\n## Next\n\n> quote";
     const render = (theme: string) =>

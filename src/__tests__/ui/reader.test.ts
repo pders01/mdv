@@ -15,7 +15,7 @@ test("the terminal owns prose color while code still follows the chosen theme", 
       "[hidden]: https://example.org",
       "# Title",
       "## Section",
-      "Plain **bold** *em* [link](https://site.test) `inline`",
+      "Plain **bold** *em* [link](https://site.test) `inline` ~~old~~",
       "> [!TIP]\n> advice",
       "~~~\ncode\n~~~",
     ].join("\n\n");
@@ -41,6 +41,7 @@ test("the terminal owns prose color while code still follows the chosen theme", 
         expect(span(word)?.fg.intent).toBe("default");
       }
       expect(span("Plain")?.bg.a).toBe(0);
+      expect(span("old")?.attributes).toBe(TextAttributes.STRIKETHROUGH);
       expect(span("link")?.attributes).toBe(TextAttributes.UNDERLINE);
       for (const word of ["link", "inline", "☀ Tip", "│"]) {
         expect(span(word)?.fg.intent).toBe("indexed");

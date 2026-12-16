@@ -197,13 +197,16 @@ Choose the grammar independently of the view, for example
 - **`extended`** (default) supports tables, tasks, footnotes, frontmatter,
   math, Mermaid diagrams, alerts, wiki links, definition lists, directives,
   highlights, subscripts and superscripts. Use `~~text~~` for strikethrough;
-  single tildes mark subscripts.
+  single tildes mark subscripts. Alert names are case-insensitive. Both
+  `> [!WARNING]` and `:::warning` produce a labeled warning.
 - **`gfm`** enables [GitHub Flavored Markdown](https://github.github.com/gfm/)
   extensions including tables, task lists, strikethrough and automatic links.
   The GFM tag filter is not HTML sanitization.
 - **`commonmark`** uses [CommonMark 0.31.2](https://spec.commonmark.org/0.31.2/)
   without extension syntax. Mermaid fences remain code.
 
+Plain stdout and terminal labels such as table cells keep `~~` around deleted
+text. Styled terminal prose uses the strikethrough attribute instead.
 The terminal shows equations as source and footnote definitions where they
 occur. For diagrams, install the optional `mermaid-ascii` command. If the
 command is missing or the result is too wide, mdv shows the source.

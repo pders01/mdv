@@ -7,6 +7,20 @@
 
 import type { TextChunk } from "../types.js";
 
+/** Keep deletions visible when flattening styled prose to plain text. */
+export function plainText(chunks: TextChunk[]): string {
+  let text = "";
+  let deleted = false;
+  for (const chunk of chunks) {
+    if (deleted !== Boolean(chunk.strikethrough)) {
+      text += "~~";
+      deleted = !deleted;
+    }
+    text += chunk.text;
+  }
+  return deleted ? text + "~~" : text;
+}
+
 /** Standard terminal palette slots, resolved by the user's terminal. */
 export const terminalPalette = {
   red: 1,

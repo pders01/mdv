@@ -1,5 +1,6 @@
 /** Project mdast phrasing directly to styled terminal text. */
 import type { PhrasingContent } from "mdast";
+import { plainText } from "../render/spec.js";
 import type { References } from "../render/document.js";
 import type { DocumentColors, TextChunk } from "../types.js";
 import { toSubscript, toSuperscript } from "./text.js";
@@ -31,9 +32,7 @@ export function inlineLabel(colors: DocumentColors, nodes: PhrasingContent[], re
   // Most table cells are already plain labels. Avoid styling and then
   // immediately discarding thousands of single-text chunks.
   if (nodes.length === 1 && nodes[0]?.type === "text") return nodes[0].value;
-  return inlineChunks(colors, nodes, refs, false)
-    .map((chunk) => chunk.text)
-    .join("");
+  return plainText(inlineChunks(colors, nodes, refs, false));
 }
 
 export function inlineChunks(
@@ -53,6 +52,7 @@ export function inlineChunks(
     if (!value) return;
     const link = style.link || open("a");
     const underline = open("ins") || open("u");
+    const strikethrough = style.strike || open("del") || open("s") || open("strike");
     const script = style.script ?? (open("sub") ? "sub" : open("sup") ? "sup" : undefined);
     const text =
       script === "sub" ? toSubscript(value) : script === "sup" ? toSuperscript(value) : value;
@@ -60,8 +60,7 @@ export function inlineChunks(
     if (link) fg = colors.link;
     else if (style.code || open("code") || open("samp") || open("kbd"))
       fg = colors.inlineCode ?? colors.cyan;
-    else if (style.image || style.strike || open("del") || open("s") || open("strike"))
-      fg = colors.gray;
+    else if (style.image || strikethrough) fg = colors.gray;
     else if (style.highlight || open("mark")) fg = colors.yellow;
     else if (underline) fg = colors.green;
     chunks.push({
@@ -69,6 +68,7 @@ export function inlineChunks(
       fg,
       bold: style.bold || open("b") || open("strong"),
       italic: style.italic || open("i") || open("em"),
+      ...(strikethrough ? { strikethrough: true } : {}),
       ...(link || underline ? { underline: true } : {}),
     });
   }

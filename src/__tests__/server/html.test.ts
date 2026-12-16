@@ -102,9 +102,15 @@ describe("renderMarkdown", () => {
 
   test("leaves explicit inline and container directives intact", () => {
     expect(renderMarkdown(registry, ":note[hello *there* at 09:42]")).toContain(
-      "<div>hello <em>there</em> at 09:42</div>",
+      "<p><span>hello <em>there</em> at 09:42</span></p>",
     );
-    expect(renderMarkdown(registry, ":::tip\nHello.\n:::\n")).toContain("<div><p>Hello.</p></div>");
+    expect(renderMarkdown(registry, ":::tip\nHello.\n:::\n")).toBe(
+      renderMarkdown(registry, "> [!TIP]\n> Hello."),
+    );
+    expect(renderMarkdown(registry, "::caution[**Careful**]")).toContain(
+      "</svg>CAUTION</p>\n<p><strong>Careful</strong></p>",
+    );
+    expect(renderMarkdown(registry, ":foo[bar]{onclick=bad}")).toBe("<p><span>bar</span></p>");
   });
 });
 

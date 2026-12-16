@@ -1,5 +1,6 @@
 /** Quotes, alerts and block directives share the same rail and nested flow. */
 import type { Blockquote, RootContent } from "mdast";
+import { alertKind, type AlertKind } from "../util/alerts.js";
 import type { Dialect } from "../dialect.js";
 import { sourceSpan, type RenderChild } from "../render/document.js";
 import type { DocumentColors, ThemeColors } from "../types.js";
@@ -20,9 +21,6 @@ const ALERT_STYLES: Record<AlertKind, AlertStyle> = {
   caution: { label: "Caution", icon: "✖", color: "red" }, // ✖
 };
 
-/** Recognized GitHub alert kinds. Lower-case for renderer dispatch. */
-export type AlertKind = "note" | "tip" | "important" | "warning" | "caution";
-
 /**
  * The marker is presentation syntax. Copy only the affected paragraph and
  * text node so a later layout still sees the marker in the original tree.
@@ -32,14 +30,16 @@ function readAlert(node: Blockquote) {
   if (first?.type !== "paragraph") return null;
   const marker = first.children[0];
   if (marker?.type !== "text") return null;
-  const match = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?=\s|$)(?:\r?\n)?/.exec(marker.value);
-  if (!match) return null;
+  const match = /^\[!([a-z]+)\][ \t]*(?:\r?\n)?/i.exec(marker.value);
+  const kind = match && alertKind(match[1]!);
+  if (!kind) return null;
 
   const value = marker.value.slice(match[0].length);
   const children = first.children.slice(1);
   if (value) children.unshift({ ...marker, value });
+  else if (children[0]?.type === "break") children.shift();
   return {
-    kind: match[1]!.toLowerCase() as AlertKind,
+    kind,
     children: [{ ...first, children }, ...node.children.slice(1)],
   };
 }
@@ -54,9 +54,7 @@ export function blockquoteToSpec(
 ): BoxSpec {
   const marker = node.type === "blockquote" && dialect === "extended" ? readAlert(node) : null;
   const name = node.type === "blockquote" ? marker?.kind : node.name;
-  const kind = name
-    ? (Object.keys(ALERT_STYLES) as AlertKind[]).find((k) => k === name.toLowerCase())
-    : undefined;
+  const kind = node.type === "blockquote" ? marker?.kind : alertKind(node.name);
   const alert = kind ? ALERT_STYLES[kind] : null;
   const barColor = colors.rail ?? (alert ? colors[alert.color] : colors.purple);
   const children: Spec[] = [];

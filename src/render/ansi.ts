@@ -1,6 +1,6 @@
 /** Spec → terminal rows → ANSI. This backend never creates a renderer or changes terminal state. */
 import type { TextChunk } from "../types.js";
-import { terminalPalette, type Spec } from "./spec.js";
+import { plainText, terminalPalette, type Spec } from "./spec.js";
 import { cellWidth } from "../util/width.js";
 
 interface Style {
@@ -9,6 +9,7 @@ interface Style {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strikethrough?: boolean;
 }
 interface Cell extends Style {
   text: string;
@@ -45,7 +46,9 @@ export function terminalText(text: string): string {
     .join("");
 }
 
-function chunkLines(chunks: TextChunk[], inherited: Style): Row[] {
+function chunkLines(chunks: TextChunk[], inherited: Style, color: boolean): Row[] {
+  // Include fallback markers in both intrinsic widths and line wrapping.
+  if (!color && chunks.some((chunk) => chunk.strikethrough)) chunks = [{ text: plainText(chunks) }];
   const rows: Row[] = [[]];
   let column = 0;
   const spans: Array<{ end: number; style: Style }> = [];
@@ -58,6 +61,7 @@ function chunkLines(chunks: TextChunk[], inherited: Style): Row[] {
       bold: chunk.bold,
       italic: chunk.italic,
       underline: chunk.underline,
+      strikethrough: chunk.strikethrough,
     };
     const part = terminalText(chunk.text);
     if (!part) continue;
@@ -143,9 +147,10 @@ function padding(spec: Spec, side: "Left" | "Right" | "Top" | "Bottom"): number 
   return spec[`padding${side}`] ?? spec.padding ?? 0;
 }
 
-function naturalWidth(spec: Spec, inherited: Style): number {
-  if (spec.kind === "text") return Math.max(0, ...chunkLines(spec.chunks, inherited).map(rowWidth));
-  const widths = spec.children.map((child) => naturalWidth(child, inherited));
+function naturalWidth(spec: Spec, inherited: Style, color: boolean): number {
+  if (spec.kind === "text")
+    return Math.max(0, ...chunkLines(spec.chunks, inherited, color).map(rowWidth));
+  const widths = spec.children.map((child) => naturalWidth(child, inherited, color));
   return (
     padding(spec, "Left") +
     padding(spec, "Right") +
@@ -161,7 +166,7 @@ function layout(
   topLevel = false,
 ): Row[] {
   if (spec.kind === "text") {
-    return chunkLines(spec.chunks, inherited).flatMap((row) =>
+    return chunkLines(spec.chunks, inherited, options.color).flatMap((row) =>
       wrapLine(row, width, spec.wrapMode ?? "word"),
     );
   }
@@ -185,7 +190,9 @@ function layout(
   const innerWidth = width - left - right;
   let body: Row[];
   if (spec.flexDirection === "row" && spec.children.length > 1) {
-    const widths = spec.children.map((child) => Math.max(1, naturalWidth(child, style)));
+    const widths = spec.children.map((child) =>
+      Math.max(1, naturalWidth(child, style, options.color)),
+    );
     if (widths.length > innerWidth) {
       // No horizontal allocation can fit: stack rather than lose content.
       body = spec.children.flatMap((child) => layout(child, innerWidth, style, options));
@@ -247,6 +254,7 @@ function sgr(style: Style, pageBackground?: string): string {
   if (style.bold) codes.push("1");
   if (style.italic) codes.push("3");
   if (style.underline) codes.push("4");
+  if (style.strikethrough) codes.push("9");
   const base = opaqueRgb(pageBackground, [0, 0, 0]) ?? [0, 0, 0];
   const background = opaqueRgb(style.bg, base);
   // SGR 0 already restores the terminal's own default foreground.

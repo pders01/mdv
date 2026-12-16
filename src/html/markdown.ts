@@ -2,11 +2,12 @@
 import type { Processor } from "unified";
 import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
 import { createParser } from "../markdown.js";
-import remarkAlert from "remark-github-blockquote-alert";
+import { alertKind } from "../util/alerts.js";
+import remarkAlert, { getAlertIcon } from "remark-github-blockquote-alert";
 import remarkRehype from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeStringify from "rehype-stringify";
-import type { Code, Root } from "mdast";
+import type { Blockquote, Code, Paragraph, Root, RootContent } from "mdast";
 import type { CodeAdapterRegistry } from "./adapters/index.js";
 import { escapeAttr, escapeHtml } from "../util/escape.js";
 
@@ -35,6 +36,17 @@ export function createMarkdown(
   const html = parser.use(remarkRehype, {
     allowDangerousHtml: !standalone,
     handlers: {
+      textDirective(state, node) {
+        // Only phrasing content is valid inside a paragraph. Never forward
+        // arbitrary author attributes into the exported document.
+        return { type: "element", tagName: "span", properties: {}, children: state.all(node) };
+      },
+      containerDirective(state, node, parent) {
+        return state.one(blockDirective(node), parent);
+      },
+      leafDirective(state, node, parent) {
+        return state.one(blockDirective(node), parent);
+      },
       // Only adapter-generated markup may bypass escaping in a portable file.
       // Keep author HTML visible as text, including inline tags and comments.
       html(_, node, parent) {
@@ -74,6 +86,36 @@ export function createMarkdown(
     // toContain-style assertions that expect the readable form.
     characterReferences: { useNamedReferences: true },
   }) as unknown as MarkdownProcessor;
+}
+
+// Use the same title, icon and styles as remarkAlert. Unknown block names
+// remain visible, but do not become author-controlled tags or attributes.
+function blockDirective(
+  node: Extract<RootContent, { type: "containerDirective" | "leafDirective" }>,
+): Blockquote {
+  const kind = alertKind(node.name);
+  const title: Paragraph = {
+    type: "paragraph",
+    data: { hProperties: { className: ["markdown-alert-title"], dir: "auto" } },
+    children: kind
+      ? [getAlertIcon(kind), { type: "text", value: kind.toUpperCase() }]
+      : [{ type: "text", value: node.name }],
+  };
+  const body =
+    node.type === "leafDirective"
+      ? [{ type: "paragraph" as const, children: node.children }]
+      : node.children;
+  return {
+    type: "blockquote",
+    data: {
+      hName: "div",
+      hProperties: {
+        className: kind ? ["markdown-alert", "markdown-alert-" + kind] : ["markdown-alert"],
+        dir: "auto",
+      },
+    },
+    children: [title, ...body],
+  };
 }
 
 type HastNode = {

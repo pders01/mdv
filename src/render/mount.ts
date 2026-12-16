@@ -25,14 +25,15 @@ for (const [name, index] of Object.entries(terminalPalette)) {
 export function mountSpec(renderer: RenderContext, spec: Spec): Renderable {
   if (spec.kind === "text") {
     const styled = new StyledText(
-      spec.chunks.map(({ text, fg, bold, italic, underline }) => ({
+      spec.chunks.map(({ text, fg, bold, italic, underline, strikethrough }) => ({
         __isChunk: true,
         text,
         fg: fg ? (terminalInks.get(fg) ?? RGBA.fromHex(fg)) : undefined,
         attributes:
           (bold ? TextAttributes.BOLD : 0) |
           (italic ? TextAttributes.ITALIC : 0) |
-          (underline ? TextAttributes.UNDERLINE : 0),
+          (underline ? TextAttributes.UNDERLINE : 0) |
+          (strikethrough ? TextAttributes.STRIKETHROUGH : 0),
       })),
     );
     return new TextRenderable(renderer, {

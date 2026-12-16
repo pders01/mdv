@@ -14,6 +14,7 @@ export interface TextChunk {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  strikethrough?: boolean;
 }
 
 // =============================================================================
