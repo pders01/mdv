@@ -7,7 +7,7 @@ import type { ParsedDocument } from "../markdown.js";
 import type { MdvBlockState, MdvMarkdownRenderable } from "./markdown.js";
 import type { Mode } from "../types.js";
 import type { SearchMatch } from "../input/search.js";
-import { measureBlockLine } from "../render/measure-block.js";
+import { measureBlockLine, type RowLayout } from "../render/measure-block.js";
 
 /**
  * Pre-blend a foreground color over a background at `alpha` and return a
@@ -43,11 +43,7 @@ export interface CursorRenderState {
 /**
  * Line position info (absolute Y, not scroll-adjusted)
  */
-export interface LinePosition {
-  x: number;
-  y: number;
-  height: number;
-}
+export type LinePosition = RowLayout;
 
 /**
  * Function to get line position from actual rendered blocks
@@ -167,8 +163,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
     const blockState = blockStates[blockIdx];
     if (!blockState) return null;
 
-    const row = measureBlockLine(blockState, line);
-    return { x: row.x, y: row.y, height: row.height };
+    return measureBlockLine(blockState, line);
   };
 
   /**
@@ -258,35 +253,11 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
 
     // The scroll surface supplies geometry only. Paint on the document itself
     // so the hooks follow its lifetime and clip to the scrolling viewport.
-    const isLineInCodeBlock = (line: number): boolean => {
-      if (!cachedLineToBlock) return false;
-      const blockIdx = cachedLineToBlock.get(line);
-      if (blockIdx === undefined) return false;
-      const spec = getBlockStates()?.[blockIdx]?.spec;
-      return spec?.kind === "box" && spec.block === "code";
-    };
-
     markdown.renderBefore = (buffer) => {
-      if (currentContentLines.length === 0) return;
-
-      const blockStates = getBlockStates();
-      if (!blockStates) return;
-
-      for (const blockState of blockStates) {
-        if (blockState.spec.kind === "box" && blockState.spec.block === "code") {
-          const r = blockState.renderable;
-          let drawY = r.y;
-          let drawHeight = r.height;
-
-          if (drawY < 0) {
-            drawHeight += drawY;
-            drawY = 0;
-          }
-
-          if (drawHeight > 0) {
-            buffer.fillRect(0, drawY, buffer.width, drawHeight, codeBgRGBA);
-          }
-        }
+      for (const box of markdown.codeBlocks) {
+        const y = Math.max(0, box.y);
+        const bottom = Math.min(buffer.height, box.y + box.height);
+        if (bottom > y) buffer.fillRect(box.x, y, box.width, bottom - y, codeBgRGBA);
       }
     };
 
@@ -298,7 +269,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
       // text. Past attempts at a left-edge bar tripped on text rendered at
       // x=0 (sidebar entries and indented content alike) — the bar covered
       // the first characters. Tint alone reads clean across both panes.
-      const drawRowMarker = (line: number, tint: InstanceType<typeof RGBA>) => {
+      const drawRowMarker = (line: number, tint: RGBA, codeTint: RGBA) => {
         const pos = getLinePosition(line);
         if (!pos) return;
 
@@ -313,6 +284,7 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
         if (height <= 0) return;
 
         buffer.fillRect(0, y, buffer.width, height, tint);
+        if (pos.code) buffer.fillRect(pos.code.x, y, pos.code.width, height, codeTint);
       };
 
       // Draw search match highlights (before cursor so cursor overlays)
@@ -332,13 +304,10 @@ export function createMainContainer(renderer: CliRenderer, contentLines: string[
 
       if (state.mode === "visual") {
         for (let line = state.selectionStart; line <= state.selectionEnd; line++) {
-          drawRowMarker(line, isLineInCodeBlock(line) ? selectionTintCodeRGBA : selectionTintRGBA);
+          drawRowMarker(line, selectionTintRGBA, selectionTintCodeRGBA);
         }
       } else if (state.mode === "cursor") {
-        drawRowMarker(
-          state.cursorLine,
-          isLineInCodeBlock(state.cursorLine) ? cursorTintCodeRGBA : cursorTintRGBA,
-        );
+        drawRowMarker(state.cursorLine, cursorTintRGBA, cursorTintCodeRGBA);
       }
     };
 

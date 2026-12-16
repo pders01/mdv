@@ -59,6 +59,8 @@ export interface RowRenderable {
  * scroll-surface Y for screen overlays, layout-Y for `scrollTo`).
  */
 export interface RowLayout {
+  /** Live code surface for tinting only the part of a row inside a fence. */
+  code?: RowRenderable;
   x: number;
   y: number;
   height: number;
@@ -130,7 +132,7 @@ export function measureBlockLine(
   if (codeMap) {
     const exact = codeMap.rows.get(line);
     if (exact) {
-      return { x: r.x, y: r.y + codeMap.innerYStart + exact.innerY, height: exact.height };
+      return { x: r.x, y: r.y + codeMap.innerYStart + exact.innerY, height: exact.height, code: r };
     }
   }
 
@@ -145,7 +147,7 @@ export function measureBlockLine(
       const spec = state.spec.children[index];
       if (renderable && spec) {
         const row = measureBlockLine({ renderable, spec }, line, codeBlockPadding);
-        return { x: r.x, y: row.y, height: row.height };
+        return { ...row, x: r.x };
       }
     }
   }

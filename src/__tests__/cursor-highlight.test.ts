@@ -474,6 +474,48 @@ Another paragraph here.
     expect(twoAboveBg === cursorBg).toBe(false);
   });
 
+  it("paints nested code and its interaction tints without coloring the quote rail", async () => {
+    const source = "~~~\nouter\n~~~\n\n- list\n\n  ~~~\n  nested\n  ~~~\n\n> ~~~\n> quoted\n> ~~~";
+    const ctx = await setup(source);
+    try {
+      const bg = (word: string) => {
+        const frame = ctx.captureSpans();
+        const row = frame.lines[findRowContaining(frame, word)];
+        return row?.spans.find((s) => s.text.includes(word))?.bg.toInts();
+      };
+      const code = bg("outer");
+      expect(code?.[3]).toBe(255);
+      expect(bg("nested")).toEqual(code);
+      expect(bg("quoted")).toEqual(code);
+      expect(bg("list")?.[3]).toBe(0);
+      expect(bg("│")?.[3]).toBe(0);
+
+      ctx.cursor.setCursor(1);
+      await ctx.renderOnce();
+      const cursor = bg("outer");
+      expect(cursor).not.toEqual(code);
+      ctx.cursor.setCursor(11);
+      await ctx.renderOnce();
+      expect(bg("quoted")).toEqual(cursor);
+      ctx.cursor.enterVisual();
+      ctx.cursor.setCursor(1);
+      await ctx.renderOnce();
+      expect(bg("nested")).toEqual(bg("outer"));
+      expect(bg("quoted")).toEqual(bg("outer"));
+      expect(bg("quoted")).not.toEqual(bg("list"));
+      expect(bg("quoted")).not.toEqual(cursor);
+
+      ctx.cursor.dismiss();
+      const next = "> ~~~\n> replacement\n> ~~~\n\nplain";
+      ctx.reloadContent(parseDocument(next), next.split("\n"));
+      await ctx.renderOnce();
+      expect(bg("replacement")).toEqual(code);
+      expect(bg("plain")?.[3]).toBe(0);
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
   it("keeps cursor tint inside the code block when cursor is on a content line that wraps", async () => {
     // 80-wide viewport, content width = 78 - 2 padding = 76. The long import
     // line is > 76 cells so it wraps to 2 rows. The next source line

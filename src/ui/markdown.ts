@@ -27,6 +27,12 @@ export class MdvMarkdownRenderable extends BoxRenderable {
   private _conceal = true;
   private _renderNode?: MdvRenderNode;
   private _blockStates: MdvBlockState[] = [];
+  private readonly _codeBlocks: BoxRenderable[] = [];
+
+  /** Includes nested fences. Read positions from the live boxes at paint time. */
+  get codeBlocks(): readonly BoxRenderable[] {
+    return this._codeBlocks;
+  }
 
   /**
    * Blocks in source order for measurement and overlays. Read this getter
@@ -84,11 +90,14 @@ export class MdvMarkdownRenderable extends BoxRenderable {
       block.renderable.destroyRecursively();
     }
     this._blockStates = [];
+    this._codeBlocks.length = 0;
 
     if (!this._renderNode) return;
 
     for (const spec of layoutDocument(this._document, this._renderNode, this._conceal)) {
-      const renderable = mountSpec(this.ctx, spec);
+      const renderable = mountSpec(this.ctx, spec, (child, box) => {
+        if (child.block === "code") this._codeBlocks.push(box);
+      });
       this.add(renderable);
       this._blockStates.push({ renderable, spec });
     }

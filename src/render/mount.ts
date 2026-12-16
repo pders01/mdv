@@ -13,7 +13,7 @@ import {
   type Renderable,
   type RenderContext,
 } from "@opentui/core";
-import { terminalPalette, type Spec } from "./spec.js";
+import { terminalPalette, type BoxSpec, type Spec } from "./spec.js";
 
 // Leaving fg undefined would paint RGB white in OpenTUI, not the user's
 // foreground. Keep the native color intent all the way to the terminal.
@@ -22,7 +22,11 @@ for (const [name, index] of Object.entries(terminalPalette)) {
   terminalInks.set(name, RGBA.fromIndex(index));
 }
 
-export function mountSpec(renderer: RenderContext, spec: Spec): Renderable {
+export function mountSpec(
+  renderer: RenderContext,
+  spec: Spec,
+  onBox?: (spec: BoxSpec, box: BoxRenderable) => void,
+): Renderable {
   if (spec.kind === "text") {
     const styled = new StyledText(
       spec.chunks.map(({ text, fg, bold, italic, underline, strikethrough }) => ({
@@ -57,8 +61,9 @@ export function mountSpec(renderer: RenderContext, spec: Spec): Renderable {
     ...(spec.flexDirection ? { flexDirection: spec.flexDirection } : {}),
   });
 
+  onBox?.(spec, box);
   for (const child of spec.children) {
-    box.add(mountSpec(renderer, child));
+    box.add(mountSpec(renderer, child, onBox));
   }
 
   return box;
