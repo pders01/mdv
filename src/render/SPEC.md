@@ -115,7 +115,8 @@ A heading, table cell or definition-list row requests just the label, because
 the surrounding block owns typography and alignment. Both use the same
 reference resolution, image alternatives and sub/superscript conversion.
 Deletions use OpenTUI strikethrough or SGR 9. Compact labels and plain stdout
-use literal `~~` around deleted runs before measuring and wrapping.
+use literal `~~` around deleted runs before measuring and wrapping. A deletion
+around a link includes its destination; one inside the label does not.
 Nested Markdown styles follow the tree. Inline HTML tags are sibling nodes,
 so their open/close state belongs to this run only, not the next paragraph.
 

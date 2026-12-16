@@ -36,6 +36,18 @@ test("reference labels keep nested styles and emit a single destination", () => 
   expect(plain(md)).toBe("Guide and api (/manual)\n");
 });
 
+test("a deletion includes destinations and breaks, but does not escape its scope", () => {
+  const md = "~~keep [old](url) now~~ [live](new)";
+  expect(plain(md)).toBe("~~keep old (url) now~~ live (new)\n");
+  const spans = chunks(renderBox(md));
+  expectSegment(spans, "(url)", { strikethrough: true, fg: TEST_COLORS.gray });
+  expectSegment(spans, "(new)", { strikethrough: false });
+  expect(plain("[~~old~~](url)")).toBe("~~old~~ (url)\n");
+  expect(plain("~~[old][id]~~\n\n[id]: /old")).toBe("~~old (/old)~~\n");
+  expect(plain('<del><a href="/old">old</a><br>line</del>')).toBe("~~old (/old)\nline~~\n");
+  expect(plain("~~old  \nline~~")).toBe("~~old\nline~~\n");
+});
+
 test("a link wrapping an image keeps the alternative and outer address", () => {
   const md = "[![Logo][image]](/project)\n\n[image]: logo.svg";
   expect(plain(md)).toBe("Logo (/project)\n");

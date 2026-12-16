@@ -48,11 +48,13 @@ export function inlineChunks(
   let href: string | undefined;
   const open = (tag: string) => tags?.has(tag) ?? false;
 
+  const deleted = (style: Style) => style.strike || open("del") || open("s") || open("strike");
+
   function emit(value: string, style: Style) {
     if (!value) return;
     const link = style.link || open("a");
     const underline = open("ins") || open("u");
-    const strikethrough = style.strike || open("del") || open("s") || open("strike");
+    const strikethrough = deleted(style);
     const script = style.script ?? (open("sub") ? "sub" : open("sup") ? "sup" : undefined);
     const text =
       script === "sub" ? toSubscript(value) : script === "sup" ? toSuperscript(value) : value;
@@ -73,8 +75,12 @@ export function inlineChunks(
     });
   }
 
-  function destination(url?: string) {
-    if (url && showUrls) chunks.push({ text: " (" + url + ")", fg: colors.gray });
+  function destination(style: Style, url?: string) {
+    // A destination is muted, not part of the underlined label. It still
+    // belongs to any deletion surrounding the whole link.
+    if (url && showUrls) {
+      chunks.push({ text: " (" + url + ")", fg: colors.gray, strikethrough: deleted(style) });
+    }
   }
 
   function html(raw: string, style: Style) {
@@ -83,7 +89,7 @@ export function inlineChunks(
     const closing = Boolean(match[1]);
     const tag = match[2]!.toLowerCase();
     if (tag === "br") {
-      if (!closing) chunks.push({ text: "\n", fg: colors.fg });
+      if (!closing) emit("\n", style);
       return;
     }
     if (tag === "img") {
@@ -98,7 +104,7 @@ export function inlineChunks(
     if (closing && count <= 1) tags.delete(tag);
     else tags.set(tag, count + (closing ? -1 : 1));
     if (tag === "a") {
-      if (closing) destination(href);
+      if (closing) destination(style, href);
       href = closing ? undefined : attribute(raw, "href");
     }
   }
@@ -111,7 +117,7 @@ export function inlineChunks(
           emit(node.value, style);
           break;
         case "break":
-          chunks.push({ text: "\n", fg: colors.fg });
+          emit("\n", style);
           break;
         case "html":
           html(node.value, style);
@@ -143,7 +149,7 @@ export function inlineChunks(
         case "linkReference": {
           const link = node.type === "link" ? node : refs.defs.get(node.identifier);
           visit(node.children, link ? { ...style, link: true } : style);
-          destination(link?.url);
+          destination(style, link?.url);
           break;
         }
         case "image":
@@ -158,7 +164,7 @@ export function inlineChunks(
           break;
         case "wikiLink":
           emit(node.data?.alias ?? node.value, { ...style, link: true });
-          destination("#/page/" + (node.data?.permalink ?? node.value));
+          destination(style, "#/page/" + (node.data?.permalink ?? node.value));
           break;
         default:
           node satisfies never;
