@@ -100,6 +100,14 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("<div></div>");
   });
 
+  test("keeps ordinary quotes outside extended mode and drops empty marker paragraphs", () => {
+    const source = "> [!note]\n>\n> Body";
+    for (const dialect of ["commonmark", "gfm"] as const) {
+      expect(renderMarkdown(registry, source, dialect)).toContain("<blockquote>\n<p>[!note]</p>");
+    }
+    expect(renderMarkdown(registry, source)).toContain("</svg>NOTE</p>\n<p>Body</p>");
+  });
+
   test("leaves explicit inline and container directives intact", () => {
     expect(renderMarkdown(registry, ":note[hello *there* at 09:42]")).toContain(
       "<p><span>hello <em>there</em> at 09:42</span></p>",

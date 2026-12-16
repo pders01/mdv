@@ -37,6 +37,8 @@ and transformed mdast tree together. The terminal treats that tree as read-only
 after remark runs. For example, alert rendering removes the marker from a copy
 of the affected paragraph, not from the source tree. There is no global cache
 of documents. The parser configurations are shared, not their results.
+HTML and terminal views recognize extended alerts only at the start of
+a blockquote's first block, which must be a paragraph.
 
 `layoutDocument(document, renderNode)` builds fresh Specs using the width,
 palette, highlighter and diagram results captured by `createSpecRenderer`.

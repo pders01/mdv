@@ -53,6 +53,23 @@ test("alerts, inline directives and deleted text survive all five views", async 
   }
 });
 
+test("only the opening paragraph of a quote can introduce an extended alert", async () => {
+  const source = "> First paragraph.\n>\n> [!note]\n> Still quoted.\n\n> [!TiP]  \n> **Body**";
+  const { terminals, pages } = await project(source, "extended");
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toContain("[!note]");
+    expect(text, view).not.toContain("ⓘ Note");
+    expect(text, view).toMatch(/☀ Tip\s+│ Body/);
+  }
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toContain(
+      "<blockquote>\n<p>First paragraph.</p>\n<p>[!note]\nStill quoted.</p>",
+    );
+    expect(html, view).not.toContain('class="markdown-alert markdown-alert-note"');
+    expect(html, view).toContain("</svg>TIP</p>\n<p><strong>Body</strong></p>");
+  }
+});
+
 test("painted TUI and colored stdout agree on prose attributes and vertical gaps", async () => {
   const source = await fixture.text();
   const { frame } = await captureTuiFrame(source, "extended", await getSharedHighlighter());

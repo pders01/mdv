@@ -1,6 +1,6 @@
 /** Quotes, alerts and block directives share the same rail and nested flow. */
 import type { Blockquote, RootContent } from "mdast";
-import { alertKind, type AlertKind } from "../util/alerts.js";
+import { alertKind, readAlert, type AlertKind } from "../util/alerts.js";
 import type { Dialect } from "../dialect.js";
 import { sourceSpan, type RenderChild } from "../render/document.js";
 import type { DocumentColors, ThemeColors } from "../types.js";
@@ -20,29 +20,6 @@ const ALERT_STYLES: Record<AlertKind, AlertStyle> = {
   warning: { label: "Warning", icon: "⚠", color: "yellow" }, // ⚠
   caution: { label: "Caution", icon: "✖", color: "red" }, // ✖
 };
-
-/**
- * The marker is presentation syntax. Copy only the affected paragraph and
- * text node so a later layout still sees the marker in the original tree.
- */
-function readAlert(node: Blockquote) {
-  const first = node.children[0];
-  if (first?.type !== "paragraph") return null;
-  const marker = first.children[0];
-  if (marker?.type !== "text") return null;
-  const match = /^\[!([a-z]+)\][ \t]*(?:\r?\n)?/i.exec(marker.value);
-  const kind = match && alertKind(match[1]!);
-  if (!kind) return null;
-
-  const value = marker.value.slice(match[0].length);
-  const children = first.children.slice(1);
-  if (value) children.unshift({ ...marker, value });
-  else if (children[0]?.type === "break") children.shift();
-  return {
-    kind,
-    children: [{ ...first, children }, ...node.children.slice(1)],
-  };
-}
 
 type Quote = Blockquote | Extract<RootContent, { type: "containerDirective" | "leafDirective" }>;
 

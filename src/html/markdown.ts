@@ -2,12 +2,12 @@
 import type { Processor } from "unified";
 import { DEFAULT_DIALECT, type Dialect } from "../dialect.js";
 import { createParser } from "../markdown.js";
-import { alertKind } from "../util/alerts.js";
-import remarkAlert, { getAlertIcon } from "remark-github-blockquote-alert";
-import remarkRehype from "remark-rehype";
+import { alertKind, readAlert } from "../util/alerts.js";
+import { getAlertIcon } from "remark-github-blockquote-alert";
+import remarkRehype, { defaultHandlers } from "remark-rehype";
 import rehypeKatex from "rehype-katex";
 import rehypeStringify from "rehype-stringify";
-import type { Blockquote, Code, Paragraph, Root, RootContent } from "mdast";
+import type { Blockquote, Code, Paragraph, Root } from "mdast";
 import type { CodeAdapterRegistry } from "./adapters/index.js";
 import { escapeAttr, escapeHtml } from "../util/escape.js";
 
@@ -29,7 +29,6 @@ export function createMarkdown(
 ): MarkdownProcessor {
   const standalone = target === "standalone";
   const parser = createParser(dialect);
-  if (dialect === "extended") parser.use(remarkAlert);
   // Prepare grammars after parsing and before the synchronous code handler.
   // Plain conformance and fixture processors still support processSync.
   if (prepareCode) parser.use(() => prepareCode);
@@ -41,11 +40,21 @@ export function createMarkdown(
         // arbitrary author attributes into the exported document.
         return { type: "element", tagName: "span", properties: {}, children: state.all(node) };
       },
-      containerDirective(state, node, parent) {
-        return state.one(blockDirective(node), parent);
+      blockquote(state, node: Blockquote) {
+        const marker = dialect === "extended" ? readAlert(node) : null;
+        return defaultHandlers.blockquote(
+          state,
+          marker ? alertBlock(marker.kind, marker.children) : node,
+        );
       },
-      leafDirective(state, node, parent) {
-        return state.one(blockDirective(node), parent);
+      containerDirective(state, node) {
+        return defaultHandlers.blockquote(state, alertBlock(node.name, node.children));
+      },
+      leafDirective(state, node) {
+        return defaultHandlers.blockquote(
+          state,
+          alertBlock(node.name, [{ type: "paragraph", children: node.children }]),
+        );
       },
       // Only adapter-generated markup may bypass escaping in a portable file.
       // Keep author HTML visible as text, including inline tags and comments.
@@ -88,23 +97,17 @@ export function createMarkdown(
   }) as unknown as MarkdownProcessor;
 }
 
-// Use the same title, icon and styles as remarkAlert. Unknown block names
-// remain visible, but do not become author-controlled tags or attributes.
-function blockDirective(
-  node: Extract<RootContent, { type: "containerDirective" | "leafDirective" }>,
-): Blockquote {
-  const kind = alertKind(node.name);
+// Use the normal blockquote handler for nested flow, with the same alert
+// title and icon for both syntaxes. Unknown names are text, not markup.
+function alertBlock(name: string, body: Blockquote["children"]): Blockquote {
+  const kind = alertKind(name);
   const title: Paragraph = {
     type: "paragraph",
     data: { hProperties: { className: ["markdown-alert-title"], dir: "auto" } },
     children: kind
       ? [getAlertIcon(kind), { type: "text", value: kind.toUpperCase() }]
-      : [{ type: "text", value: node.name }],
+      : [{ type: "text", value: name }],
   };
-  const body =
-    node.type === "leafDirective"
-      ? [{ type: "paragraph" as const, children: node.children }]
-      : node.children;
   return {
     type: "blockquote",
     data: {

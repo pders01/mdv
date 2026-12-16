@@ -203,7 +203,8 @@ Choose the grammar independently of the view, for example
   math, Mermaid diagrams, alerts, wiki links, definition lists, directives,
   highlights, subscripts and superscripts. Use `~~text~~` for strikethrough;
   single tildes mark subscripts. Alert names are case-insensitive. Both
-  `> [!WARNING]` and `:::warning` produce a labeled warning.
+  `> [!WARNING]` and `:::warning` produce a labeled warning. A quote marker
+  must start the first paragraph of the quote; later markers stay literal.
 - **`gfm`** enables [GitHub Flavored Markdown](https://github.github.com/gfm/)
   extensions including tables, task lists, strikethrough and automatic links.
   The GFM tag filter is not HTML sanitization.
