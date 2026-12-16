@@ -1,6 +1,6 @@
 /** Spec → terminal rows → ANSI. This backend never creates a renderer or changes terminal state. */
 import type { TextChunk } from "../types.js";
-import type { Spec } from "./spec.js";
+import { terminalPalette, type Spec } from "./spec.js";
 import { cellWidth } from "../util/width.js";
 
 interface Style {
@@ -8,6 +8,7 @@ interface Style {
   bg?: string;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
 }
 interface Cell extends Style {
   text: string;
@@ -56,6 +57,7 @@ function chunkLines(chunks: TextChunk[], inherited: Style): Row[] {
       fg: chunk.fg ?? inherited.fg,
       bold: chunk.bold,
       italic: chunk.italic,
+      underline: chunk.underline,
     };
     const part = terminalText(chunk.text);
     if (!part) continue;
@@ -163,6 +165,9 @@ function layout(
       wrapLine(row, width, spec.wrapMode ?? "word"),
     );
   }
+  if (spec.maxWidth !== undefined) width = Math.max(1, Math.min(spec.maxWidth, width));
+  const before = Array.from({ length: spec.marginTop ?? 0 }, () => [] as Row);
+  const after = Array.from({ length: spec.marginBottom ?? 0 }, () => [] as Row);
   if (topLevel && spec.block === "table" && spec.source && options.tableSourceLines) {
     // Structured rows can exceed the display width. Never bypass control filtering.
     const { start, end } = spec.source;
@@ -170,7 +175,7 @@ function layout(
       const text = terminalText(line);
       return [{ ...inherited, text, width: cellWidth(text) }];
     });
-    return [[], ...rows, []];
+    return [...before, ...rows, ...after];
   }
   if (!spec.children.length && !spec.padding) return [];
   const style = spec.block === "code" ? { ...inherited, bg: options.codeBackground } : inherited;
@@ -218,11 +223,11 @@ function layout(
     ...spaces(style.bg ? width - left - rowWidth(row) : right, style),
   ]);
   return [
-    ...Array.from({ length: spec.marginTop ?? 0 }, () => [] as Row),
+    ...before,
     ...Array.from({ length: padding(spec, "Top") }, blank),
     ...padded,
     ...Array.from({ length: padding(spec, "Bottom") }, blank),
-    ...Array.from({ length: spec.marginBottom ?? 0 }, () => [] as Row),
+    ...after,
   ];
 }
 
@@ -241,10 +246,16 @@ function sgr(style: Style, pageBackground?: string): string {
   const codes = ["0"];
   if (style.bold) codes.push("1");
   if (style.italic) codes.push("3");
+  if (style.underline) codes.push("4");
   const base = opaqueRgb(pageBackground, [0, 0, 0]) ?? [0, 0, 0];
   const background = opaqueRgb(style.bg, base);
-  const foreground = opaqueRgb(style.fg, background ?? base);
-  if (foreground) codes.push(`38;2;${foreground.join(";")}`);
+  // SGR 0 already restores the terminal's own default foreground.
+  if (style.fg && Object.hasOwn(terminalPalette, style.fg)) {
+    codes.push(`38;5;${terminalPalette[style.fg as keyof typeof terminalPalette]}`);
+  } else {
+    const foreground = opaqueRgb(style.fg, background ?? base);
+    if (foreground) codes.push(`38;2;${foreground.join(";")}`);
+  }
   if (background) codes.push(`48;2;${background.join(";")}`);
   return `\x1b[${codes.join(";")}m`;
 }

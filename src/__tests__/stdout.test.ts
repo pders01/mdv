@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCliArgs, buildHelp } from "../cli.js";
-import { stdoutColorEnabled } from "../stdout.js";
+import { renderStdout, stdoutColorEnabled } from "../stdout.js";
 import { terminalText } from "../render/ansi.js";
 import { parseDocument } from "../markdown.js";
 
@@ -164,6 +164,44 @@ describe("stdout CLI", () => {
     expect(invalid.code).toBe(1);
     expect(invalid.stdout).toBe("");
     expect(invalid.stderr).toContain("not-a-real-theme");
+  });
+
+  it("uses native prose, indexed accents and reader gaps regardless of Shiki theme", async () => {
+    const source = "# Title\n\nBody [link](url) and `code`\n\n## Next\n\n> quote";
+    const render = (theme: string) =>
+      renderStdout(source, args("--stdout", "--theme", theme), 80, true);
+    const output = await render("github-light");
+    expect(output).toBe(await render("dracula"));
+    expect(output).not.toContain("38;2;");
+    expect(output).toContain("\x1b[0;1;4mTitle");
+    expect(output).toContain("\x1b[0;4;38;5;4mlink");
+    expect(output).toContain("\x1b[0;38;5;6mcode");
+    expect(terminalText(output)).toBe("Title\n\nBody link (url) and code\n\n\nNext\n\n  │ quote\n");
+  });
+
+  it("caps default terminal prose but respects explicit widths and wide pipes", async () => {
+    const source = "x".repeat(100);
+    const options = args("--stdout");
+    expect(await renderStdout(source, options, 120, false)).toBe(
+      source.slice(0, 84) + "\n" + source.slice(84) + "\n",
+    );
+    for (const pipe of [false, true]) {
+      const explicit = args("--stdout", "--width", "120");
+      expect(await renderStdout(source, explicit, 120, false, pipe)).toBe(source + "\n");
+    }
+    const table = "| A |\n|---|\n| B |";
+    const input = "intro\n\n" + table + "\n\nend\n";
+    expect(await renderStdout(input, options, 80, false, true)).toBe(input);
+  });
+
+  it("corrects automatic code contrast without changing named GitHub themes", async () => {
+    const code = "```ts\n// comment\n```";
+    for (const [scheme, rgb] of [["dark", "155;168;181"], ["light", "89;101;115"]] as const) {
+      const auto = await cli(["--stdout", "--color", "always"], code, { MDV_APPEARANCE: scheme });
+      expect(auto.stdout).toContain("38;2;" + rgb);
+      const named = args("--stdout", "--theme", "github-" + scheme);
+      expect(await renderStdout(code, named, 80, true)).toContain("38;2;106;115;125");
+    }
   });
 
   it("preserves themes and syntax colors without terminal cursor sequences", async () => {

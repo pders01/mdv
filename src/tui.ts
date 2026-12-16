@@ -94,7 +94,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   // =============================================================================
 
   const highlighterInstance = await phase("shiki:create", () =>
-    createHighlighterInstance(resolvedTheme),
+    createHighlighterInstance(resolvedTheme, { auto: args.theme === "auto" }),
   );
   const themeColors = phaseSync("theme:extract", () =>
     extractThemeColors(highlighterInstance.highlighter, resolvedTheme as BundledTheme),

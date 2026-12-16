@@ -5,7 +5,7 @@ import { createHighlighterInstance, loadFenceLanguages } from "./highlighting/sh
 import { extractThemeColors, plainColors } from "./theme/colors.js";
 import { resolveTheme } from "./theme/system.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
-import { createSpecRenderer } from "./rendering/index.js";
+import { createReaderRenderer } from "./rendering/reader.js";
 import { parseDocument } from "./markdown.js";
 import { layoutDocument } from "./render/document.js";
 import { specsToAnsi } from "./render/ansi.js";
@@ -37,7 +37,9 @@ export async function renderStdout(
     }
   }
 
-  const instance = color ? await createHighlighterInstance(resolveTheme(args.theme)) : undefined;
+  const instance = color
+    ? await createHighlighterInstance(resolveTheme(args.theme), { auto: args.theme === "auto" })
+    : undefined;
   try {
     const colors = instance
       ? extractThemeColors(instance.highlighter, instance.theme)
@@ -51,15 +53,16 @@ export async function renderStdout(
       !args.noMermaid && args.dialect === "extended"
         ? await prerenderMermaid(document, { availableWidth: Math.max(1, width - 2) })
         : undefined;
+    // Match the reader on a terminal. Explicit widths and pipes own their measure.
+    const proseColumns = args.width ?? (preserveTables ? width : undefined);
     const specs = layoutDocument(
       document,
-      createSpecRenderer(colors, instance, width, { mermaidRenders: diagrams?.renders }),
+      createReaderRenderer(colors, instance, width, diagrams?.renders, proseColumns),
     );
     return specsToAnsi(specs, {
       width,
       color,
       tableSourceLines: preserveTables ? content.split(/\r\n?|\n/) : undefined,
-      foreground: colors.fg,
       background: colors.bg,
       codeBackground: colors.codeBg,
     });

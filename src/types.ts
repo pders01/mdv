@@ -9,7 +9,7 @@
 /** Terminal text and optional style. Only the TUI adapter creates native colors. */
 export interface TextChunk {
   text: string;
-  /** CSS hex, or a terminal palette name in the interactive reader. */
+  /** CSS hex, or a terminal palette name for prose. */
   fg?: string;
   bold?: boolean;
   italic?: boolean;

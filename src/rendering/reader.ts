@@ -1,4 +1,4 @@
-/** Interactive presentation. The syntax theme only colors code and diagrams. */
+/** Shared terminal presentation. The syntax theme only colors code and diagrams. */
 import type { HighlighterInstance } from "../highlighting/shiki.js";
 import type { TerminalInk } from "../render/spec.js";
 import type { RenderNode } from "../render/document.js";
@@ -33,8 +33,9 @@ export function createReaderRenderer(
   highlighter: HighlighterInstance | undefined,
   contentWidth: number,
   diagrams?: Map<string, string>,
+  proseColumns = PROSE_COLUMNS,
 ): RenderNode {
-  const measure = Math.max(1, Math.min(contentWidth, PROSE_COLUMNS));
+  const measure = Math.max(1, Math.min(contentWidth, proseColumns));
   const render = createSpecRenderer(prose, highlighter, contentWidth, {
     mermaidRenders: diagrams,
     maxProseWidth: measure,

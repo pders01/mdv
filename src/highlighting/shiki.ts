@@ -29,7 +29,20 @@ export interface HighlighterInstance {
   theme: string;
   themes: string[];
   colors: ThemeColors | undefined;
+  auto?: boolean;
 }
+
+// Adjust low-contrast GitHub tokens on automatic code surfaces only. Named
+// themes keep their own colors, even when they are one of the GitHub pair.
+const autoColors = {
+  "github-light": {
+    "#6a737d": "#596573",
+    "#22863a": "#187436",
+    "#d73a49": "#c3263a",
+    "#e36209": "#aa4907",
+  },
+  "github-dark": { "#6a737d": "#9ba8b5" },
+};
 
 /**
  * Create a Shiki highlighter instance.
@@ -43,6 +56,7 @@ export interface HighlighterInstance {
  */
 export async function createHighlighterInstance(
   theme: string | string[],
+  { auto = false } = {},
 ): Promise<HighlighterInstance> {
   const themes = Array.isArray(theme) ? theme : [theme];
   // Plain stdout uses the Spec factories without loading Shiki or its grammars.
@@ -52,7 +66,7 @@ export async function createHighlighterInstance(
     langs: [],
   });
 
-  return { highlighter, theme: themes[0]!, themes, colors: undefined };
+  return { highlighter, theme: themes[0]!, themes, colors: undefined, auto };
 }
 
 /**
@@ -113,6 +127,7 @@ export function shikiToChunks(
     const result = highlighter.codeToTokens(code, {
       lang: resolved,
       theme: theme as BundledTheme,
+      colorReplacements: instance.auto ? autoColors : undefined,
     });
 
     return themedTokensToChunks(result.tokens);
@@ -196,18 +211,7 @@ export function shikiToHtmlDual(
       lang: resolved,
       themes,
       defaultColor: false,
-      // Both GitHub themes use the same gray for comments. On the reader's
-      // code surfaces that gray, and three light accents, fall below 4.5:1.
-      // Scope replacements to auto HTML, never mutate the loaded themes.
-      colorReplacements: {
-        "github-light": {
-          "#6a737d": "#596573",
-          "#22863a": "#187436",
-          "#d73a49": "#c3263a",
-          "#e36209": "#aa4907",
-        },
-        "github-dark": { "#6a737d": "#9ba8b5" },
-      },
+      colorReplacements: autoColors,
     });
   } catch {
     return plainCodeHtml(code);

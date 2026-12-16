@@ -1,4 +1,4 @@
-/** The reader uses weight and underline; colored stdout retains depth colors. */
+/** The terminal reader uses weight and underline rather than depth colors. */
 import type { DocumentColors, ThemeColors } from "../types.js";
 import type { BoxSpec } from "../render/spec.js";
 import type { Heading } from "mdast";

@@ -117,7 +117,8 @@ reader. Both `--stdout` and `--html` take a single file or stdin, not a
 directory. Diagnostics go to stderr.
 
 - **Width:** terminal columns, or 80 when redirected. Set `--width` to a
-  positive integer. Redirected top-level Markdown tables keep their original
+  positive integer to override the reader's default 84-column prose limit.
+  Redirected top-level Markdown tables keep their original
   rows, including alignment, escaped pipes and inline syntax. A table can
   exceed the width so the next tool can still parse it. The rest of the
   output is rendered text, not a Markdown round trip.
@@ -219,8 +220,9 @@ mdv --theme dracula README.md
 MDV_APPEARANCE=light mdv ./docs
 ```
 
-Terminal prose uses your terminal's colors. Themes control code and
-interaction highlights, and also style prose in colored `--stdout` output.
+The interactive reader and colored `--stdout` use your terminal's colors for
+prose. Themes control code and interactive highlights. Automatic syntax colors
+adjust low-contrast GitHub tokens; explicit themes retain their own colors.
 The default `auto` checks `MDV_APPEARANCE` (`light` or `dark`), `COLORFGBG`,
 then the system appearance, falling back to dark. HTML follows the browser
 preference; a named theme changes syntax colors only. Print stays light.

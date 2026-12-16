@@ -73,7 +73,7 @@ When adding a feature, ask **which input changed, and what can stay put?**
 Keep document meaning in the parser, shared terminal presentation in Spec
 factories, and live interaction in the TUI.
 
-## Interactive layout
+## Terminal layout
 
 The pane spans the available terminal width after sidebar and padding.
 `createReaderRenderer` caps prose boxes at 84 cells without constraining
@@ -88,8 +88,9 @@ which also maps the fence lines for selection. Hidden definitions and
 frontmatter do not count as previous blocks.
 
 `mountSpec` applies the maximum to OpenTUI layout. Cursor geometry reads the
-resulting mounted rows, not a division by the pane width. Stdout uses
-`createSpecRenderer` directly: no reading measure overrides its width.
+resulting mounted rows, not a division by the pane width. Stdout uses the same
+reader Specs and gaps. The ANSI backend honors `maxWidth`; explicit widths
+and redirected output use their full width instead of the 84-cell limit.
 
 ## Backend boundary
 
@@ -125,10 +126,11 @@ from a syntax theme. Only `mountSpec` converts those names into OpenTUI
 color intents. Omitting the foreground is not equivalent to explicitly
 requesting the default: an unset OpenTUI chunk can paint as white.
 
-Interactive headings use bold, underline for the title and visible depth
+Terminal headings use bold, underline for the title and visible depth
 markers for h3 and below. Links use underline as well as color. Code keeps
 Shiki's hex colors; the chrome and interaction tints also use the resolved
-theme. Stdout retains its own hex palette and bold/italic serialization.
+theme. Stdout serializes native and indexed prose with SGR resets and palette
+indices. Automatic syntax highlighting shares HTML's token contrast fixes.
 `specsToAnsi` consumes those Specs without mounting widgets. Neither stdout nor HTTP modules
 should import OpenTUI or the legacy lexer at runtime, even via re-exports.
 Stdout must not start raw input, mouse capture or an alternate screen.
@@ -146,7 +148,7 @@ blocks claimed by another adapter. Unknown labels keep their source text.
 
 `--stdout` is explicit, never inferred from redirection. It accepts one regular file or stdin. In every projection an explicit path wins, `-` selects stdin, and a missing path reads redirected stdin. A stdin snapshot is not watchable. Directories, watch mode, and server/browser options fail rather than silently changing meaning. Empty input emits nothing. Errors use stderr and a nonzero exit status; an early pipe close is normal shell behavior. Browser `--print` renders a piped snapshot in memory.
 
-Width is a positive integer, chosen from `--width`, terminal columns, or 80 when redirected. `--color auto|always|never` defaults to auto. Auto honors nonempty NO_COLOR before FORCE_COLOR, treats FORCE_COLOR=0 as disabled, and otherwise follows stdout's TTY status. Explicit color modes override the environment. Colored output uses the resolved Shiki palette, including system appearance for auto.
+Width is a positive integer, chosen from `--width`, terminal columns, or 80 when redirected. `--color auto|always|never` defaults to auto. Auto honors nonempty NO_COLOR before FORCE_COLOR, treats FORCE_COLOR=0 as disabled, and otherwise follows stdout's TTY status. Explicit color modes override the environment. Colored code uses the resolved Shiki palette, including system appearance for auto.
 
 Plain output uses the same parser, Spec factories and layout without detecting
 system appearance or creating a syntax highlighter. Explicit theme names still
