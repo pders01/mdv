@@ -182,7 +182,8 @@ mdv --print --paper letter ./docs
 ```
 
 `--print` starts the local server and opens a continuous paper preview.
-Collapse the file list to center the paper across the full window.
+The paper stays in place when you toggle the file list. On narrow screens
+the list opens over the preview.
 Use the browser's print dialog to paginate, print or save a PDF. Choose
 `a4` (default), `a3`, `a5`, `letter`, `legal` or `tabloid` with `--paper`.
 

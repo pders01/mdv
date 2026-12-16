@@ -131,22 +131,12 @@
   .mdv--print {
     background: #343638;
   }
-  /* Use a separate row, not a sticky column or an overlay on the paper. */
   .mdv--print .mdv-sidebar:not([open]) {
-    grid-column: 1 / -1;
-    position: static;
-    width: fit-content;
-    margin-inline-start: 0.5rem;
     color: white;
     background: transparent;
   }
-  .mdv--print .mdv-sidebar:not([open]) summary {
-    padding: 0.5rem;
+  .mdv--print .mdv-sidebar summary {
     outline-color: currentColor;
-  }
-  .mdv--print .mdv-sidebar:not([open]) + .mdv-prose {
-    grid-column: 1 / -1;
-    margin-block-start: 0;
   }
   .mdv--print .mdv-prose {
     box-sizing: border-box;
@@ -156,6 +146,34 @@
     /* Match @page at paper width, but preserve space for text on phones. */
     padding: min(15mm, 10%) min(20mm, 15%);
     margin-block: 1rem;
+  }
+}
+@media screen and (min-width: 52rem) {
+  /* Center the sheet between equal gutters when possible. Keep room for
+   * the file list on the left even when the opposite gutter must shrink. */
+  .mdv--print.mdv--directory {
+    --sidebar-width: 16rem;
+    column-gap: 1rem;
+    grid-template-columns:
+      minmax(var(--sidebar-width), 1fr)
+      min(var(--mdv-paper-width), 100% - var(--sidebar-width) - 2rem)
+      1fr;
+  }
+  .mdv--print .mdv-sidebar {
+    box-sizing: border-box;
+    width: var(--sidebar-width);
+  }
+}
+@media screen and (width < 52rem) {
+  /* Keep the summary in flow; only the expanded file list floats. */
+  .mdv--print .mdv-sidebar {
+    position: relative;
+  }
+  .mdv--print .mdv-sidebar__tree {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 1;
+    background: var(--paper);
   }
 }
 @media print {

@@ -199,8 +199,10 @@ describe("server routes", () => {
       const closed = ".mdv--print .mdv-sidebar:not([open])";
       const rule = (selector: string) => preview.split(selector + " {")[1]?.split("}")[0];
       expect(rule(closed)).toContain("background: transparent");
-      expect(rule(closed)).toContain("position: static");
-      expect(rule(closed + " + .mdv-prose")).toContain("grid-column: 1 / -1");
+      expect(rule(closed)).not.toMatch(/position|margin|padding|grid-|width/);
+      expect(preview).not.toContain(closed + " + .mdv-prose");
+      expect(rule(".mdv--print.mdv--directory")).toContain("minmax(var(--sidebar-width), 1fr)");
+      expect(rule(".mdv--print .mdv-sidebar__tree")).toContain("position: absolute");
       expect(styles).toMatch(/@media print\s*\{\s*\.mdv-sidebar,[^{]+\{\s*display: none;/);
     } finally {
       handle.stop();
