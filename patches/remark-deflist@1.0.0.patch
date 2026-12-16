@@ -1,0 +1,118 @@
+diff --git a/lib/index.js b/lib/index.js
+index 345389ef38a84d7c4448b6a762e66546b3f5673f..c431801c1c3a3458d225c7e1bad0fcfd473cc1d7 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -3,16 +3,37 @@
+  */
+ import { visit } from 'unist-util-visit';
+ import { toString } from 'mdast-util-to-string';
+-import { fromMarkdown } from 'mdast-util-from-markdown';
+-import { toMarkdown } from 'mdast-util-to-markdown';
++// Split only paragraph text. Serializing and reparsing with a different
++// grammar throws on extension nodes and loses reference and directive data.
++function splitDefinitions(node, split) {
++    const groups = [[]];
++    for (const child of node.children) {
++        const current = groups[groups.length - 1];
++        if (child.type !== 'text') {
++            current.push(child);
++            continue;
++        }
++        const value = split && child === node.children[0]
++            ? child.value.replace(/^:[ \t]+/, '')
++            : child.value;
++        const parts = value.split(/(?:\r\n?|\n):[ \t]+/);
++        if (parts.length === 1 && value === child.value) {
++            current.push(child);
++            continue;
++        }
++        for (const [index, part] of parts.entries()) {
++            if (index) groups.push([]);
++            if (part) groups[groups.length - 1].push({ type: 'text', value: part });
++        }
++    }
++    return groups;
++}
+ // Test if deflist is contained in a single paragraph.
+-const isSingleDeflist = (node) => 
+-// i > 0 &&
+-/^[^:].+\n:\s/.test(toString(node)) &&
+-    node.type === 'paragraph';
++const isSingleDeflist = (node) => node.type === 'paragraph' &&
++    /^[^:\r\n].+(?:\r\n?|\n):[ \t]/.test(toString(node));
+ // Test if deflist is split between two paragraphs.
+ const isSplitDeflist = (node, i, parent) => i > 0 &&
+-    /^:\s/.test(toString(node)) &&
++    node.children[0]?.type === 'text' && /^:[ \t]/.test(node.children[0].value) &&
+     !/^:\s/.test(toString(parent.children[i - 1])) &&
+     node.type === 'paragraph' &&
+     parent.children[i - 1].type === 'paragraph';
+@@ -24,47 +45,21 @@ export default function deflist() {
+             if (!isdef) {
+                 return;
+             }
+-            let dd = undefined;
+-            let dt = undefined;
+-            let count = 0;
+-            let start = 0;
+-            if (isSingleDeflist(node)) {
+-                const [title, ...children] = toMarkdown(node).split(/\n:\s+/);
+-                const childs = fromMarkdown(title).children;
+-                dt = childs.flatMap(({ children }) => children);
+-                dd = children
+-                    .map((str) => fromMarkdown(str))
+-                    .flatMap(({ children }) => children)
+-                    .map(({ children }) => ({
+-                    type: 'descriptiondetails',
+-                    data: {
+-                        hName: 'dd'
+-                    },
+-                    children
+-                }));
+-                start = i;
+-                count = 1;
+-            }
+-            else {
+-                const childs = parent.children[i - 1];
+-                dt = childs.children;
+-                dd = toMarkdown(node)
+-                    .replace(/^:\s+/, '')
+-                    .split(/\n:\s+/)
+-                    .map((str) => fromMarkdown(str))
+-                    .flatMap(({ children }) => children)
+-                    .map(({ children }) => ({
+-                    type: 'descriptiondetails',
+-                    data: {
+-                        hName: 'dd'
+-                    },
+-                    children
+-                }));
+-                start = i - 1;
+-                count = 2;
+-            }
++            const split = !isSingleDeflist(node);
++            const start = split ? i - 1 : i;
++            const count = split ? 2 : 1;
++            const groups = splitDefinitions(node, split);
++            const dt = split ? parent.children[start].children : groups.shift();
++            // A marker inside an inline node is not a definition boundary.
++            if (!groups.length) return;
++            const dd = groups.map(children => ({
++                type: 'descriptiondetails',
++                data: { hName: 'dd' },
++                children
++            }));
+             const child = {
+                 type: 'descriptionlist',
++                position: { start: parent.children[start].position.start, end: node.position.end },
+                 data: {
+                     hName: 'dl'
+                 },
+@@ -100,6 +95,7 @@ export default function deflist() {
+                 return;
+             }
+             node.children = children;
++            node.position.end = parent.children[start + count - 1].position.end;
+             parent.children.splice(start, count, node);
+         });
+     };

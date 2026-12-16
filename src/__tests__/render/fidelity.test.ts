@@ -53,6 +53,35 @@ test("alerts, inline directives and deleted text survive all five views", async 
   }
 });
 
+test("definition lists keep extended inline nodes in terms and definitions in all views", async () => {
+  const source = [
+    "~~Old~~ **term**",
+    ": ~~removed~~ at 09:42",
+    ": :note[**live**] H~2~O",
+    "",
+    "Replacement",
+    "",
+    ": ~~[old][ref]~~ and `new`",
+    "",
+    "[ref]: /archive",
+  ].join("\r\n");
+  const { terminals, pages } = await project(source, "extended");
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toMatch(
+      /~~Old~~ term\s+~~removed~~ at 09:42\s+live H₂O\s+Replacement\s+~~old~~ and new/,
+    );
+  }
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toContain(
+      "<dl><dt><del>Old</del> <strong>term</strong></dt>" +
+        "<dd><del>removed</del> at 09:42</dd>" +
+        "<dd><span><strong>live</strong></span> H<sub>2</sub>O</dd>" +
+        "<dt>Replacement</dt>" +
+        '<dd><del><a href="/archive">old</a></del> and <code>new</code></dd></dl>',
+    );
+  }
+});
+
 test("only the opening paragraph of a quote can introduce an extended alert", async () => {
   const source = "> First paragraph.\n>\n> [!note]\n> Still quoted.\n\n> [!TiP]  \n> **Body**";
   const { terminals, pages } = await project(source, "extended");

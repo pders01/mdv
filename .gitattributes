@@ -3,5 +3,7 @@ src/__tests__/fixtures/commonmark/*.json -text
 src/__tests__/fixtures/gfm/*.json -text
 # An 80×40 character frame includes right and bottom padding.
 src/__tests__/golden/expected/*.expected.tui.txt whitespace=-blank-at-eol,-blank-at-eof
+# Dependency patches must match upstream bytes, including trailing spaces.
+patches/*.patch -text whitespace=-blank-at-eol
 # Minified browser assets contain significant spaces inside template strings.
 src/html/assets/vendor/*.bundle.mjs -text whitespace=-blank-at-eol

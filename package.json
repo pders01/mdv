@@ -66,5 +66,8 @@
     "dompurify": "3.5.1",
     "katex": "0.19.1",
     "typescript": "^7.0.2"
+  },
+  "patchedDependencies": {
+    "remark-deflist@1.0.0": "patches/remark-deflist@1.0.0.patch"
   }
 }

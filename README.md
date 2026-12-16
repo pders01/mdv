@@ -256,6 +256,11 @@ bun scripts/check-assets.ts ./mdv
 so the executable includes all browser and print assets. See
 [the rendering model](src/render/SPEC.md) for how Markdown becomes a view.
 
+Bun applies a [local patch to remark-deflist](patches/remark-deflist@1.0.0.patch)
+during installation. It keeps parsed inline nodes instead of serializing and
+reparsing terms and definitions. Recheck the cross-view definition-list tests
+before upgrading or removing the patch.
+
 The offline HTML checks require all 652 CommonMark and all 28 published GFM
 extension examples to pass. The full GFM comparison reports 665/677 and
 exits nonzero. Tests pin the exact output for the twelve
