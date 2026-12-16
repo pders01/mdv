@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.32.11
+
+- Colored `--stdout` now uses the interactive reader's native prose colors,
+  typography and spacing. Terminal prose wraps at 84 columns by default;
+  explicit widths and redirected table rows are still respected.
+- Improve automatic syntax contrast and paint code backgrounds and selection
+  tints inside lists and blockquotes.
+- Preserve strikethrough across links and line breaks. Plain output and
+  compact labels keep visible deletion markers, and search highlights
+  follow the displayed heading and table text.
+- Recognize alerts only at the start of a quote in all five views. HTML
+  now labels block directives and keeps inline directives inside paragraphs.
+- Fix a crash when terms or definitions contain strikethrough. Definition
+  lists retain inline formatting and reference links.
+- Keep the paper and file-list toggle in place when opening or closing
+  the sidebar in print preview.
+
 ## 0.32.2
 
 - The browser sidebar now adjusts indentation to the deepest directory
