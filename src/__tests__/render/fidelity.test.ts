@@ -1,14 +1,16 @@
 import { expect, test } from "bun:test";
+import { TextAttributes } from "@opentui/core";
+import { terminalText } from "../../render/ansi.js";
 import { parseCliArgs } from "../../cli.js";
 import { renderStdout } from "../../stdout.js";
-import { renderTuiSnapshot } from "../golden/tui-helper.js";
+import { captureTuiFrame, getSharedHighlighter, renderTuiSnapshot } from "../golden/tui-helper.js";
 import { createHtmlRenderer } from "../../html/renderer.js";
 import { renderStandalone } from "../../html/export.js";
 
 // Same source, different contracts. Inspect the painted terminal, redirected
 // text, and actual document HTML without requiring HTTP or a browser.
-async function project(source: string) {
-  const options = parseCliArgs(["bun", "mdv", "--dialect", "gfm"]);
+async function project(source: string, dialect: "gfm" | "extended" = "gfm") {
+  const options = parseCliArgs(["bun", "mdv", "--dialect", dialect]);
   async function html(target: "hosted" | "print") {
     const renderer = await createHtmlRenderer(options, target);
     try {
@@ -20,7 +22,7 @@ async function project(source: string) {
   return {
     terminals: {
       stdout: await renderStdout(source, options, 80, false, true),
-      tui: await renderTuiSnapshot(source, "gfm"),
+      tui: await renderTuiSnapshot(source, dialect),
     },
     pages: {
       hosted: await html("hosted"),
@@ -29,6 +31,54 @@ async function project(source: string) {
     },
   };
 }
+
+const fixture = Bun.file(import.meta.dir + "/../fixtures/views/README.md");
+
+test("alerts, inline directives and deleted text survive all five views", async () => {
+  const { terminals, pages } = await project(await fixture.text(), "extended");
+  for (const [view, text] of Object.entries(terminals)) {
+    expect(text, view).toMatch(/ⓘ Note[\s\S]*?⚠ Warning[\s\S]*?Roll back/);
+    expect(text, view).toContain("A sentence with inline text inside it.");
+    expect(text, view).toContain("~~pending~~");
+  }
+  expect(terminals.stdout).toContain("~~deleted~~");
+  for (const [view, html] of Object.entries(pages)) {
+    expect(html, view).toContain("</svg>NOTE</p>");
+    expect(html, view).toContain("</svg>WARNING</p>");
+    expect(html, view).toContain(
+      "<p>A sentence with <span>inline <em>text</em></span> inside it.</p>",
+    );
+    expect(html, view).toContain("<del>deleted</del>");
+    expect(html, view).toContain("<del>pending</del>");
+  }
+});
+
+test("painted TUI and colored stdout agree on prose attributes and vertical gaps", async () => {
+  const source = await fixture.text();
+  const { frame } = await captureTuiFrame(source, "extended", await getSharedHighlighter());
+  const options = parseCliArgs(["bun", "mdv", "--stdout", "--theme", "github-dark"]);
+  const ansi = await renderStdout(source, options, frame.cols - 2, true);
+  const lines = terminalText(ansi).split("\n");
+  // Only the TUI has outer pane padding.
+  const rowOf = (word: string) =>
+    frame.lines.findIndex((line) => line.spans.some((s) => s.text.trim() === word));
+  const top = rowOf("Release notes");
+  const comment = frame.lines[rowOf("// build metadata")]?.spans.find((s) => s.text.includes("//"));
+  expect(comment?.bg.a).toBe(1);
+  expect(ansi).toContain("48;2;" + comment?.bg.toInts().slice(0, 3).join(";"));
+  for (const [word, attributes, sgr] of [
+    ["Release notes", TextAttributes.BOLD | TextAttributes.UNDERLINE, "1;4"],
+    ["docs", TextAttributes.UNDERLINE, "4;38;5;4"],
+    ["deleted", TextAttributes.STRIKETHROUGH, "9;38;5;8"],
+    ["Deployment", TextAttributes.BOLD, "1"],
+  ] as const) {
+    const row = rowOf(word);
+    const span = frame.lines[row]?.spans.find((s) => s.text.trim() === word);
+    expect(span?.attributes, word).toBe(attributes);
+    expect(ansi).toContain("\x1b[0;" + sgr + "m" + word);
+    expect(lines[row - top], word).toContain(word);
+  }
+});
 
 test("loose lists retain intervening paragraphs, multiple sublists and task states in order", async () => {
   const { terminals, pages } = await project(

@@ -47,23 +47,30 @@ export function getSharedHighlighter(): Promise<HighlighterInstance> {
 }
 
 export async function renderTuiSnapshot(content: string, dialect?: Dialect): Promise<string> {
-  const highlighter = await getSharedHighlighter();
+  const frame = await captureTuiFrame(content, dialect, await getSharedHighlighter());
+  return frame.text;
+}
+
+/** Capture both the painted characters and the native styles for view comparisons. */
+export async function captureTuiFrame(
+  content: string,
+  dialect: Dialect | undefined,
+  highlighter: HighlighterInstance,
+  width = TUI_VIEWPORT_WIDTH,
+) {
   const document = parseDocument(content, dialect);
   await loadFenceLanguages(highlighter, document.tree);
 
-  const { renderer, renderOnce, captureCharFrame } = await createTestRenderer({
-    width: TUI_VIEWPORT_WIDTH,
+  await using ctx = await createTestRenderer({
+    width,
     height: TUI_VIEWPORT_HEIGHT,
   });
 
+  const { renderer, renderOnce, captureCharFrame, captureSpans } = ctx;
   const contentLines = content.split("\n");
-  const { container, scrollBox } = createMainContainer(renderer, contentLines);
-  const renderNode = createReaderRenderer(
-    highlighter.colors!,
-    highlighter,
-    TUI_VIEWPORT_WIDTH - 2,
-    new Map(),
-  );
+  const { container, scrollBox, setupHighlighting } = createMainContainer(renderer, contentLines);
+  const colors = highlighter.colors!;
+  const renderNode = createReaderRenderer(colors, highlighter, width - 2, new Map());
   const markdown = new MdvMarkdownRenderable(renderer, {
     id: "markdown-content",
     document,
@@ -71,13 +78,27 @@ export async function renderTuiSnapshot(content: string, dialect?: Dialect): Pro
     renderNode,
   });
   scrollBox.add(markdown);
+  // Code surfaces are painted by the container, not the text renderable.
+  setupHighlighting(
+    () => ({
+      mode: "reading",
+      cursorLine: 0,
+      selectionStart: 0,
+      selectionEnd: 0,
+      searchMatches: [],
+    }),
+    colors.cyan,
+    colors.yellow,
+    colors.codeBg,
+    colors.orange,
+    colors.bg,
+    markdown,
+  );
   renderer.root.add(container);
 
   // Capture a settled frame after the initial layout pass.
   await renderOnce();
   await renderOnce();
 
-  const frame = captureCharFrame();
-  renderer.destroy();
-  return frame;
+  return { text: captureCharFrame(), frame: captureSpans() };
 }

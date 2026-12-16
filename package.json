@@ -24,6 +24,7 @@
     "bench:gen-fixture": "bun run scripts/gen-bench-fixture.ts",
     "bench:commonmark": "bun run scripts/bench-spec.ts",
     "bench:gfm": "bun run scripts/bench-spec.ts --gfm",
+    "audit:views": "bun run scripts/audit-views.ts",
     "regen-golden": "bun run scripts/gen-golden.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit",

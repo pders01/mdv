@@ -262,6 +262,18 @@ bun run bench:commonmark
 bun run bench:gfm --section '(extension)'
 ```
 
+Run `bun run audit:views` to compare the same [fixture](src/__tests__/fixtures/views/README.md)
+across all five views. It writes TUI text and styled spans, ANSI and plain
+stdout, and offline browser snapshots to `out/views/`. Open the HTML files
+directly or capture them with an installed Playwright CLI and Chromium:
+
+```sh
+cd out/views
+for page in hosted standalone print print-collapsed; do
+  playwright screenshot --viewport-size 1440,900 "file://$PWD/$page.html" "$page.png"
+done
+```
+
 Run `mdv --help` for all options. See [release notes](CHANGELOG.md) for changes.
 
 [MIT license](LICENSE)
