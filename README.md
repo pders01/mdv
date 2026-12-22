@@ -284,6 +284,30 @@ for page in hosted standalone print print-collapsed; do
 done
 ```
 
+### Publishing to Homebrew
+
+After a stable GitHub release, the [release workflow](.github/workflows/release.yml)
+calls [Update Homebrew tap](.github/workflows/homebrew.yml). It downloads the
+three published tarballs, calculates SHA-256 checksums, and commits only
+`Formula/mdv.rb` to `pders01/homebrew-md`. No commit is made if the formula
+already matches. Older versions, drafts and prereleases are rejected.
+
+**One-time setup:** In `pders01/mdv`, add the Actions repository secret
+`HOMEBREW_TAP_TOKEN`. Use a fine-grained GitHub token restricted to
+`pders01/homebrew-md` with **Contents: Read and write** and permission to push
+to its `main` branch. The default workflow token cannot write to another repo.
+
+**Recovery:** If publishing the formula fails, the GitHub release remains
+available. Run **Actions → Update Homebrew tap → Run workflow** on `main`
+with the published tag, or use:
+
+```sh
+gh workflow run homebrew.yml --repo pders01/mdv --ref main -f tag=v0.32.11
+```
+
+This also works for releases made before automation was enabled. Do not
+rebuild or retag a release just to refresh Homebrew.
+
 Run `mdv --help` for all options. See [release notes](CHANGELOG.md) for changes.
 
 [MIT license](LICENSE)

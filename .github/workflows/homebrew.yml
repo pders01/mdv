@@ -1,0 +1,80 @@
+name: Update Homebrew tap
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag (e.g. v0.32.11)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# Serialize recovery runs with automatic updates. Never interrupt a tap push.
+concurrency:
+  group: mdv-homebrew-tap
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'pders01/mdv' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      # Always hash the published bytes, not a second build or repacked tarball.
+      - name: Download stable release archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a stable vX.Y.Z tag'; exit 1; }
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease |
+            jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and (.isDraft or .isPrerelease | not)'
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern mdv-darwin-arm64.tar.gz --pattern mdv-darwin-x64.tar.gz --pattern mdv-linux-x64.tar.gz
+          gzip -t release/*.tar.gz
+
+      - name: Check out Homebrew tap
+        uses: actions/checkout@v4
+        with:
+          repository: pders01/homebrew-md
+          ref: main
+          path: tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Update and validate formula
+        run: |
+          bun scripts/update-homebrew.ts "$RELEASE_TAG" release tap/Formula/mdv.rb
+          ruby -c tap/Formula/mdv.rb
+
+      - name: Publish formula if changed
+        working-directory: tap
+        run: |
+          git add -- Formula/mdv.rb
+          if git diff --cached --quiet; then
+            echo "Formula already matches $RELEASE_TAG"
+            exit 0
+          fi
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: update mdv formula to $RELEASE_TAG" -- Formula/mdv.rb
+          git push origin HEAD:main
