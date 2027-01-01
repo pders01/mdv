@@ -9,12 +9,23 @@ export interface CodeBlock {
 
 /** Walk the existing tree in source order, including nested quotes and lists. */
 export function walkCodeFences(tree: Root, callback: (block: CodeBlock) => void): void {
-  visit(tree, callback);
+  visit(tree, (node) => {
+    if (node.type === "code") callback({ lang: node.lang ?? "", text: node.value });
+  });
 }
 
-function visit(node: Root | RootContent, cb: (block: CodeBlock) => void): void {
-  if (node.type === "code") {
-    cb({ lang: node.lang ?? "", text: node.value });
+/** Block math uses the same syntax foreground and background as code. */
+export function hasCodeSurface(tree: Root): boolean {
+  let found = false;
+  visit(tree, () => {
+    found = true;
+  });
+  return found;
+}
+
+function visit(node: Root | RootContent, cb: (block: RootContent) => void): void {
+  if (node.type === "code" || node.type === "math") {
+    cb(node);
     return;
   }
   // These subtrees only contain inline content, never fenced blocks.

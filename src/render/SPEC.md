@@ -173,8 +173,11 @@ This is one-shot output: LF separates visual rows, not source lines.
 
 Plain output uses the same parser, Spec factories and layout without detecting
 system appearance or creating a syntax highlighter. Explicit theme names still
-need validation. With the default theme, plain output need not load Shiki at
-all. Mermaid is independent of color: its ASCII diagrams change the text.
+need validation. With the default theme, plain output never needs Shiki.
+Colored stdout also skips appearance detection and Shiki for automatic themes
+when the parsed tree has no code or block math, including in nested containers.
+Prose, inline code and tables use the terminal palette alone. Mermaid is
+independent of color: its ASCII diagrams change the text.
 
 ## Layout and safety
 

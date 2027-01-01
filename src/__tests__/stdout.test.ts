@@ -201,19 +201,39 @@ describe("stdout CLI", () => {
     expect(tasks.stdout).toContain("[x] same");
   });
 
-  it("renders a recognized code fence without loading Shiki for plain output", () => {
+  it("skips Shiki for plain output and automatically themed prose and tables", () => {
     // Use a fresh module cache: other tests deliberately initialize Shiki.
     const probe = `
       await import("./index.ts");
       if (require.resolve("shiki") in require.cache) throw new Error("Loaded Shiki");
     `;
-    const result = Bun.spawnSync(
-      [process.execPath, "-e", probe, "--", "mdv", "--stdout", "--color", "never", "-"],
-      { cwd: join(import.meta.dir, ".."), stdin: Buffer.from("```ts\nconst x = 1;\n```") },
-    );
-    expect(result.stderr.toString()).toBe("");
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout.toString()).toBe(" const x = 1;\n");
+    function render(color: string, input: string) {
+      const flags = ["--stdout", "--layout", "terminal", "--color", color, "-"];
+      const result = Bun.spawnSync([process.execPath, "-e", probe, "--", "mdv", ...flags], {
+        cwd: join(import.meta.dir, ".."),
+        stdin: Buffer.from(input),
+      });
+      expect(result.stderr.toString()).toBe("");
+      expect(result.exitCode).toBe(0);
+      return result.stdout.toString();
+    }
+    expect(render("never", "```ts\nconst x = 1;\n```")).toBe(" const x = 1;\n");
+    const styled = render("always", "# Title\n\n`inline`\n\n| A |\n|---|\n| 水 |");
+    expect(styled).toContain("\x1b[0;1;4mTitle");
+    expect(styled).toContain("\x1b[0;38;5;6minline");
+    expect(terminalText(styled)).toContain("水");
+  });
+
+  it("keeps automatic syntax colors on block math and nested unlabelled code", async () => {
+    const flags = ["--stdout", "--layout", "terminal", "--color", "always", "-"];
+    for (const source of ["$$\nx + y\n$$", "> ```\n> text\n> ```"]) {
+      const dark = await cli(flags, source, { MDV_APPEARANCE: "dark" });
+      const light = await cli(flags, source, { MDV_APPEARANCE: "light" });
+      expect(dark.stdout).toContain("48;2;");
+      expect(light.stdout).toContain("48;2;");
+      expect(dark.stdout).not.toBe(light.stdout);
+      expect(terminalText(dark.stdout)).toBe(terminalText(light.stdout));
+    }
   });
 
   it("validates explicit themes even for uncolored output", async () => {

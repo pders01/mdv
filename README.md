@@ -242,7 +242,9 @@ MDV_APPEARANCE=light mdv ./docs
 ```
 
 The interactive reader and colored `--stdout` use your terminal's colors for
-prose. Themes control code and interactive highlights. Automatic syntax colors
+prose. With the default theme, colored stdout skips syntax setup unless the
+document contains a code block or display math. Themes control code and
+interactive highlights. Automatic syntax colors
 adjust low-contrast GitHub tokens; explicit themes retain their own colors.
 The default `auto` checks `MDV_APPEARANCE` (`light` or `dark`), `COLORFGBG`,
 then the system appearance, falling back to dark. HTML follows the browser

@@ -7,6 +7,7 @@ import { resolveTheme } from "./theme/system.js";
 import { prerenderMermaid } from "./rendering/mermaid.js";
 import { createReaderRenderer } from "./rendering/reader.js";
 import { parseDocument } from "./markdown.js";
+import { hasCodeSurface } from "./util/markdown.js";
 import { layoutDocument } from "./render/document.js";
 import { specsToAnsi } from "./render/ansi.js";
 
@@ -37,14 +38,16 @@ export async function renderStdout(
     }
   }
 
-  const instance = color
-    ? await createHighlighterInstance(resolveTheme(args.theme), { auto: args.theme === "auto" })
-    : undefined;
+  const document = parseDocument(content, args.dialect);
+  // Prose, inline code and tables use the terminal palette, not the syntax theme.
+  const instance =
+    color && (args.theme !== "auto" || hasCodeSurface(document.tree))
+      ? await createHighlighterInstance(resolveTheme(args.theme), { auto: args.theme === "auto" })
+      : undefined;
   try {
     const colors = instance
       ? extractThemeColors(instance.highlighter, instance.theme)
       : plainColors;
-    const document = parseDocument(content, args.dialect);
     if (instance) {
       instance.colors = colors;
       await loadFenceLanguages(instance, document.tree);
