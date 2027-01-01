@@ -2,7 +2,7 @@ import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
-import { buildFileTree, scanDirectory, type FileEntry, type TreeDir } from "../../fs/tree.js";
+import { buildFileTree, initialEntry, scanDirectory, type FileEntry, type TreeDir } from "../../fs/tree.js";
 
 describe("scanDirectory", () => {
   let tempDir: string;
@@ -42,6 +42,16 @@ describe("scanDirectory", () => {
   test("finds all markdown files recursively (excluding defaults)", async () => {
     const tree = await scanDirectory(tempDir);
     expect(tree.entries).toHaveLength(5); // README, notes, docs/guide, docs/nested/deep, drafts/wip
+  });
+
+  test("the start file must be a listed entry and does not change the order", async () => {
+    const tree = await scanDirectory(tempDir, { exclude: ["drafts"] });
+    const first = tree.entries[0]!;
+    expect(initialEntry(tree, "./docs/guide.md").path).toBe(join(tempDir, "docs", "guide.md"));
+    expect(initialEntry(tree)).toBe(first);
+    for (const name of ["drafts/wip.md", "../notes.md", "ignore.txt", first.path, "missing.md"]) {
+      expect(() => initialEntry(tree, name)).toThrow("--start-file");
+    }
   });
 
   test("excludes non-markdown files", async () => {

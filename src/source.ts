@@ -9,7 +9,7 @@ export type DocumentSource =
   | { kind: "directory"; path: string };
 
 export async function resolveInput(
-  args: Pick<CliArgs, "filePath" | "watch">,
+  args: Pick<CliArgs, "filePath" | "watch" | "startFile">,
   stdin = { isTTY: Boolean(process.stdin.isTTY), read: () => Bun.stdin.text() },
 ): Promise<DocumentSource> {
   const { filePath, watch } = args;
@@ -21,6 +21,7 @@ export async function resolveInput(
   const path = resolve(filePath);
   const info = await stat(path);
   if (info.isDirectory()) return { kind: "directory", path };
+  if (args.startFile) throw new Error("--start-file requires a directory, not a file");
   if (!info.isFile()) throw new Error(`expected a regular file or directory: ${filePath}`);
   return { kind: "file", path };
 }

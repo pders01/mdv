@@ -4,7 +4,7 @@
 
 import type { Dirent } from "fs";
 import { readdir } from "fs/promises";
-import { resolve, join } from "path";
+import { resolve, join, normalize } from "path";
 
 export interface FileEntry {
   path: string;
@@ -15,6 +15,18 @@ export interface FileEntry {
 export interface FileTree {
   rootDir: string;
   entries: FileEntry[];
+}
+
+/** Only open files in the scanned list, respecting exclusions and sidebar order. */
+export function initialEntry(tree: FileTree, startFile?: string): FileEntry {
+  const first = tree.entries[0];
+  if (!first) throw new Error(`No markdown files found in directory: ${tree.rootDir}`);
+  if (!startFile) return first;
+
+  const relativePath = normalize(startFile);
+  const entry = tree.entries.find((file) => file.relativePath === relativePath);
+  if (!entry) throw new Error(`--start-file is not in the directory listing: ${startFile}`);
+  return entry;
 }
 
 const DEFAULT_EXCLUDES = [

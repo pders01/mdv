@@ -18,6 +18,17 @@ describe("parseCliArgs", () => {
     });
   });
 
+  test("--start-file selects a path only in the terminal directory reader", () => {
+    expect(parse("--watch", "--start-file", "docs/guide.md", "--", "serve")).toMatchObject({
+      startFile: "docs/guide.md",
+      filePath: "serve",
+      watch: true,
+    });
+    for (const args of [[], ["-"], ["serve", "."], ["--stdout", "."], ["--html", "."]]) {
+      expect(() => parse("--start-file", "a.md", ...args)).toThrow("--start-file");
+    }
+  });
+
   test("only explicit browser options require a browser view", () => {
     for (const flags of [
       ["--open"],

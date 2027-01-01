@@ -87,6 +87,13 @@ const OPTIONS: readonly OptionDef[] = [
     group: "general",
   },
   {
+    name: "start-file",
+    type: "string",
+    valueDesc: "<path>",
+    description: "Open a file relative to the directory (TUI only)",
+    group: "general",
+  },
+  {
     name: "exclude",
     short: "e",
     type: "string",
@@ -208,6 +215,7 @@ export interface CliArgs {
   debug: boolean;
   noMouse: boolean;
   watch: boolean;
+  startFile?: string;
   exclude: string[];
   noMermaid: boolean;
   stdout: boolean;
@@ -274,6 +282,10 @@ export function parseCliArgs(argv: string[]): CliArgs {
   const html = values.html === true;
   if (stdout && html) throw new Error("--html cannot be combined with --stdout");
   const output = html ? "--html" : stdout ? "--stdout" : null;
+  const startFile = values["start-file"] as string | undefined;
+  if (startFile !== undefined && (!startFile || !filePath || filePath === "-" || output || serve)) {
+    throw new Error("--start-file requires a file name and a directory in the terminal reader");
+  }
   const widthArg = values.width as string | undefined;
   const width = widthArg === undefined ? null : Number(widthArg);
   const color = (values.color ?? "auto") as CliArgs["color"];
@@ -309,6 +321,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     dialect: parseDialect(values.dialect as string),
     theme: values.theme as string,
     filePath,
+    startFile,
     showHelp: (values.help as boolean | undefined) ?? false,
     showVersion: (values.version as boolean | undefined) ?? false,
     listThemes: (values["list-themes"] as boolean | undefined) ?? false,

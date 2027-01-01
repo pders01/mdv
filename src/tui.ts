@@ -24,7 +24,7 @@ import { createCursorManager } from "./input/cursor.js";
 import { setupKeyboardHandler } from "./input/keyboard.js";
 import { SearchManager } from "./input/search.js";
 import { setupMouseHandler, mouseYToLine, isCollapsedMouseSelection } from "./input/mouse.js";
-import { scanDirectory } from "./fs/tree.js";
+import { initialEntry, scanDirectory } from "./fs/tree.js";
 import { createSidebar, SIDEBAR_WIDTH } from "./ui/sidebar.js";
 import { createFocusManager } from "./input/focus.js";
 import { setupPaneKeyboardHandler } from "./input/pane-keyboard.js";
@@ -39,10 +39,8 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
   const isStdin = source.kind === "stdin";
   const isDirectory = source.kind === "directory";
   const fileTree = isDirectory ? await scanDirectory(source.path, { exclude: args.exclude }) : null;
-  if (fileTree && !fileTree.entries.length) {
-    throw new Error(`No markdown files found in directory: ${fileTree.rootDir}`);
-  }
-  const initialPath = isStdin ? null : (fileTree?.entries[0]?.path ?? source.path);
+  const firstFile = fileTree ? initialEntry(fileTree, args.startFile) : null;
+  const initialPath = isStdin ? null : (firstFile?.path ?? source.path);
   const content = isStdin ? source.content : await readContent(initialPath!);
 
   // Never interpret pipe contents as keys, even when a named path won.
@@ -335,7 +333,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
 
   container.add(statusBar);
 
-  if (isDirectory && fileTree) {
+  if (fileTree && firstFile) {
     // Directory mode: sidebar + content in a row layout
     const appRow = new BoxRenderable(renderer, {
       id: "app-row",
@@ -346,7 +344,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
     const focusManager = createFocusManager("content");
 
     // Track the currently viewed file for watch-mode reloads
-    let currentFilePath = fileTree.entries[0]!.path;
+    let currentFilePath = firstFile.path;
 
     // Reload content when a file is opened from the sidebar
     const onOpenFile = async (filePath: string) => {
@@ -366,7 +364,7 @@ export async function startTui(args: CliArgs, source: DocumentSource): Promise<v
       sidebar.clearChanged(filePath);
       await onOpenFile(filePath);
     });
-    sidebar.highlightEntry(fileTree.entries[0]!.path);
+    sidebar.highlightEntry(firstFile.path);
 
     // Watch directory for file changes
     if (args.watch) {

@@ -90,6 +90,7 @@ Terminal copying uses `pbcopy` on macOS and requires `xclip` on Linux.
 ```sh
 mdv .
 mdv -e drafts -e tmp ./docs
+mdv --start-file guides/setup.md ./docs
 mdv --watch README.md
 mdv --watch ./docs
 ```
@@ -98,6 +99,10 @@ A directory opens a sidebar of `.md` files. Press Tab to switch panes,
 Ctrl-h to focus the sidebar, Ctrl-l to focus the reader, or `\` to hide or
 show the list. In the sidebar, use the arrows or `j` / `k`, search with `/`,
 and press Enter to open a file. Esc returns to the reader.
+
+Use `--start-file` to open a specific file without losing the sidebar. Give its
+path relative to the directory. It must appear in the file list. Without this
+option the terminal reader opens the first file.
 
 `--watch` reloads the open file. In a terminal directory session, a dot marks
 other changed files in the original list. Reopen the directory to discover

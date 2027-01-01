@@ -449,6 +449,29 @@ describe("cursor row highlight", () => {
     }
   });
 
+  it("reveals the starting file below the fold on initial layout", async () => {
+    const ctx = await createTestRenderer({ width: 36, height: 8 });
+    try {
+      const entries = Array.from({ length: 30 }, (_, i) => ({
+        relativePath: `page-${i}.md`,
+        path: `/docs/page-${i}.md`,
+        depth: 0,
+      }));
+      const tree = { rootDir: "/docs", entries };
+      const sidebar = createSidebar(ctx.renderer, tree, TEST_COLORS, () => {});
+      ctx.renderer.root.flexDirection = "row";
+      sidebar.highlightEntry("/docs/page-25.md");
+      ctx.renderer.root.add(sidebar.sidebarBox);
+      await ctx.renderOnce();
+      const frame = ctx.captureSpans();
+      const selected = findRowContaining(frame, "page-25.md");
+      expect(selected).toBeGreaterThan(1);
+      expect(rowBg(frame, selected)).not.toBe(rowBg(frame, selected - 1));
+    } finally {
+      ctx.renderer.destroy();
+    }
+  });
+
   it("paints the sidebar cursor on files, skipping directory headers", async () => {
     const ctx = await createTestRenderer({ width: 30, height: 8 });
     try {

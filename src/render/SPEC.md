@@ -46,6 +46,10 @@ Stdout serializes once. The TUI keeps the displayed document and its mounted
 view. A replacement can be prepared while the old view is still on screen;
 keyboard input reads the displayed revision until the swap.
 
+In directory mode, the initial document, sidebar cursor and watch target
+share one entry from the scan. `--start-file` selects it by relative path
+without reordering the list. Reveal the selection on initial layout.
+
 ## What changes when?
 
 Consider a table wider than the reading pane:

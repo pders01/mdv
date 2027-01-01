@@ -30,6 +30,9 @@ describe("input selection", () => {
     };
     expect((await resolveInput(args(import.meta.path), pipe)).kind).toBe("file");
     expect((await resolveInput(args(import.meta.dir), pipe)).kind).toBe("directory");
+    await expect(resolveInput(args("--start-file", "a.md", import.meta.path), pipe)).rejects.toThrow(
+      "--start-file requires a directory",
+    );
     await expect(resolveInput(args("--watch"), pipe)).rejects.toThrow("--watch");
     await expect(resolveInput(args("-"), { isTTY: true, read: async () => "ok" })).resolves.toEqual(
       { kind: "stdin", content: "ok" },

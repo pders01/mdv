@@ -373,7 +373,8 @@ export function createSidebar(
     const idx = entries.findIndex((e) => e.path === filePath);
     if (idx >= 0) {
       cursorIndex = idx;
-      refreshList();
+      // Startup can select a file before the sidebar has a viewport.
+      scrollBox.afterLayout(scrollToCursor);
     }
   };
 
