@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.33.0
+
+- Open a directory at a specific file with `mdv --start-file guides/setup.md ./docs`.
+  The sidebar reveals the selected file without changing the order, and
+  `--watch` follows it from the start.
+- Use `--stdout --layout terminal --width 80` to fit Markdown tables to
+  terminal columns even in a pipe. Wide tables become labeled records with
+  wrapped values. By default, redirected output still preserves the original
+  top-level table rows.
+- Speed up colored `--stdout` with the default theme by skipping appearance
+  detection and syntax highlighting setup when there is no code block or
+  display math.
+
 ## 0.32.11
 
 - Colored `--stdout` now uses the interactive reader's native prose colors,
