@@ -24,23 +24,25 @@ import type { BoxSpec, Spec } from "../render/spec.js";
  *   - one TextSpec per data row
  * Each row is a single TextSpec so cell alignment is owned by string
  * padding (cellWidth-aware), not by Yoga flex which can add inter-cell
- * gaps. `contentWidth` constrains column-width math; supply
- * `renderer.width - 2` when calling from the dispatcher.
+ * gaps. The dispatcher supplies the available width after container insets.
  */
 export function tableToSpec(
   colors: DocumentColors,
   node: Table,
   refs: References,
   contentWidth: number,
+  fitTables = false,
 ): BoxSpec {
   const allRows = node.children.map((row) =>
     row.children.map((cell) => inlineLabel(colors, cell.children, refs).replace(/\r\n?|\n/g, " ")),
   );
   const [headerCells = [], ...dataCells] = allRows;
   const colCount = headerCells.length;
-  const availableWidth = Math.max(20, contentWidth);
+  // Fixed-width output must switch to records before a grid wraps, even below 20 cells.
+  const availableWidth = Math.max(fitTables ? 1 : 20, contentWidth);
   const sourceLine = (row: number) => (node.children[row]?.position?.start.line ?? 1) - 1;
   if (shouldUseKeyValueLayout(allRows, availableWidth)) {
+    const divider = "─".repeat(Math.min(16, availableWidth));
     const textSpec = (text: string, row?: number, label?: string): Spec => ({
       kind: "text",
       searchLabel:
@@ -50,7 +52,7 @@ export function tableToSpec(
               line: sourceLine(row),
               skip: label ? label.length + 2 : 0,
             },
-      wrapMode: "char",
+      wrapMode: fitTables ? "word" : "char",
       chunks: label
         ? [
             { text: `${label}: `, fg: colors.cyan, bold: true },
@@ -82,7 +84,7 @@ export function tableToSpec(
             source: null,
             children: headerCells.map((header) => textSpec(header, 0)),
           },
-          textSpec("────────────────"),
+          textSpec(divider),
         ],
       };
     }
@@ -93,7 +95,7 @@ export function tableToSpec(
     // its position by dividing the entire table height uniformly.
     const children: Spec[] = [
       textSpec(`${headerCells.length} ${headerCells.length === 1 ? "field" : "fields"}`),
-      textSpec("────────────────"),
+      textSpec(divider),
       ...entries.map((entry, rowIndex) => ({
         kind: "box" as const,
         flexDirection: "column" as const,

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parseCliArgs, buildHelp } from "../cli.js";
 import { renderStdout, stdoutColorEnabled } from "../stdout.js";
 import { terminalText } from "../render/ansi.js";
+import { cellWidth } from "../util/width.js";
 import { parseDocument } from "../markdown.js";
 
 const entry = join(import.meta.dir, "../index.ts");
@@ -36,6 +37,7 @@ describe("stdout CLI", () => {
     expect(args("--stdout", "-")).toMatchObject({
       stdout: true,
       filePath: "-",
+      layout: "auto",
       width: null,
       color: "auto",
       serve: false,
@@ -44,11 +46,17 @@ describe("stdout CLI", () => {
       width: 42,
       color: "always",
     });
+    expect(args("--stdout", "--layout", "terminal", "-").layout).toBe("terminal");
     expect(buildHelp()).toContain("--stdout");
+    expect(buildHelp()).toContain("--layout <mode>");
     expect(buildHelp()).toContain("--color <mode>");
   });
 
-  it("validates widths, colors, and incompatible modes", () => {
+  it("validates layouts, widths, colors, and incompatible modes", () => {
+    expect(() => args("--stdout", "--layout", "unknown", "-")).toThrow("auto or terminal");
+    for (const mode of [[], ["--html"], ["serve"], ["--print"]]) {
+      expect(() => args(...mode, "--layout", "auto", "-")).toThrow("require --stdout");
+    }
     for (const width of ["0", "-1", "1.2", "12px", "", "Infinity", "1e2", "9007199254740992"]) {
       expect(() => args("--stdout", `--width=${width}`, "-")).toThrow("positive integer");
     }
@@ -120,6 +128,63 @@ describe("stdout CLI", () => {
         expect(first.align).toEqual(["left", "right"]);
         expect(first.children[1]?.children).toHaveLength(2);
       }
+    }
+  });
+
+  it("fits piped terminal tables to the actual cell budget, even below 20 columns", async () => {
+    const table = "| A | 水 |\n|:---|---:|\n| **x** | 👩‍💻é |\n";
+    const flags = ["--stdout", "--layout", "terminal"];
+    const narrow = await cli([...flags, "--width", "12", "-"], table);
+    expect(narrow).toEqual({
+      code: 0,
+      stderr: "",
+      stdout: "2 fields\n────────────\nA: x\n水: 👩‍💻é\n",
+    });
+    const wide = await cli([...flags, "--width", "80", "-"], table);
+    expect(wide.stdout).toBe("| A  |    水 |\n|----|-------|\n| x  |   👩‍💻é |\n");
+
+    const options = args(...flags);
+    for (const width of [1, 2, 5, 10, 13, 14, 19, 20, 40, 80]) {
+      const output = await renderStdout(table, options, width, false, true);
+      for (const row of output.split("\n")) expect(cellWidth(row)).toBeLessThanOrEqual(width);
+      expect(output.replaceAll("\n", "")).toContain(width === 1 ? "�é" : "👩‍💻é");
+    }
+  });
+
+  it("wraps stacked values at words before hard-wrapping long tokens", async () => {
+    const table = "| Task |\n| --- |\n| Check the wrapping in the notebook |\n";
+    const result = await cli(["--stdout", "--layout", "terminal", "--width", "20", "-"], table);
+    expect(result.stdout).toContain("Task: Check the\nwrapping in the\nnotebook\n");
+  });
+
+  it("emits only row-local SGR for colored terminal layout, not document controls", async () => {
+    const table = "| Name | Details |\n| --- | --- |\n| **水** | abcdefghijklmnopqrstuvwxyz |\n";
+    const source = "# Title\n\n" + table.replace("水", "\x1b[2J水\x1b]0;injected\x07");
+    const result = await cli(
+      ["--stdout", "--layout", "terminal", "--width", "20", "--color", "always", "-"],
+      source,
+      { NO_COLOR: "1" },
+    );
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toEndWith("\n");
+    const styling = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, "g");
+    const visible = result.stdout.replace(styling, "");
+    expect(visible).toBe(
+      "Title\n\n2 fields\n────────────────\nName: 水\nDetails:\nabcdefghijklmnopqrst\nuvwxyz\n",
+    );
+    for (const row of result.stdout.split("\n")) {
+      if (row) expect(row).toEndWith("\x1b[0m");
+      expect(cellWidth(row.replace(styling, ""))).toBeLessThanOrEqual(20);
+    }
+
+    // Neither explicit color nor an explicit auto layout should opt pipes into reflow.
+    for (const layout of [[], ["--layout", "auto"]]) {
+      const raw = await cli(
+        ["--stdout", ...layout, "--width", "20", "--color", "always", "-"],
+        table,
+      );
+      expect(terminalText(raw.stdout)).toBe(table);
     }
   });
 
@@ -272,6 +337,7 @@ describe("stdout CLI", () => {
       ["--stdout", import.meta.dir],
       ["--stdout", "/nonexistent/mdv/file.md"],
       ["--stdout", "--width", "0", "-"],
+      ["--stdout", "--layout", "unknown", "-"],
       ["--stdout", "--theme", "not-a-real-theme", "-"],
     ]) {
       const result = await cli(values, "text");

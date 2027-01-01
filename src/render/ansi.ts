@@ -24,7 +24,7 @@ export interface AnsiOptions {
   /** Compositing base only; never painted as a page-wide background. */
   background?: string;
   codeBackground?: string;
-  /** Redirected output preserves Markdown table syntax rather than reflowing rows. */
+  /** When supplied, preserve top-level Markdown table syntax rather than reflowing rows. */
   tableSourceLines?: readonly string[];
 }
 

@@ -33,12 +33,16 @@ export function createReaderRenderer(
   highlighter: HighlighterInstance | undefined,
   contentWidth: number,
   diagrams?: Map<string, string>,
-  proseColumns = PROSE_COLUMNS,
+  {
+    proseColumns = PROSE_COLUMNS,
+    fitTables,
+  }: { proseColumns?: number; fitTables?: boolean } = {},
 ): RenderNode {
   const measure = Math.max(1, Math.min(contentWidth, proseColumns));
   const render = createSpecRenderer(prose, highlighter, contentWidth, {
     mermaidRenders: diagrams,
     maxProseWidth: measure,
+    fitTables,
     codeColors: syntax,
   });
   return (node, context) => {

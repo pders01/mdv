@@ -118,6 +118,7 @@ default mdv skips `.git`, `.hg`, `.svn`, `node_modules`, `vendor`, `dist`,
 mdv --stdout --width 100 README.md > readme.txt
 mdv --stdout --color always README.md | less -R
 git show HEAD:README.md | mdv --stdout --color never
+git show HEAD:README.md | mdv --stdout --layout terminal --width 60 --color always - | less -R
 ```
 
 Use `--stdout` explicitly. It renders once without opening the interactive
@@ -126,14 +127,20 @@ directory. Diagnostics go to stderr.
 
 - **Width:** terminal columns, or 80 when redirected. Set `--width` to a
   positive integer to override the reader's default 84-column prose limit.
-  Redirected top-level Markdown tables keep their original
-  rows, including alignment, escaped pipes and inline syntax. A table can
-  exceed the width so the next tool can still parse it. The rest of the
-  output is rendered text, not a Markdown round trip.
+- **Tables:** With the default `--layout auto`, redirected top-level Markdown
+  tables keep their original rows, including alignment, escaped pipes and
+  inline syntax. A table can exceed the width so the next tool can still
+  parse it. Use `--layout terminal` for display rows even in a pipe. Tables
+  that don't fit become labeled records, with long values wrapped to width.
 - **Color:** `--color auto` uses ANSI colors on a terminal and plain text in
   a pipe. It honors `NO_COLOR` before `FORCE_COLOR` (`0` disables color).
-  Explicit `always` or `never` overrides both. Width and color flags apply
-  only to `--stdout`.
+  Explicit `always` or `never` overrides both. Layout, width and color flags
+  apply only to `--stdout`.
+
+For a fixed-width display, pass the available width in terminal cells. With
+`--layout terminal --color always`, each styled row resets before its newline.
+The only escape sequences are ANSI styles, not cursor or screen commands.
+Empty input emits nothing. At width 1 a two-cell character becomes `�`.
 
 ## Save a standalone HTML file
 

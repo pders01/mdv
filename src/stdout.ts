@@ -26,7 +26,7 @@ export async function renderStdout(
   args: CliArgs,
   width: number,
   color: boolean,
-  preserveTables = false,
+  redirected = false,
 ): Promise<string> {
   if (!content.trim()) return "";
   // An explicit theme is a CLI contract even when its colors won't be emitted.
@@ -54,15 +54,19 @@ export async function renderStdout(
         ? await prerenderMermaid(document, { availableWidth: Math.max(1, width - 2) })
         : undefined;
     // Match the reader on a terminal. Explicit widths and pipes own their measure.
-    const proseColumns = args.width ?? (preserveTables ? width : undefined);
+    const proseColumns = args.width ?? (redirected ? width : undefined);
+    const terminalLayout = args.layout === "terminal";
     const specs = layoutDocument(
       document,
-      createReaderRenderer(colors, instance, width, diagrams?.renders, proseColumns),
+      createReaderRenderer(colors, instance, width, diagrams?.renders, {
+        proseColumns,
+        fitTables: terminalLayout,
+      }),
     );
     return specsToAnsi(specs, {
       width,
       color,
-      tableSourceLines: preserveTables ? content.split(/\r\n?|\n/) : undefined,
+      tableSourceLines: redirected && !terminalLayout ? content.split(/\r\n?|\n/) : undefined,
       background: colors.bg,
       codeBackground: colors.codeBg,
     });

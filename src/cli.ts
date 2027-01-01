@@ -120,6 +120,13 @@ const OPTIONS: readonly OptionDef[] = [
     group: "view",
   },
   {
+    name: "layout",
+    type: "string",
+    valueDesc: "<mode>",
+    description: "Tables: auto (default), terminal to fit width",
+    group: "stdout",
+  },
+  {
     name: "width",
     type: "string",
     valueDesc: "<columns>",
@@ -220,6 +227,7 @@ export interface CliArgs {
   noMermaid: boolean;
   stdout: boolean;
   html: boolean;
+  layout: "auto" | "terminal";
   width: number | null;
   color: "auto" | "always" | "never";
   serve: boolean;
@@ -286,6 +294,10 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (startFile !== undefined && (!startFile || !filePath || filePath === "-" || output || serve)) {
     throw new Error("--start-file requires a file name and a directory in the terminal reader");
   }
+  const layout = values.layout ?? "auto";
+  if (layout !== "auto" && layout !== "terminal") {
+    throw new Error("--layout must be auto or terminal");
+  }
   const widthArg = values.width as string | undefined;
   const width = widthArg === undefined ? null : Number(widthArg);
   const color = (values.color ?? "auto") as CliArgs["color"];
@@ -298,8 +310,11 @@ export function parseCliArgs(argv: string[]): CliArgs {
   if (!["auto", "always", "never"].includes(color)) {
     throw new Error("--color must be auto, always, or never");
   }
-  if (!stdout && (widthArg !== undefined || values.color !== undefined)) {
-    throw new Error("--width and --color require --stdout");
+  if (
+    !stdout &&
+    (values.layout !== undefined || widthArg !== undefined || values.color !== undefined)
+  ) {
+    throw new Error("--layout, --width and --color require --stdout");
   }
   if (!output && positionals.length > (isServeSubcommand ? 2 : 1)) {
     throw new Error("expected one file, directory or '-' for stdin");
@@ -332,6 +347,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     noMermaid: (values["no-mermaid"] as boolean | undefined) ?? false,
     stdout,
     html,
+    layout,
     width,
     color,
     serve,

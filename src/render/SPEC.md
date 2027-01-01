@@ -112,8 +112,8 @@ Nested Specs carry source spans. For a line in a container, measurement
 descends into the matching mounted child, then applies the usual code,
 row or wrapping rules. Missing spans still use the shape-based fallback;
 soft-wrapped multi-line paragraphs do not have exact per-character maps.
-Only top-level tables use the redirected stdout source-row shortcut:
-a nested source line already includes its enclosing Markdown markers.
+Only top-level tables in redirected `--layout auto` output use the source-row
+shortcut: a nested source line already includes its enclosing Markdown markers.
 
 `rendering/inline.ts` walks mdast phrasing directly. For prose it emits
 styled text chunks, including a separate, muted destination after a link.
@@ -159,6 +159,18 @@ blocks claimed by another adapter. Unknown labels keep their source text.
 
 Width is a positive integer, chosen from `--width`, terminal columns, or 80 when redirected. `--color auto|always|never` defaults to auto. Auto honors nonempty NO_COLOR before FORCE_COLOR, treats FORCE_COLOR=0 as disabled, and otherwise follows stdout's TTY status. Explicit color modes override the environment. Colored code uses the resolved Shiki palette, including system appearance for auto.
 
+The stdout-only `--layout auto|terminal` option controls table presentation,
+not TTY detection, color or prose width. In `auto` (default), redirected stdout
+passes source lines to the ANSI backend to preserve top-level Markdown table
+rows, including escaped pipes and alignment markers. These rows may exceed
+the display width but still undergo terminal control filtering.
+
+`terminal` always serializes the rendered table Specs, even in a pipe. Use the
+actual cell budget instead of the usual 20-cell minimum for deciding when to
+stack a table as labeled records. Fit the record divider to the budget and
+wrap fields at word boundaries, breaking long tokens at grapheme boundaries.
+This is one-shot output: LF separates visual rows, not source lines.
+
 Plain output uses the same parser, Spec factories and layout without detecting
 system appearance or creating a syntax highlighter. Explicit theme names still
 need validation. With the default theme, plain output need not load Shiki at
@@ -178,7 +190,7 @@ names in stacked table records are not extra matches. Reflow refreshes
 matches against the replacement labels; other lines retain conceal-aware
 source search.
 
-The ANSI backend owns wrapping, box composition, padding, margins, and local code backgrounds. Redirected stdout preserves source rows of top-level Markdown tables, including escaped pipes and alignment markers. These rows may exceed the display width, but still undergo terminal control filtering. Interactive tables keep their adaptive layout. Word wrapping crosses style boundaries, and leading indentation alone is not a word-break opportunity. Graphemes are segmented across the combined styled text before measurement; a cluster spanning chunks uses the style at its starting character so neither wrapping nor ANSI codes split it. Character wrapping preserves graphemes, and no-wrap text clips instead of fragmenting diagrams. Widths are terminal cell widths, not string lengths; tabs expand to four-column stops. At extremely narrow widths decorative padding shrinks, row children stack if they cannot each receive a cell, and a grapheme wider than the available row becomes a replacement character. Short row prefixes retain their natural width while wider siblings shrink first. Unspecified box direction is treated as vertical document flow in stdout; explicit rows remain horizontal when space permits.
+The ANSI backend owns wrapping, box composition, padding, margins, and local code backgrounds. Word wrapping crosses style boundaries, and leading indentation alone is not a word-break opportunity. Graphemes are segmented across the combined styled text before measurement; a cluster spanning chunks uses the style at its starting character so neither wrapping nor ANSI codes split it. Character wrapping preserves graphemes, and no-wrap text clips instead of fragmenting diagrams. Widths are terminal cell widths, not string lengths; tabs expand to four-column stops. At extremely narrow widths decorative padding shrinks, row children stack if they cannot each receive a cell, and a grapheme wider than the available row becomes a replacement character. Short row prefixes retain their natural width while wider siblings shrink first. Unspecified box direction is treated as vertical document flow in stdout; explicit rows remain horizontal when space permits.
 
 Outer blank rows and trailing spaces in plain output are omitted. Nonempty output ends with a newline. ANSI styles reset at each line boundary, code backgrounds are confined to code rows, and no page-wide terminal background is set. Shorthand and alpha-valued theme colors are supported; translucent code backgrounds are composited over the theme's page background because ANSI has no alpha channel. Document-controlled escape sequences and nonprinting terminal controls are removed rather than executed. The backend emits styling sequences only, never cursor or screen commands.
 

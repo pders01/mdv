@@ -26,10 +26,12 @@ export function createSpecRenderer(
   {
     mermaidRenders,
     maxProseWidth = Infinity,
+    fitTables = false,
     codeColors = colors,
   }: {
     mermaidRenders?: Map<string, string>;
     maxProseWidth?: number;
+    fitTables?: boolean;
     codeColors?: ThemeColors;
   } = {},
 ): RenderNode {
@@ -76,7 +78,7 @@ export function createSpecRenderer(
         return { ...note, block: "paragraph", marginBottom: 1 };
       }
       case "table":
-        return tableToSpec(colors, node, refs, width);
+        return tableToSpec(colors, node, refs, width, fitTables);
       case "descriptionlist":
         return defListToSpec(colors, node, refs);
       case "html":
